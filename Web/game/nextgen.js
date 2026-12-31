@@ -67,6 +67,10 @@ float vnoise(vec2 p) {
   return mix(mix(h2(i), h2(i + vec2(1.0, 0.0)), f.x), mix(h2(i + vec2(0.0, 1.0)), h2(i + vec2(1.0, 1.0)), f.x), f.y);
 }
 float lum(vec3 c) { return dot(c, vec3(0.2126, 0.7152, 0.0722)); }
+vec3 overcast(vec3 c, float y) {
+  float ov = mix(min(lum(c), 1.4), lum(uHaze) * 1.1, 0.6);
+  return mix(c, ov * vec3(0.66, 0.70, 0.75) * (1.0 - 0.3 * max(y, 0.0)), uCloud);
+}
 vec3 viewPos(vec2 uv, float d) {
   vec4 v = uProjInv * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
   return v.xyz / v.w;
@@ -132,7 +136,7 @@ vec4 trace(vec3 P, vec3 R, float jit, float rough) {
   }
   // nothing in the way: if the ray left towards open sky, that sky is the reflection
   vec2 last = clamp(s0 + ds * m, 0.004, 0.996);
-  if (texture2D(tDepth, last).x >= 0.99999) return vec4(smear(last, rough, 60.0, jit), 0.8 * smoothstep(0.0, 0.05, min(s0.x, 1.0 - s0.x)));
+  if (texture2D(tDepth, last).x >= 0.99999) return vec4(overcast(smear(last, rough, 60.0, jit), 0.3), 0.8 * smoothstep(0.0, 0.05, min(s0.x, 1.0 - s0.x)));
   // a miss that ends on a wall still knows roughly what is there; answering "nothing" left dark dots in far reflections
   return vec4(smear(last, max(rough, 0.12), 40.0, jit), 0.55);
 }
@@ -163,8 +167,7 @@ void main() {
   if (sky) {
     // a paler, hazier band at the horizon, as real air gives
     // overcast: rain clouds close the blue
-    float ov = mix(min(lum(c), 1.4), lum(uHaze) * 1.1, 0.6);
-    c = mix(c, ov * vec3(0.66, 0.70, 0.75) * (1.0 - 0.3 * max(Vw.y, 0.0)), uCloud);
+    c = overcast(c, Vw.y);
     float hz = (1.0 - smoothstep(0.0, 0.28, Vw.y)) * uHorizon * uDay;
     c = mix(c, uHaze * max(lum(c), 0.0001) / max(lum(uHaze), 0.0001) * 1.05, hz);
   } else {
@@ -458,7 +461,8 @@ void main() {
       u.uProjInv.value.copy(camera.projectionMatrixInverse); u.uViewInv.value.copy(camera.matrixWorld);
       u.uPrevVP.value.copy(prevVP); u.uAmt.value = amt * 0.9; u.uTime.value = NG.frames * 0.37;
       if (car.pos) u.uKeep.value.set(car.pos.x, car.pos.y + 0.8, car.pos.z);
-      u.uKeepR.value = car.kind && /bus|truck|lorry/i.test(String(car.kind)) ? 7.5 : 3.8;
+      const kd = typeof CAR_KINDS === "object" && CAR_KINDS[car.kind];
+      u.uKeepR.value = Math.max(3, (kd && kd.L ? kd.L : 5) * 0.5 + 1.2);      // a bus is longer than a hatchback
     }
     prevVP.copy(curVP); havePrev = true;
   }
