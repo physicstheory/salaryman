@@ -53,7 +53,7 @@ async function step(name, fn) { try { await fn(); } catch (e) { console.log("ste
 
 
 const errs = []; page.on("pageerror", e => errs.push(String(e).slice(0, 300)));
-await page.goto(`http://localhost:${port}/konto.html`);
+await page.goto(`http://localhost:${port}/konto.html`, { waitUntil: "commit" });   // the load event takes over 30 s in software GL
 const ok = (name, v, extra) => console.log(v ? "PASS" : "FAIL", name, extra === undefined ? "" : JSON.stringify(extra));
 for (let i = 0; i < 120; i++) { if (/titleup/.test(await ev(() => document.body.className))) break; await wait(5000); }
 ok("performance engine loaded", await ev(() => !!(window.KONTO_PERF && KONTO_PERF.on && KONTO_PERF.engine)));
