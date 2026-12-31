@@ -1255,7 +1255,8 @@
   wrap("shopNear", orig => function (x, z, radius, noVend) {
     if (!noVend && P.list.length && player && player.pos && !interior.active) {
       const y = player.pos.y; let best = null, bd = 1.7;
-      for (const v of P.near) { const d = Math.hypot(v.door[0] - x, v.door[1] - z); if (d < bd && Math.abs(v.groundY - y) < 1.5) { bd = d; best = v; } }
+      for (const v of P.near) { if (!v.door) continue; const d = Math.hypot(v.door[0] - x, v.door[1] - z);   // pillars and benches are in the list too, with no door
+        if (d < bd && Math.abs(v.groundY - y) < 1.5) { bd = d; best = v; } }
       if (best) return best;
     }
     return orig.apply(this, arguments);

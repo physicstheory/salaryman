@@ -18,7 +18,10 @@ const srv = http.createServer((q, r) => {
 process.on("uncaughtException", e => console.log("[repl]", String(e).slice(0, 300)));
 const port = srv.address().port;
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const page = await (await browser.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) } })).newPage();
+const ctx = await browser.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) } });
+// TIER=high|ultra boots at that graphics tier (switching later with applyTier skips what only boot builds, such as the reflection map)
+if (process.env.TIER) await ctx.addInitScript(t => { try { localStorage.setItem("konto.tier", t); localStorage.setItem("konto.tierPicked", "1"); } catch (e) {} }, process.env.TIER);
+const page = await ctx.newPage();
 page.on("pageerror", e => console.log("[pageerror]", String(e).slice(0, 200)));
 await page.route("**/three.min.js", r => r.fulfill({ path: path.join(VENDOR, "three.min.js"), contentType: "text/javascript" }));
 await page.route("**/GLTFLoader.js", r => r.fulfill({ path: path.join(VENDOR, "GLTFLoader.js"), contentType: "text/javascript" }));
@@ -35,7 +38,7 @@ for (;;) {
     if (src.trim() === "quit") break;
     let res;
     try { res = JSON.parse(await page.evaluate(new Function("return (async () => { const seen = new WeakSet(); const r = await (async () => {" + src + "})(); return JSON.stringify(r === undefined ? null : r, (k, v) => { if (v && typeof v === 'object') { if (seen.has(v)) return '[circular]'; seen.add(v); if (v.isObject3D) return '[Object3D]'; } return v; }); })()"))); } catch (e) { res = { error: String(e).slice(0, 2000) }; }
-    if (res && res.__shot) { try { await page.screenshot({ path: path.join(DIR, res.__shot) }); } catch (e) {} }
+    if (res && res.__shot) { try { await page.screenshot({ path: path.join(DIR, res.__shot), timeout: 300000 }); } catch (e) { console.log("[repl] screenshot failed", String(e).slice(0, 120)); } }
     fs.writeFileSync(out + ".tmp", JSON.stringify(res, null, 1)); fs.renameSync(out + ".tmp", out);
   }
   await wait(500);

@@ -12188,9 +12188,9 @@ function softTexture(kind) {
   softTex[kind] = t; return t;
 }
 
-const lampLook = { head: null, pool: null };
+const lampLook = { head: null, pool: null, list: [] };   // list: every lamp head [x, y, z], for the deferred lamp light in game/nextgen.js
 function buildStreetLights(root, w) {
-  lampCells.length = 0;
+  lampCells.length = 0; lampLook.list.length = 0; lampLook.rev = (lampLook.rev || 0) + 1;
   const CELL = 500, cells = {};
   const cellFor = (x, z) => {
     const k = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
@@ -12221,6 +12221,7 @@ function buildStreetLights(root, w) {
     c.body.box(0, H - 0.14, 1.25, 0.12, 0.12, 2.5);                 // the arm
     c.head.colour(HEAD).frame(px, y, pz, yaw);
     c.head.box(0, H - 0.30, 2.3, 0.46, 0.14, 1.0);                  // the lamp
+    lampLook.list.push([px + dx * 2.3, y + H - 0.42, pz + dz * 2.3]);
     // the pool on the road under it
     const qx = px + dx * 3.2, qz = pz + dz * 3.2, qy = world.surfaceY(qx, qz) + 0.22;
     trunkAdd("city", px, pz, 0.22, world.surfaceY(px, pz) - 0.3, tall ? 10 : 8);
@@ -14368,6 +14369,8 @@ function fxRender() {
   const night = typeof nightState === "object" && nightState.lit > 0 ? nightState.lit : 0;
   const b = fx.p.bloom;
   b.strength = fx.bloom.strength * (1 + 0.5 * night); b.radius = fx.bloom.radius; b.threshold = fx.bloom.threshold * (1 - 0.72 * night);
+  // with the next-gen light on, the eye already opens up at night; the same bloom on top turned every shop sign into fog
+  if (window.NEXTGEN && NEXTGEN.level > 0) { b.strength *= 1 - 0.62 * night; b.threshold = Math.max(b.threshold, 1.1); }
   fx.p.tone.uniforms.uExposure.value = renderer.toneMappingExposure;
   // occlusion on high and ultra only; the pass itself always runs, because it is what hands the (sanitised) scene to the bloom. Switched
   // off with .enabled, as it was, the composer skipped it whenever "Finish" forced this chain on at low or medium, and the bloom fed on a
@@ -38768,15 +38771,19 @@ function setNightLights(lit) {
     // The reflections are a daytime sky. Left on, a glass tower is a pale blue
     // mirror at midnight and no window in it can show.
   });
-  nightState.glows.forEach(gl => {
-    gl.sprite.material.opacity = lit * gl.peak;
-    gl.sprite.visible = lit > 0.02;
-  });
   if (lampLook.head) {
     lampLook.head.color.setRGB(0.55 + lit * 0.85, 0.57 + lit * 0.62, 0.60 - lit * 0.05);
     lampLook.pool.opacity = lit * 0.95;
     updateTreeLod(1, true);               // the pools are shown only after dark
   }
+}
+function cityGlowFrame(lit) {
+  nightState.glows.forEach(gl => {
+    // seen from inside the town the glow is not on the horizon any more: left on, it painted the whole night sky orange
+    const p = gl.sprite.position, d = camera ? Math.hypot(camera.position.x - p.x, camera.position.z - p.z) : 1e9, R = gl.sprite.scale.x * 0.5;
+    gl.sprite.material.opacity = lit * gl.peak * clamp01((d - R * 0.45) / (R * 0.9));
+    gl.sprite.visible = gl.sprite.material.opacity > 0.01;
+  });
 }
 
 // Reflections are a daytime sky, and at night there is not one. Every material
@@ -38823,6 +38830,7 @@ function updateWorldSky(dt, force) {
   // under the horizon.
   const lit = clamp01(0.52 - h * 3.4);
   setNightLights(lit);
+  cityGlowFrame(lit);
   applyNightEnv(lit);
 }
 
@@ -46748,5 +46756,6 @@ radioLoadMusic();
 <script src="game/ultramax.js"></script>
 <script src="game/title-reel.js"></script>
 <script src="game/tm-look.js"></script>
+<script src="game/nextgen.js"></script>
 </body>
 </html>
