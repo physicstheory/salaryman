@@ -39,9 +39,9 @@
       adaptKey: 0.20,    // the frame average the eye settles on
       adaptMin: 0.78, adaptMax: 1.75, adaptRate: 1.6, adaptPow: 0.5,
       blur: 1.0,
-      overcast: 0.85, lamp: 16, lampAir: 0.004, night: 0.10
+      overcast: 0.96, lamp: 16, lampAir: 0.004, night: 0.10
     },
-    expo: 1, frames: 0, pass: null, blurPass: null, blurOn: false
+    checked: false, frames: 0, pass: null, blurPass: null, blurOn: false
   };
 
   const VERT = "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
@@ -133,7 +133,8 @@ vec4 trace(vec3 P, vec3 R, float jit, float rough) {
   // nothing in the way: if the ray left towards open sky, that sky is the reflection
   vec2 last = clamp(s0 + ds * m, 0.004, 0.996);
   if (texture2D(tDepth, last).x >= 0.99999) return vec4(smear(last, rough, 60.0, jit), 0.8 * smoothstep(0.0, 0.05, min(s0.x, 1.0 - s0.x)));
-  return vec4(0.0);
+  // a miss that ends on a wall still knows roughly what is there; answering "nothing" left dark dots in far reflections
+  return vec4(smear(last, max(rough, 0.12), 40.0, jit), 0.55);
 }
 vec3 shafts(vec2 uv) {
   if (uShafts <= 0.001) return vec3(0.0);
@@ -162,7 +163,8 @@ void main() {
   if (sky) {
     // a paler, hazier band at the horizon, as real air gives
     // overcast: rain clouds close the blue
-    c = mix(c, vec3(lum(c)) * vec3(0.60, 0.65, 0.71) * (1.0 - 0.25 * Vw.y), uCloud);
+    float ov = mix(min(lum(c), 1.4), lum(uHaze) * 1.1, 0.6);
+    c = mix(c, ov * vec3(0.66, 0.70, 0.75) * (1.0 - 0.3 * max(Vw.y, 0.0)), uCloud);
     float hz = (1.0 - smoothstep(0.0, 0.28, Vw.y)) * uHorizon * uDay;
     c = mix(c, uHaze * max(lum(c), 0.0001) / max(lum(uHaze), 0.0001) * 1.05, hz);
   } else {
@@ -421,7 +423,7 @@ void main() {
     u.uShaftN.value = SHAFT_N[L] || 12;
     u.uMie.value = cine ? 0 : K.mie; u.uHorizon.value = cine ? 0 : K.horizon;
     // overcast and street lamps
-    let cloud = 0; try { cloud = clamp01(((shigoto.engine.weather.cur || {}).cloud || 0) - 0.35) / 0.65; } catch (e) { /* none */ }
+    let cloud = 0; try { cloud = clamp01(((shigoto.engine.weather.cur || {}).cloud || 0) - 0.35) / 0.45; cloud = clamp01(cloud); } catch (e) { /* none */ }
     u.uCloud.value = indoor ? 0 : cloud * K.overcast;
     u.uDownV.value.set(0, -1, 0).transformDirection(camera.matrixWorldInverse);
     const lit = typeof nightState === "object" ? clamp01(nightState.lit) : 0;
@@ -433,7 +435,8 @@ void main() {
     // the eye
     const adapt = L >= 2 || NG.forced;
     u.uAdaptOn.value = adapt ? 1 : 0;
-    u.uAdaptKey.value = K.adaptKey; u.uAdaptMin.value = K.adaptMin; u.uAdaptMax.value = K.adaptMax; u.uAdaptPow.value = K.adaptPow;
+    // rooms are lit to be seen: the eye settles darker there and hardly opens up, or pale floors burn out
+    u.uAdaptKey.value = indoor ? K.adaptKey * 0.62 : K.adaptKey; u.uAdaptMin.value = indoor ? 0.6 : K.adaptMin; u.uAdaptMax.value = indoor ? 1.1 : K.adaptMax; u.uAdaptPow.value = K.adaptPow;
     if (adaptMat) {
       adaptMat.uniforms.uBlend.value = 1 - Math.exp(-K.adaptRate * Math.min(dt, 0.25));
       adaptMat.uniforms.tDepth.value = u.tDepth.value;
@@ -469,7 +472,12 @@ void main() {
     pass.enabled = NG.level > 0;
     if (NG.level > 0) { camera.updateMatrixWorld(); feed(pass, dt); feedBlur(NG.blurPass); }
     else { NG.blurPass.enabled = false; NG.blurOn = false; havePrev = false; }
-    NG.expo = 1;
+    // a graphics driver that cannot build these shaders would show black: step aside instead
+    if (NG.level > 0 && !NG.checked && NG.frames > 2) {
+      NG.checked = true;
+      const bad = m => { const q = renderer.properties.get(m).program || renderer.properties.get(m).currentProgram; return !!(q && q.diagnostics && q.diagnostics.runnable === false); };
+      if (bad(pass.material) || bad(adaptMat)) { NG.on = NG.forced = false; NG.why = "shader"; console.warn("[NextGen] this graphics driver cannot build the light pass; it is off"); }
+    }
   }
 
   function hook() {

@@ -9208,7 +9208,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     float d1 = dot(T1, H), d2 = dot(T2, H);
     float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 90.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 28.0);
     // kept low: in full sun a stronger first lobe broke into white specks on the back of the head
-    spec = (vec3(0.022) * s1 + chAlbedo * 0.3 * s2) * smoothstep(-0.1, 0.25, ndl);
+    spec = (vec3(0.008) * s1 + chAlbedo * 0.12 * s2) * smoothstep(-0.1, 0.25, ndl);
     rl.directSpecular += C * spec;
     return;
   }
@@ -9245,7 +9245,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
   if (chWet > 0.001) {
     float soak = chWet * mix(1.0, 0.35, chSkin);
     diffuseColor.rgb *= mix(1.0, 0.62, soak * (1.0 - chSkin));
-    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, mix(0.3, 0.22, chSkin)), soak);
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, mix(0.52, 0.24, chSkin)), soak);
   }
   chCurv = 0.0;
 `
