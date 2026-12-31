@@ -61,8 +61,9 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     vec3 H = normalize(L + V);
     vec3 T1 = normalize(chHairT + N * (chHairShift - 0.12)), T2 = normalize(chHairT + N * (chHairShift + 0.18));
     float d1 = dot(T1, H), d2 = dot(T2, H);
-    float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 180.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 36.0);
-    spec = (vec3(0.11) * s1 + chAlbedo * 0.4 * s2) * smoothstep(-0.1, 0.25, ndl);
+    float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 90.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 28.0);
+    // kept low: in full sun a stronger first lobe broke into white specks on the back of the head
+    spec = (vec3(0.022) * s1 + chAlbedo * 0.3 * s2) * smoothstep(-0.1, 0.25, ndl);
     rl.directSpecular += C * spec;
     return;
   }

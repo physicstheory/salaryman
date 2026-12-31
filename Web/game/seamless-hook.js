@@ -89,13 +89,18 @@
 
   // ---- the backdrop: the street, all round the room ------------------------------------------------------------------------------
   const VIEW_VS = "varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }";
-  const VIEW_FS = "uniform samplerCube uCube; uniform float uYaw; uniform float uDim; uniform vec3 uTint; varying vec3 vDir;\n" +
+  const LIN = typeof FX_LIN !== "undefined" ? FX_LIN : { on: { value: 0 }, expo: { value: 1 } };
+  const VIEW_FS = (typeof FX_UNDISPLAY !== "undefined" ? FX_UNDISPLAY : "vec3 kontoUnDisplay(vec3 c, float e) { return c; }") + "\nuniform float uLinOut, uLinExpo;\n" +
+    "uniform samplerCube uCube; uniform float uYaw; uniform float uDim; uniform vec3 uTint; varying vec3 vDir;\n" +
     "void main(){ vec3 d = normalize(vDir); float c = cos(uYaw), s = sin(uYaw); vec3 w = vec3(d.x * c + d.z * s, d.y, -d.x * s + d.z * c);\n" +
-    "  gl_FragColor = vec4(textureCube(uCube, w).rgb * uDim * uTint, 1.0); }";
-  const uniforms = { uCube: { value: null }, uYaw: { value: 0 }, uDim: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } };
+    "  vec3 p = textureCube(uCube, w).rgb * uDim * uTint;\n" +
+    // the photograph is in screen colours; inside the linear HDR chain it goes back to scene light, or the street outside burns out
+    "  if (uLinOut > 0.5) p = kontoUnDisplay(p, uLinExpo);\n" +
+    "  gl_FragColor = vec4(p, 1.0); }";
+  const uniforms = { uLinOut: LIN.on, uLinExpo: LIN.expo, uCube: { value: null }, uYaw: { value: 0 }, uDim: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } };
   // one material for the backdrop and one for glass (the glass is a touch darker and greener, as float glass is)
   const viewMat = new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: VIEW_VS, fragmentShader: VIEW_FS, side: THREE.BackSide, fog: false, toneMapped: false });
-  const glassUniforms = { uCube: uniforms.uCube, uYaw: uniforms.uYaw, uDim: { value: 0.9 }, uTint: { value: new THREE.Color(0.92, 0.97, 0.96) } };
+  const glassUniforms = { uLinOut: LIN.on, uLinExpo: LIN.expo, uCube: uniforms.uCube, uYaw: uniforms.uYaw, uDim: { value: 0.9 }, uTint: { value: new THREE.Color(0.92, 0.97, 0.96) } };
   const glassMat = new THREE.ShaderMaterial({ uniforms: glassUniforms, vertexShader: VIEW_VS, fragmentShader: VIEW_FS, side: THREE.FrontSide, fog: false, toneMapped: false });
   glassMat.userData.seamlessView = viewMat.userData.seamlessView = true;
   function backdrop() {

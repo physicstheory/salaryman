@@ -176,11 +176,13 @@ void main() {
       for (int i = 0; i < LAMPS; i++) {
         if (i >= uLN) break;
         vec3 l = uL[i].xyz - P; float d2 = dot(l, l), dl = sqrt(d2); l /= dl;
-        float cone = smoothstep(0.12, 0.72, dot(-l, uDownV));                       // the shade throws it downwards
+        // a lamp's shade throws it downwards (w > 0); a shopfront and its sign light the street all round (w < 0)
+        float cone = uL[i].w > 0.0 ? smoothstep(0.12, 0.72, dot(-l, uDownV)) : 0.55;
         float win = clamp(1.0 - d2 * d2 / 2.6e6, 0.0, 1.0);
-        g += uLampCol * (uL[i].w * cone * win * win * max(dot(N, l) * 0.85 + 0.15, 0.0) / (1.0 + d2 * 0.018));
+        g += (uL[i].w > 0.0 ? uLampCol : vec3(1.0, 0.80, 0.60)) * (abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.85 + 0.15, 0.0) / (1.0 + d2 * 0.018));
       }
-      c = c * (1.0 + g * uLampK) + g * uLampK * 0.0035;
+      // the picture stands in for the surface's own colour; what already glows (signs, windows) is not lit a second time
+      c += (c * exp(-lum(c) * 7.0) + 0.0035) * g * uLampK;
     }
     // ----- reflections on what faces up
     float up = smoothstep(0.86, 0.97, Nw.y);
@@ -199,7 +201,7 @@ void main() {
       if (k > 0.004) {
         vec4 r = trace(P, R, hash(uv * uRes + 4.1) - 0.5, rough);
         c *= 1.0 - wet * mix(0.3, 0.55, pud) * up;          // wet stone and asphalt darken
-        c = mix(c, r.rgb, k * r.a);
+        c = mix(c, min(r.rgb, vec3(mix(1.6, 6.0, wet))), k * r.a);
       } else {
         c *= 1.0 - wet * 0.3 * up;
       }
@@ -215,7 +217,7 @@ void main() {
     for (int i = 0; i < LAMPS; i++) {
       if (i >= uLN) break;
       vec3 q = -uL[i].xyz; float b = dot(V, q), h = 1.0 / sqrt(max(dot(q, q) - b * b, 0.06));
-      a += uLampCol * (uL[i].w * h * (atan((T + b) * h) - atan(b * h)));
+      a += uLampCol * (max(uL[i].w, 0.0) * h * (atan((T + b) * h) - atan(b * h)));
     }
     c += a * uLampAir;
   }
@@ -371,12 +373,18 @@ void main() {
       const a = grid.get(i + "," + j); if (!a) continue;
       for (let n = 0; n < a.length; n++) { const p = a[n], d = Math.hypot(p[0] - cx, p[2] - cz); if (d < 75 && Math.abs(p[1] - cy) < 60) near.push([d, p]); }
     }
+    // shopfronts with their lights on
+    if (typeof shops === "object" && shops.list) for (let n = 0; n < shops.list.length; n++) {
+      const s = shops.list[n]; if (!s.door || s.vend) continue;
+      const d = Math.hypot(s.door[0] - cx, s.door[1] - cz);
+      if (d < 60) near.push([d, [s.door[0] + Math.sin(s.yaw || 0) * 2.2, (s.groundY || 0) + 3.1, s.door[1] + Math.cos(s.yaw || 0) * 2.2], -0.8]);
+    }
     near.sort((a, b) => a[0] - b[0]);
     const n = Math.min(near.length, LAMPS);
     for (let i = 0; i < n; i++) {
       const p = near[i][1];
       v3.set(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse);
-      out[i].set(v3.x, v3.y, v3.z, lit * clamp01((75 - near[i][0]) / 20));     // fades in, so none pops
+      out[i].set(v3.x, v3.y, v3.z, (near[i][2] || 1) * lit * clamp01((75 - near[i][0]) / 20));     // fades in, so none pops
     }
     return n;
   }

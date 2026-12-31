@@ -11149,7 +11149,9 @@ function cameraFullOn() { return !!(phone.open && phone.app === "Camera" && came
 function fovFrame(dt) {
   if (camMode.on || !camera) return;
   const sp = drive.car ? Math.abs(drive.car.speed || 0) : 0, f = drive.car ? clamp01(sp / Math.max(12, (drive.car.topNow || 30) * 0.95)) : 0;
-  const want = 58 + Math.pow(f, 1.25) * 24 - (drive.car ? 0 : 18 * (gun.aim || 0));
+  const run = drive.car || player.mode !== "walk" ? 0 : clamp01((Math.abs(player.speed || 0) - 2.6) / 2.4);   // a run opens the lens a touch too
+  const base = typeof gameSet === "object" && gameSet ? (drive.car ? gameSet.fovCar || 58 : gameSet.fovFoot || 58) : 58;   // the player's own settings; fixed at 58 the two fought
+  const want = base + run * 6 + Math.pow(f, 1.25) * 24 - (drive.car ? 0 : 18 * (gun.aim || 0));
   speedFx(dt, drive.car && !drive.car.air ? f : 0);
   if (Math.abs(camera.fov - want) > 0.05) { camera.fov += (want - camera.fov) * (1 - Math.pow(0.02, dt)); camera.updateProjectionMatrix(); }
 }
@@ -11177,7 +11179,8 @@ function speedFx(dt, f) {
     vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0," + (0.42 * k).toFixed(3) + ")");
     g.fillStyle = vg; g.fillRect(0, 0, W, H);
     g.lineCap = "round";
-    sfx.streaks.forEach(st => {
+    // real motion blur (game/nextgen.js) does this job on High and Ultra; the drawn streaks are for machines without it
+    if (!(window.NEXTGEN && NEXTGEN.blurOn)) sfx.streaks.forEach(st => {
       st.r += dt * st.v * (1.2 + 2.8 * k); if (st.r > 1) { st.r = 0.45 + Math.random() * 0.1; st.a = Math.random() * 6.2832; }
       const r0 = R * (0.55 + st.r * 0.5), r1 = r0 + R * (0.05 + 0.16 * k) * st.v;
       const ca = Math.cos(st.a), sa = Math.sin(st.a) * 0.62;
