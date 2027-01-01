@@ -189,6 +189,10 @@
   KIT.syncHints = hints;
   setInterval(hints, 1000); hints();
 
+  // the same size to the eye on a laptop, a monitor and a television: everything is drawn for a 840 line window and grows from there
+  const fit = () => { const k = Math.max(1, Math.min(2.4, innerHeight / 840, innerWidth / 1400)); document.documentElement.style.setProperty("--k-zoom", k.toFixed(3)); };
+  fit(); window.addEventListener("resize", fit);
+
   // blur behind the menus is for machines that can spare it
   const weak = () => { try { return !!(window.GPU_GUARD && (GPU_GUARD.legacy || GPU_GUARD.on)); } catch (e) { return false; } };
   const mark = () => document.body.classList.toggle("noblur", weak());

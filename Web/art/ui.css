@@ -76,6 +76,9 @@ body.cutscene #tray, body.camfull .slot[data-for], body.skiing #tray, body.reelr
 body[data-notifs="off"] #tray #notifs { display: none !important; }
 body.touch #tray { bottom: auto; top: calc(14px + env(safe-area-inset-top, 0px)); flex-direction: column; }
 
+/* grows with the window (ui-kit.js sets it); the map page is left alone because its mouse works in real pixels */
+body:not(.touch) :is(#tray, #minimapwrap, #prompt, #iprompt, #helpprompt, #rgdkeys, #qact, #cmenu, #icard, #luxgift, #cfuel, #titlepanel, #spotifypanel, #treel-badge, #pausetabs, #pausefoot, #mapside, #mapwhere, #maplegend, #maptools, .ppage:not(.ppmap) > *) { zoom: var(--k-zoom, 1); }
+
 /* ---- the minimap and its two bars -------------------------------------------------------------------------------------- */
 html:root body #minimap { border-radius: var(--k-r); box-shadow: 0 0 0 3px rgba(23,24,28,.82), 0 10px 28px rgba(0,0,0,.3); background: #2a2c31; }
 html:root body #radarbars { margin: 10px 4px 0; gap: 8px; height: 7px; } html:root body #radarbars i { border-radius: 4px; background: rgba(23,24,28,.72); box-shadow: none; }
@@ -153,7 +156,7 @@ html:root body .ptab:hover { color: var(--k-text); } html:root body .ptab.sel { 
 html:root body #pausebar { bottom: auto; background: var(--k-paper); border-radius: 999px; transition: transform .42s var(--k-ease), width .42s var(--k-ease), opacity .2s ease; }
 html:root body .pkey { display: none; } body.haspad .pkey { display: inline-grid !important; place-items: center; margin: 0 !important; border: 0 !important; border-radius: var(--k-key); background: var(--k-raise2); color: var(--k-text); font: 700 12px/1 var(--ui); padding: 7px 9px; }
 html:root body #pausestrip { transition: transform .5s var(--k-ease); }
-html:root body #pausestrip .ppage { padding: 26px clamp(20px, 3.4vw, 56px) 30px; gap: 20px clamp(20px, 2.6vw, 40px); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+html:root body #pausestrip .ppage { padding: calc(26px * var(--k-zoom, 1)) calc(clamp(20px, 3.4vw, 56px) * var(--k-zoom, 1)) 30px; gap: 20px clamp(20px, 2.6vw, 40px); scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
 html:root body #pausestrip .ppage.ppmap { padding: 0; }
 html:root body #pausefoot { padding: 14px clamp(20px, 3.4vw, 56px); border: 0; background: var(--k-ink); color: var(--k-dim); font: 400 14px/1.4 var(--ui); letter-spacing: 0; text-transform: none; position: relative; z-index: 3; }
 
@@ -199,7 +202,7 @@ html:root body #mapside { padding: 18px; width: 250px; } html:root body #mapside
 html:root body .map-search { margin: 14px 0 10px; border: 0; border-radius: var(--k-r2); background: #eef0f2; } html:root body .map-search input { font: 400 14px/1.3 var(--ui); } .map-search span { display: none; }
 html:root body #mapside .menucol { gap: 4px; } html:root body #mapside .menucol .menu-btn { margin: 0; min-height: 42px; border: 0; border-radius: var(--k-r2); background: none; padding: 10px 13px; font: 700 14px/1.3 var(--ui); color: #3c4046; box-shadow: none; } html:root body #mapside .menucol .menu-btn::before { content: none; } html:root body #mapside .menucol .menu-btn:hover { background: #eef0f2; } html:root body #mapside .menucol .menu-btn.sel { background: var(--k-ink); color: var(--k-paper); }
 html:root body #maphint { font: 400 13px/1.5 var(--ui); } html:root body #maphint:empty { display: none; } html:root body #mapwhere { padding: 11px 20px; font: 700 16px/1.3 var(--ui); color: var(--k-ink); text-shadow: none; } html:root body #mapwhere small { font: 400 13px/1.4 var(--ui); }
-html:root body #maplegend { padding: 13px 18px; } html:root body #maplegend span { font: 400 13px/1.4 var(--ui); } html:root body #maplegend i { border-radius: 2px; height: 4px; } html:root body #mapscale { bottom: 150px; border-radius: 3px; background: none; } html:root body #maptools { bottom: 186px; } html:root body #maptools button { border: 0; border-radius: var(--k-r2); } html:root body #mapresults button { border: 0; border-radius: 10px; font: 400 13px/1.35 var(--ui); } html:root body #mapresults small { font: inherit; opacity: .7; }
+html:root body #maplegend { padding: 13px 18px; } html:root body #maplegend span { font: 400 13px/1.4 var(--ui); } html:root body #maplegend i { border-radius: 2px; height: 4px; } html:root body #mapscale { bottom: calc(150px * var(--k-zoom, 1)); border-radius: 3px; background: none; } html:root body #maptools { bottom: 186px; } html:root body #maptools button { border: 0; border-radius: var(--k-r2); } html:root body #mapresults button { border: 0; border-radius: 10px; font: 400 13px/1.35 var(--ui); } html:root body #mapresults small { font: inherit; opacity: .7; }
 
 @media (max-width: 1100px) { html:root body .ptab { font-size: 14px; padding: 10px 10px; } html:root body #pausesign { height: 42px; margin-right: 4px; } html:root body #pausetabs { gap: 10px; } }
 @media (max-width: 760px) {

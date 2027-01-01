@@ -3,7 +3,7 @@
 tie hanging out of it down both rows. The tie on its own is the game's mark (tab icon, app tile, notifications).
 
     pip install shapely pillow
-    python3 Tools/brand/build_logo.py          # writes Web/art/logo.svg, logo.png, logo-flat.png, mark.svg, icon.png
+    python3 Tools/brand/build_logo.py          # writes Web/art/logo.svg, logo.png, mark.svg, icon.png
 
 Everything is polygons, so change a number here and rerun rather than painting over the PNG.
 """
@@ -166,8 +166,6 @@ def main():
     b = (b[0] - 2, b[1] - 2, b[2] + 2, b[3] + 2)
     open(os.path.join(ART, "logo.svg"), "w").write(svg(layers, b, "logo"))
     raster(layers, b, 1800).save(os.path.join(ART, "logo.png"), optimize=True)
-    flat = U(paper, tie).bounds
-    raster([(PAPER, paper), (RED, tie)], flat, 900).save(os.path.join(ART, "logo-flat.png"), optimize=True)
     # the mark: collar and tie on a rounded red tile
     col, k2, b2 = collar(96, 128)
     tile = (-29, -13, 125, 141)
