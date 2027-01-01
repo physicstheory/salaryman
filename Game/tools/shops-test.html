@@ -1,0 +1,18 @@
+<!doctype html><meta charset=utf8><title>Shop bench: the globals of konto.html that the shops use, and nothing else</title><body style="margin:0"><script src="/vendor/three.min.js"></script>
+<script>
+window.SHOP_LIFE_ON=true;
+var scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(62,16/9,.1,600),renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(1120,630);renderer.outputEncoding=THREE.sRGBEncoding;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1;document.body.appendChild(renderer.domElement);
+var gfx={tier:'high'},interior={rooms:{},count:0,floorY:400,active:false},player={placed:true,pos:new THREE.Vector3(),obj:new THREE.Group()},drive={},clock=0,WALK_SPEED=1.4,title={on:false},pplLib={ready:[]},world={cities:[]},shops={list:[]},LIVERY_BRANDS={eleven:1,petmart:1};
+var SHOP_BRANDS={eleven:{name:'11 ELEVEN',jp:'イレブン',band:'#0a6b42',ink:'#fff',stripes:['#0a6b42','#cf2027']},petmart:{name:'PETMART',jp:'ペットマート',band:'#ffffff',ink:'#1272d6',stripes:['#1272d6']},pharmacy:{name:'MATSU KUSURI',jp:'薬',band:'#2e9b5a',ink:'#fff',stripes:[]},books:{name:'HON-NO-MORI',jp:'本の森',band:'#c8372d',ink:'#fff',stripes:[]},clothes:{name:'SUIT SELECT',jp:'スーツ',band:'#2a2d33',ink:'#fff',stripes:[]},arms:{name:'KURO HARDWARE',jp:'金物',band:'#1a1c20',ink:'#b9823a',stripes:[]},ramen:{name:'MENYA IPPAI',jp:'一杯',band:'#7a1f1a',ink:'#fff',stripes:[]},sushi:{name:'SUSHI GO-GO',jp:'回転寿司',band:'#c0172b',ink:'#fff',stripes:[]},sushiya:{name:'SUSHI KAI',jp:'鮨 海',band:'#3a2f27',ink:'#c9a24a',stripes:[]},dokoto:{name:'DOKOTO',jp:'',band:'#d4152c',ink:'#fff'},plaza:{name:'Plaza'}};
+var IN_THEME={eleven:{},clothes:{}},RESTAURANT={};
+function inMat(h){return new THREE.MeshStandardMaterial({color:h,roughness:.6});}
+function inAdd(p,w,h,d,x,y,z,c){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),inMat(c));m.position.set(x,y,z);p.add(m);return m;}
+function inStock(s){return [0,1,2,3,4].map(i=>({name:['Snacks','Drinks','Daily','New in','Popular'][i],items:Array.from({length:7},(_,j)=>({name:'i'+i+j,price:100}))}));}
+function inItemMesh(it){const g=new THREE.Group();inAdd(g,.2,.22,.1,0,.11,0,['#c8372d','#1d4f91','#e8a33d','#3e6b3a'][it.name.charCodeAt(1)%4]);const q=new THREE.Group();q.name='glow';g.add(q);g.userData.top=.22;return g;}
+function interiorSupports(){return true}function shopBranchName(){return 'Ekimae 2-chōme'}
+function propPut(r,id,x,y,z){const m=inAdd(r,.4,.9,.4,x,.45,z,'#4d7a3a');}
+function inBlocked(R,x,z,r){const W=R.W,D=R.D;if(Math.abs(x)>W/2-r-.3||Math.abs(z)>D/2-r-.3)return true;for(const c of R.colliders)if(x>c.x0-r&&x<c.x1+r&&z>c.z0-r&&z<c.z1+r)return true;return false;}
+window.tick=()=>{};
+</script>
+<script src="/art/signfonts/fonts.js"></script><script src="/art/signfonts.js"></script>
+<script src="/game/station-mall.js"></script><script src="/game/shop-rooms.js"></script><script src="/game/shop-life.js"></script>

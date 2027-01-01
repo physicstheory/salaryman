@@ -1324,6 +1324,7 @@
 <script src="engine/shigoto.js"></script>
 <!-- the house designer: every house gets a household and a purpose, and is built to fit them (game/houses.js) -->
 <script src="game/houses.js"></script>
+<script>window.SHOP_LIFE_ON = !/[?&]shoplife=0\b/.test(location.search);          // built shopfronts (game/shop-life.js)</script>
 <script>
 /* The post-processing library of three.js r128 (EffectComposer, UnrealBloomPass, SMAAPass and the shaders they use), inlined so the desktop
    build and the F9 updater carry it with the page. MIT licence, Copyright 2010-2021 three.js authors. */
@@ -12395,6 +12396,7 @@ function buildStreetLife(root, w) {
   const dec = { lantern: [], noren: [], nobori: [], pole: [], board: [], pot: [], leaf: [], awning: [] };
   const free = (x, z) => ownRoadFree(w, x, z, null);
   shops.list.forEach(s => {
+    if (window.SHOP_LIFE_ON && s.brand !== "arms") return;          // the built fronts bring their own awnings, lanterns and boards
     if (!s.built || s.mall || s.plaza || s.safe || s.brand === "arms") return;
     const yaw = s.yaw, fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
     const face = s.size[1] * 0.5, wd = Math.min(14, s.size[0] * 0.82), gy = s.groundY;
@@ -20891,6 +20893,7 @@ function buildFacadeDressing(city, root, boxes) {
   const signs = [], decks = [], rails = [], acs = [], futons = [], tanks = [], stands = [], boards = [], pipes = [], retailWindows = [];
   const NSIGN = 10, NBOARD = BILLBOARDS.length;
   // which faces of a box open onto somewhere (a street, a square): the outward point is not inside anything
+  const shopFaces = [];
   const openFaces = b => {
     const out = [];
     [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(f => {
@@ -20916,7 +20919,9 @@ function buildFacadeDressing(city, root, boxes) {
         !shops.list.some(s => Math.hypot(s.at[0]-b.c[0], s.at[1]-b.c[1]) < Math.hypot(b.size[0],b.size[1])*.6+8)) {
       const q = L(0, half + 0.09);
       const type=st==='shop'?0:st==='flats'?2:1;
-      retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),h:2.7,theme:Math.floor(r(91)*6),type});
+      // every open side of a shop building is a row of shops (built close to you by game/shop-life.js)
+      if(type===0)faces.forEach(g=>{const gw=g[0]?b.size[1]:b.size[0],gh=(g[0]?b.size[0]:b.size[1])/2;if(gw<5)return;const p=g[0]?fromRectLocal(g[0]*(gh+.09),0,b.c[0],b.c[1],b.yaw):fromRectLocal(0,g[1]*(gh+.09),b.c[0],b.c[1],b.yaw);shopFaces.push({x:p[0],y:b.y+1.85,z:p[1],ry:yr(b)+(g[0]?(g[0]>0?Math.PI/2:-Math.PI/2):(g[1]>0?0:Math.PI)),w:Math.min(6.6,gw-2),fw:gw,h:2.7,type:0});});
+      retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),fw:W,h:2.7,theme:Math.floor(r(91)*6),type});
       if(!lean&&b.h>10&&st!=='shop')retailWindows.push({x:q[0],y:b.y+5.1,z:q[1],ry:ryFace,w:Math.min(5.4,W-2),h:2.4,theme:4,type});
     }
     // a vertical signboard at a corner of the face, standing out from it
@@ -21005,7 +21010,7 @@ function buildFacadeDressing(city, root, boxes) {
     inst(new THREE.BoxGeometry(1, 3.6, 0.3), mat, list, o => new THREE.Vector3(o.w, 1, 1));
     inst(new THREE.BoxGeometry(1, 2.0, 0.12), std(0x3d4248, 0.6), list.map(o => Object.assign({}, o, { y: o.y - 2.8 })), o => new THREE.Vector3(o.w * 0.9, 1, 1));
   }
-  city.retailWindows = retailWindows;
+  city.retailWindows = retailWindows; city.shopFaces = shopFaces;
   SalaryRetail.installWindows(root, retailWindows, streamAdd, lean);
   console.log("[Konto] " + city.name + ": " + signs.length + " signboards, " + decks.length + " balconies, " + acs.length + " outdoor units, " + tanks.length + " water tanks, " + boards.length + " rooftop billboards");
 }
@@ -21064,9 +21069,18 @@ function shopDoorCreate() {
   const back=handle.clone();back.position.z=-.1;hinge.add(back);
   return {group,hinge,open:0};
 }
+// the built shopfronts (game/shop-life.js) have automatic doors: two glass leaves that slide behind the fixed panes, set in the front itself
+function shopDoorSlide() {
+  const {metal,glass,paneGeo,edgeGeo}=(shopDoorCreate.shared||(shopDoorCreate(),shopDoorCreate.shared)),group=new THREE.Group(),leaves=[];
+  for(const k of [-1,1]){const g=new THREE.Group(),p=new THREE.Mesh(paneGeo,glass);p.scale.set(.53/1.78,2.3/2.65,.4);p.position.set(0,1.2,0);g.add(p);
+    for(const e of [-.25,.25]){const m=new THREE.Mesh(edgeGeo,metal);m.scale.set(.8,2.34/2.7,.6);m.position.set(e,1.2,0);g.add(m);}
+    g.position.x=k*.275;group.add(g);leaves.push(g);}
+  return {group,hinge:new THREE.Group(),leaves,open:0};
+}
 function shopDoorAnimate(d,near,dt) {
   if(!near&&d.open<.001)return;
   d.open=lerp(d.open,near?1:0,1-Math.exp(-16*Math.min(dt,.1)));d.hinge.rotation.y=-Math.PI*.52*d.open;
+  if(d.leaves)d.leaves.forEach((g,i)=>{g.position.x=(i?1:-1)*(.275+.53*d.open);});
 }
 function interiorDoorAdd(room,x,z,ry,sx,sy) {
   room.doors=room.doors||[];
@@ -21086,10 +21100,11 @@ function shopDoorBuild(root) {
   try{stationShop();for(const city of world.cities)for(const st of city.stations||[])stationShop(st,city);}catch(e){/* no stations */}
   for(const s of shops.list){
     if(!s.door||!interiorSupports(s)||s.parent||s.vend||s.soti)continue;
-    const d=shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
-    group.position.set(s.door[0],s.groundY||world.surfaceY(...s.door),s.door[1]);group.rotation.y=s.yaw||0;
+    const built=window.SHOP_LIFE_ON&&window.ShopLife&&ShopLife.hasFront(s),d=built?shopDoorSlide():shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
+    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.surfaceY(...s.door):s.groundY||world.surfaceY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;
     root.add(group);shopDoors.list.push(Object.assign(d,{shop:s}));
     streamAdd(group,{x0:s.door[0]-2,x1:s.door[0]+2,z0:s.door[1]-2,z1:s.door[1]+2,y0:group.position.y,y1:group.position.y+3},gfx.tier==='low'?130:220);
+    if(built)continue;          // the front shows its own room through the doorway
     const theme={books:1,ramen:2,clothes:3,plaza:4,petmart:5}[s.brand]||0;
     previews.push({x:s.door[0]-Math.sin(s.yaw||0)*.07,y:group.position.y+1.4,z:s.door[1]-Math.cos(s.yaw||0)*.07,ry:s.yaw||0,w:1.78,h:2.65,theme,type:0});
   }
@@ -30363,7 +30378,7 @@ function placeShops(city) {
     plotFaceRoad(city, p);
     const yaw = p.yaw * Math.PI / 180;
     // The door is on the long face, pushed out to the pavement.
-    const half = p.size[1] * 0.5 + 1.6;
+    const half = p.size[1] * 0.5 + (window.SHOP_LIFE_ON && brand !== "arms" ? 0.62 : 1.6);          // (in the built shopfront: shop-life.js)
     const shopObj = {
       brand: brand,
       name: SHOP_BRANDS[brand].name,
@@ -30457,6 +30472,7 @@ function shopFacadeTex(brand) {
   return (brandTexCache[key] = t);
 }
 function buildShopLivery(root) {
+  if (window.SHOP_LIFE_ON) { shops.list.forEach(s => { if (LIVERY_BRANDS[s.brand] && s.built && !s.mall && !s.plaza && !s.safe) s.liveried = true; }); return; }     // every branch has a front of its own (shop-life.js)
   const mats = {};
   shops.list.filter(s => LIVERY_BRANDS[s.brand] && s.built && !s.mall && !s.plaza && !s.safe).forEach(s => {
     const b = SHOP_BRANDS[s.brand];
@@ -31458,7 +31474,7 @@ function placeTownShops(w) {
         if (shops.list.some(s => Math.hypot(s.at[0] - p.centre[0], s.at[1] - p.centre[1]) < 110)) continue;
         if (p.shop) continue;
         plotFaceRoad(city, p);
-        const yaw = p.yaw * Math.PI / 180, half = p.size[1] * 0.5 + 1.6;
+        const yaw = p.yaw * Math.PI / 180, half = p.size[1] * 0.5 + (window.SHOP_LIFE_ON && brand !== "arms" ? 0.62 : 1.6);
         const so = { brand: brand, name: SHOP_BRANDS[brand].name, city: city.name, at: [p.centre[0], p.centre[1]],
           door: [p.centre[0] + Math.sin(yaw) * half, p.centre[1] + Math.cos(yaw) * half], yaw: yaw, groundY: p.groundY, size: p.size };
         shops.list.push(so);
@@ -43363,7 +43379,7 @@ function retailEngine() {
   return retailEngine.instance;
 }
 function interiorPrepare(room) {
-  if(room&&room.group)retailEngine().refurbish(room,{width:room.W||IN_W,depth:room.D||IN_D,height:room.H||IN_H});
+  if(room&&room.group&&!room.shopRoom)retailEngine().refurbish(room,{width:room.W||IN_W,depth:room.D||IN_D,height:room.H||IN_H});
   return room;
 }
 function inMat(hex) {
@@ -44373,7 +44389,7 @@ function interiorProps(room, root, th, brand, opts) {
   }
 }
 
-function interiorRoom(s,opts) {return interiorPrepare(interiorRoomRaw(s,opts));}
+function interiorRoom(s,opts) {if(window.ShopRooms&&ShopRooms.takes(s,opts))return ShopRooms.room(s,opts);return interiorPrepare(interiorRoomRaw(s,opts));}
 function interiorRoomRaw(s, opts) {
   opts = opts || {};
   const brand=s.brand,profile=SHIGOTO.retailProfile(s,opts),IN_W=profile.width,IN_D=profile.depth,IN_H=profile.height;
@@ -46763,6 +46779,8 @@ radioLoadMusic();
 <script src="game/foundry-hook.js"></script>
 <script src="game/interiors-hook.js"></script>
 <script src="game/station-mall.js"></script>
+<script src="game/shop-rooms.js"></script>
+<script src="game/shop-life.js"></script>
 <script src="game/seamless-hook.js"></script>
 <script src="game/station-aaa.js"></script>
 <script src="game/phone-hand.js"></script>

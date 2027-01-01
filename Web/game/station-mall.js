@@ -155,7 +155,7 @@
       g.setAttribute("uv", new THREE.Float32BufferAttribute(B.u, 2)); g.setAttribute("color", new THREE.Float32BufferAttribute(B.c, 3));
       g.setIndex(B.p.length / 3 > 65535 ? new THREE.Uint32BufferAttribute(B.i, 1) : new THREE.Uint16BufferAttribute(B.i, 1));
       g.computeBoundingSphere(); g.computeBoundingBox();
-      const m = new THREE.Mesh(g, mat(k)); m.name = (name || "station mall") + " · " + k; m.receiveShadow = true;
+      const m = new THREE.Mesh(g, (this.matOf || mat)(k)); m.name = (name || "station mall") + " · " + k; m.receiveShadow = true;
       m.userData.shDry = true; m.userData.pbrDone = true; m.userData.stationMall = true;
       if (k === "glass") m.renderOrder = 2;
       root.add(m); out.push(m);
@@ -181,6 +181,7 @@
     this.tex.needsUpdate = true;
     return r;
   };
+  M.Atlas = Atlas;
   let MALLA = null, VENDA = null;
   function mallAtlas() { return MALLA || (MALLA = lean() ? new Atlas(2048, 0.5, 1024) : new Atlas(4096, 1, 2048)); }
   function vendAtlas() { return VENDA || (VENDA = lean() ? new Atlas(1024, 0.5) : new Atlas(2048, 1)); }
