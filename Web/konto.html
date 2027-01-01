@@ -16080,6 +16080,56 @@ function roadDecals(root, list, kind, w, h) {
   im.receiveShadow = true; im.frustumCulled = false; im.renderOrder = 3; root.add(im);
 }
 
+// ---- where one avenue crosses another ---------------------------------------------------------------------------------------------------
+// Each avenue is laid whole, end to end, so its footways and kerbs used to run straight on across the carriageway of every avenue that
+// crossed it: slabs of pavement, twenty centimetres up, lying over the road and its zebras. They are cut along the other road's edge.
+function roadCuts(roads) {
+  const C = 40, grid = new Map();
+  roads.forEach((r, ri) => {
+    const P = r.loop ? r.pts.concat([r.pts[0]]) : r.pts, hw = r.halfWidth + 0.12;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i], L = Math.hypot(b[0] - a[0], b[2] - a[2]); if (!(L > 0.01)) continue;
+      const q = { ri: ri, x: a[0], z: a[2], dx: (b[0] - a[0]) / L, dz: (b[2] - a[2]) / L, L: L, hw: hw };
+      const x0 = Math.min(a[0], b[0]) - hw, x1 = Math.max(a[0], b[0]) + hw, z0 = Math.min(a[2], b[2]) - hw, z1 = Math.max(a[2], b[2]) + hw;
+      for (let gz = Math.floor(z0 / C); gz <= Math.floor(z1 / C); gz++) for (let gx = Math.floor(x0 / C); gx <= Math.floor(x1 / C); gx++) { const k = gx + "," + gz; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(q); }
+    }
+  });
+  // the four sides of a stretch of road, as distances: under 0 is inside (a little past each end, so a bend leaves no sliver)
+  const side = [(q, x, z) => ((x - q.x) * -q.dz + (z - q.z) * q.dx) - q.hw, (q, x, z) => -((x - q.x) * -q.dz + (z - q.z) * q.dx) - q.hw,
+    (q, x, z) => ((x - q.x) * q.dx + (z - q.z) * q.dz) - q.L - 0.3, (q, x, z) => -((x - q.x) * q.dx + (z - q.z) * q.dz) - 0.3];
+  const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+  const area = P => { let A = 0; for (let i = 1; i + 1 < P.length; i++) A += (P[i][0] - P[0][0]) * (P[i + 1][2] - P[0][2]) - (P[i][2] - P[0][2]) * (P[i + 1][0] - P[0][0]); return Math.abs(A) / 2; };
+  // what is left of a flat shape (a list of [x, y, z, ...], two points for a line) outside every other road: a list of shapes
+  return (poly, ri) => {
+    const near = new Set(); let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    poly.forEach(v => { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); z0 = Math.min(z0, v[2]); z1 = Math.max(z1, v[2]); });
+    for (let gz = Math.floor(z0 / C); gz <= Math.floor(z1 / C); gz++) for (let gx = Math.floor(x0 / C); gx <= Math.floor(x1 / C); gx++) (grid.get(gx + "," + gz) || []).forEach(q => { if (q.ri !== ri) near.add(q); });
+    let left = [poly];
+    near.forEach(q => {
+      const next = [];
+      left.forEach(shape => {
+        if (side.some(f => shape.every(v => f(q, v[0], v[2]) >= -1e-6))) { next.push(shape); return; }       // clear of it
+        let inn = shape;
+        for (const f of side) {
+          if (inn.length < 2) break;
+          const a = [], b = [], n = inn.length, line = n === 2;
+          for (let i = 0; i < n; i++) {
+            const v = inn[i], d = f(q, v[0], v[2]);
+            (d >= 0 ? b : a).push(v);
+            if (line && i === 1) break;
+            const u = inn[(i + 1) % n], e = f(q, u[0], u[2]);
+            if ((d >= 0) !== (e >= 0)) { const m = mix(v, u, d / (d - e)); a.push(m); b.push(m); }
+          }
+          if (line ? b.length === 2 : b.length > 2 && area(b) > 1e-4) next.push(b);
+          inn = a;
+        }
+      });
+      left = next;
+    });
+    return left;
+  };
+}
+
 function buildRoadSurfaces(w, city, root) {
   const b = city.bounds;
   const paved = (x, z) => !!b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
@@ -16105,8 +16155,19 @@ function buildRoadSurfaces(w, city, root) {
     });
   }
 
-  city.roads.forEach(r => {
-    if (r.elevated || r.link || r.halfWidth < 4 || !r.pts || r.pts.length < 3) return;   // (the country roads are laid by buildLinkRoads)
+  const avenues = city.roads.filter(r => !(r.elevated || r.link || r.halfWidth < 4 || !r.pts || r.pts.length < 3));   // (the country roads are laid by buildLinkRoads)
+  const offRoads = roadCuts(avenues);
+  // a piece of footway, less whatever part of it lies on another avenue's carriageway
+  const footwayPiece = (ri, a, b2, c, d, ua, ub, va, vb) => {
+    if (![a, b2, c, d].every(q => isFinite(q[0]) && isFinite(q[1]) && isFinite(q[2])) || !isFinite(va) || !isFinite(vb)) { badQuads++; return; }
+    const quad = [a.concat(ua, va), b2.concat(ub, va), c.concat(ub, vb), d.concat(ua, vb)], left = offRoads(quad, ri);
+    left.forEach(P => {
+      if (P === quad) { strip(walk, a, b2, c, d, ua, ub, va, vb); return; }
+      // laid as quads still (corners 0 1 2, 0 2 3), since everything downstream counts in quads; a last odd triangle folds its fourth corner
+      for (let i = 1; i + 1 < P.length; i += 2) { const Q = [P[0], P[i], P[i + 1], P[Math.min(i + 2, P.length - 1)]]; [0, 1, 2, 0, 2, 3].forEach(k => { walk.pos.push(Q[k][0], Q[k][1], Q[k][2]); walk.nrm.push(0, 1, 0); walk.uv.push(Q[k][3], Q[k][4]); }); }
+    });
+  };
+  avenues.forEach((r, ri) => {
     const hw = r.halfWidth, fw = 4.4;            // carriageway and footway
     roadAux = [hw, hw >= 7.5 ? 1 : 0];
     // the carriageway, conformed (see the surface guard), and a footway either side built on its edge so the kerb always has a step
@@ -16127,15 +16188,17 @@ function buildRoadSurfaces(w, city, root) {
       sides.forEach((F, si) => {
         const sd = si ? 1 : -1, m = F.offsets.length - 1, R0 = F.rows[i - 1], R1 = F.rows[i];
         for (let j = 0; j < m; j++) {
-          if (sd < 0) strip(walk, R0[j + 1], R0[j], R1[j], R1[j + 1], fw - Math.abs(F.offsets[j + 1]) + hw, fw - Math.abs(F.offsets[j]) + hw, v0, v1);
-          else strip(walk, R0[j], R0[j + 1], R1[j + 1], R1[j], Math.abs(F.offsets[j]) - hw, Math.abs(F.offsets[j + 1]) - hw, v0, v1);
+          if (sd < 0) footwayPiece(ri, R0[j + 1], R0[j], R1[j], R1[j + 1], fw - Math.abs(F.offsets[j + 1]) + hw, fw - Math.abs(F.offsets[j]) + hw, v0, v1);
+          else footwayPiece(ri, R0[j], R0[j + 1], R1[j + 1], R1[j], Math.abs(F.offsets[j]) - hw, Math.abs(F.offsets[j + 1]) - hw, v0, v1);
         }
         // the kerb face, from the top of the kerb down to the road edge
         const a = R0[0], c = R1[0], ea = C.rows[i - 1][sd < 0 ? 0 : k], ec = C.rows[i][sd < 0 ? 0 : k];
         if (![a, c, ea, ec].every(q => isFinite(q[0]) && isFinite(q[1]) && isFinite(q[2]))) { badQuads++; return; }
-        const face = sd > 0 ? [a, [a[0], ea[1], a[2]], [c[0], ec[1], c[2]], c] : [c, [c[0], ec[1], c[2]], [a[0], ea[1], a[2]], a];
         const nx = C.norms[i][0], nz = C.norms[i][1];
-        [0, 1, 2, 0, 2, 3].forEach(q => { kerb.pos.push(face[q][0], face[q][1], face[q][2]); kerb.nrm.push(-nx * sd, 0, -nz * sd); kerb.col.push(0.74, 0.72, 0.68); kerb.mr.push(0, 0.82); });
+        offRoads([a.concat(ea[1]), c.concat(ec[1])], ri).forEach(e => {
+          const p = e[0], q1 = e[1], lo = v => [v[0], v[3], v[2]], face = sd > 0 ? [p, lo(p), lo(q1), q1] : [q1, lo(q1), lo(p), p];
+          [0, 1, 2, 0, 2, 3].forEach(q => { kerb.pos.push(face[q][0], face[q][1], face[q][2]); kerb.nrm.push(-nx * sd, 0, -nz * sd); kerb.col.push(0.74, 0.72, 0.68); kerb.mr.push(0, 0.82); });
+        });
       });
     }
   });
@@ -19910,6 +19973,12 @@ function buildCrossingMeshes(root) {
   };
   const POLE = [0.33, 0.35, 0.36, 0.6, 0.45], HEAD = [0.12, 0.12, 0.13, 0.2, 0.5], YELLOW = [0.85, 0.66, 0.08, 0.1, 0.5], BLACK = [0.06, 0.06, 0.06, 0.1, 0.55];
   const heads = [], lights = [];
+  // the scramble's bars and stop lines, in short pieces so each follows the road
+  (world.cities || []).forEach(city => ((city.scramble && city.scramble.bars) || []).forEach(q => {
+    const long = Math.max(q[3], q[4]), wid = Math.min(q[3], q[4]), n = Math.max(1, Math.round(long / 1.2)), a = q[2], deep = q[4] >= q[3];
+    const ax = deep ? Math.sin(a) : Math.cos(a), az = deep ? Math.cos(a) : -Math.sin(a), c = chunk(q[0], q[1]);
+    for (let k = 0; k < n; k++) { const o = ((k + 0.5) / n - 0.5) * long, x = q[0] + ax * o, z = q[1] + az * o; const on = xingRoadAt(x, z, -0.1); if (on && on.kind === "art") bar(c, x, world.surfaceY(x, z) + 0.13, z, ax, az, long / n, wid); }
+  }));
   // zebras and their signals
   xing.list.forEach(X => {
     if (X.type !== "zebra") return;
@@ -19929,7 +19998,11 @@ function buildCrossingMeshes(root) {
     // a pole at each end with the pedestrian head facing across, and on the avenues a car signal on an arm over the approach
     [-1, 1].forEach(e => {
       // (beside the end of the zebra, on the side away from the junction, so it never stands where people step off the kerb)
-      const px = X.cx + X.ux * e * (X.half + 0.55) + X.dx * (X.w + 0.5), pz = X.cz + X.uz * e * (X.half + 0.55) + X.dz * (X.w + 0.5), gy = xingSurfY(px, pz), yaw = Math.atan2(-X.ux * e, -X.uz * e);
+      // (where avenues cross at a slant the end of one zebra can lie in the other road: then out along the zebra to the far kerb)
+      let out = 0; const at = o => [X.cx + X.ux * e * (X.half + 0.55 + o) + X.dx * (X.w + 0.5), X.cz + X.uz * e * (X.half + 0.55 + o) + X.dz * (X.w + 0.5)];
+      while (out < 24 && xingRoadAt(at(out)[0], at(out)[1], 0.4)) out += 0.5;
+      if (out >= 24) out = 0;
+      const px = at(out)[0], pz = at(out)[1], gy = xingSurfY(px, pz), yaw = Math.atan2(-X.ux * e, -X.uz * e);
       const S = c.solid.frame(px, gy, pz, yaw);
       S.colour(POLE).pole(0, 0, [[0.12, 0], [0.12, 0.05], [0.075, 0.09], [0.065, 3.46], [0.001, 3.5]], 10);
       S.colour(HEAD).pebble(0, 2.55, 0.16, 0.36, 0.78, 0.2, 0.05);
@@ -19940,7 +20013,7 @@ function buildCrossingMeshes(root) {
         // drivers come towards the junction against (dx, dz): the face looks back at them, the arm reaches over the left of the road
         const hx = -X.dx, hz = -X.dz, lx = hz, lz = -hx;
         if ((X.ux * e) * lx + (X.uz * e) * lz < 0) return;
-        const fy = Math.atan2(X.dx, X.dz), reach = Math.min(X.half * 0.7, 6.5);
+        const fy = Math.atan2(X.dx, X.dz), reach = Math.min(X.half * 0.7, 6.5) + Math.min(out, 5);
         const F = c.solid.frame(px, gy, pz, Math.atan2(-X.ux * e, -X.uz * e));
         F.colour(POLE).pole(0, 0, [[0.19, 0], [0.19, 0.06], [0.12, 0.10], [0.11, 1.2], [0.085, 6.14], [0.001, 6.2]], 12).pipe([[0, 5.6, 0], [0, 5.66, reach * 0.5], [0, 5.6, reach]], 0.065, 0.045, 8);
         const ax = px - X.ux * e * reach, az = pz - X.uz * e * reach;
@@ -19982,8 +20055,8 @@ function buildCrossingMeshes(root) {
     const group = new THREE.Group(); group.userData.cx = c.x; group.userData.cz = c.z;
     if (c.paint.length) {
       const pos = [], uv = [], nrm = [];
-      // (wound to face up)
-      c.paint.forEach(q => { const P = q[0], y = q[1], U = q[2]; [0, 2, 1, 0, 3, 2].forEach(i => { pos.push(P[i][0], y, P[i][1]); nrm.push(0, 1, 0); uv.push(U[i][0], U[i][1]); }); });
+      // (wound to face up; each corner on the road as drawn, which on a slope is not at the height of the middle of the crossing)
+      c.paint.forEach(q => { const P = q[0], y = q[1], U = q[2]; const Y = P.map(v => { const d = world.paveY(v[0], v[1]); return d === null ? y : d + 0.015; }); [0, 2, 1, 0, 3, 2].forEach(i => { pos.push(P[i][0], Y[i], P[i][1]); nrm.push(0, 1, 0); uv.push(U[i][0], U[i][1]); }); });
       const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(nrm, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
       const m = new THREE.Mesh(g, pm); m.receiveShadow = true; m.renderOrder = 3; group.add(m);
     }
@@ -21809,6 +21882,10 @@ function buildStreetFurniture(w, city, root, boxes) {
     // The crossings themselves. Painted into the city plan they vanish - a
     // 0.45 m bar is a sixth of a pixel at that scale - so every bar is laid on
     // the road as its own slab, sampled onto the ground it sits on.
+    // (only listed here: set on the ground, as slabs, they were under the road, which is laid six centimetres over it and more on a slope, and
+    // showed only where its depth offset let them. buildCrossingMeshes paints them on the road as drawn, with the other zebras)
+    sc.bars = [];
+    const paintBar = (x, z, a, wide, deep) => { sc.bars.push([x, z, a, wide, deep]); };
     function crossing(ox, oz, ang, span, depth) {
       const bars = Math.floor(span / 1.45);
       for (let i = 0; i <= bars; i++) {
@@ -21816,8 +21893,7 @@ function buildStreetFurniture(w, city, root, boxes) {
         const lx = ox + Math.cos(ang) * t, lz = oz - Math.sin(ang) * t;
         const wx = sc.at[0] + lx * Math.cos(yaw) + lz * Math.sin(yaw);
         const wz = sc.at[1] - lx * Math.sin(yaw) + lz * Math.cos(yaw);
-        solid.frame(wx, groundAt(wx, wz) + 0.012, wz, yaw + ang);
-        solid.colour([0.86, 0.86, 0.82]).box(0, 0.012, 0, 0.52, 0.024, depth);
+        paintBar(wx, wz, yaw + ang, 0.52, depth);
       }
       solid.frame(sc.at[0], y, sc.at[1], yaw);
     }
@@ -21832,8 +21908,7 @@ function buildStreetFurniture(w, city, root, boxes) {
       .forEach(q => {
         const wx = sc.at[0] + q[0] * Math.cos(yaw) + q[1] * Math.sin(yaw);
         const wz = sc.at[1] - q[0] * Math.sin(yaw) + q[1] * Math.cos(yaw);
-        solid.frame(wx, groundAt(wx, wz) + 0.012, wz, yaw + q[2]);
-        solid.colour([0.86, 0.86, 0.82]).box(0, 0.012, 0, r * 0.90, 0.024, 0.45);
+        paintBar(wx, wz, yaw + q[2], r * 0.90, 0.45);
       });
     solid.frame(sc.at[0], y, sc.at[1], yaw);
 
