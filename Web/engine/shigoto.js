@@ -18,7 +18,7 @@ var SHIGOTO = (() => {
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
 
-  // Engine/src/index.js
+  // src/index.js
   var index_exports = {};
   __export(index_exports, {
     ACTS: () => ACTS,
@@ -101,7 +101,7 @@ var SHIGOTO = (() => {
     warmGPUChunked: () => warmGPUChunked
   });
 
-  // Engine/src/core/Events.js
+  // src/core/Events.js
   var Events = class {
     constructor() {
       this.map = /* @__PURE__ */ new Map();
@@ -132,7 +132,7 @@ var SHIGOTO = (() => {
     }
   };
 
-  // Engine/node_modules/@dimforge/rapier3d-compat/rapier.mjs
+  // node_modules/@dimforge/rapier3d-compat/rapier.mjs
   var A;
   var I = new Array(128).fill(void 0);
   function g(A2) {
@@ -5297,7 +5297,7 @@ var SHIGOTO = (() => {
     return QI;
   }, PidController: Ng, DynamicRayCastVehicleController: Fg });
 
-  // Engine/src/physics/Physics.js
+  // src/physics/Physics.js
   var STEP = 1 / 60;
   var Physics = class {
     constructor(engine) {
@@ -5596,7 +5596,7 @@ var SHIGOTO = (() => {
     return shape === "sphere" ? s2[0] : s2[1] / 2;
   }
 
-  // Engine/src/env/Environment.js
+  // src/env/Environment.js
   var Environment = class {
     constructor(engine) {
       this.engine = engine;
@@ -5751,7 +5751,7 @@ var SHIGOTO = (() => {
     return t2 * t2 * (3 - 2 * t2);
   }
 
-  // Engine/src/rain/Occlusion.js
+  // src/rain/Occlusion.js
   var CLEAR = -1e3;
   var RainOcclusion = class {
     constructor(engine, uniforms, opts) {
@@ -5934,7 +5934,7 @@ var SHIGOTO = (() => {
     }
   };
 
-  // Engine/src/rain/RainShaders.js
+  // src/rain/RainShaders.js
   var MAX_RAIN_LIGHTS = 8;
   var RAIN_COMMON = (
     /* glsl */
@@ -5995,7 +5995,7 @@ vec3 rOut(vec3 c) {
   );
   var COLLAPSE = "gl_Position = vec4(2.0, 2.0, 2.0, 1.0);";
 
-  // Engine/src/rain/Streaks.js
+  // src/rain/Streaks.js
   var STREAK_LAYERS = {
     //       box (m)          size  alpha  glint
     near: { box: [9, 7, 9], k: 1.15, a: 0.85, glint: 1 },
@@ -6097,7 +6097,7 @@ vec3 rOut(vec3 c) {
     return mesh;
   }
 
-  // Engine/src/rain/Splashes.js
+  // src/rain/Splashes.js
   function cardGeometry(T2, count) {
     const g2 = new T2.InstancedBufferGeometry();
     g2.setAttribute("position", new T2.BufferAttribute(new Float32Array([-1, 0, 0, 1, 0, 0, 1, 1, 0, -1, 1, 0]), 3));
@@ -6272,7 +6272,7 @@ vec3 rOut(vec3 c) {
     return mesh;
   }
 
-  // Engine/src/rain/Atmosphere.js
+  // src/rain/Atmosphere.js
   function makeSheets(T2, rings, shared) {
     const radii = [25, 55, 110].slice(0, Math.max(1, rings));
     const seg = 72, rows = 6;
@@ -6414,7 +6414,7 @@ vec3 rOut(vec3 c) {
     return mesh;
   }
 
-  // Engine/src/rain/RainEngine.js
+  // src/rain/RainEngine.js
   var RAIN_QUALITY = {
     low: { near: 1e3, mid: 4500, far: 0, splash: 280, drips: 120, mist: 12, rings: 1, occRes: 256, occEvery: 2 },
     medium: { near: 1800, mid: 8e3, far: 4e3, splash: 650, drips: 260, mist: 24, rings: 2, occRes: 384, occEvery: 1.4 },
@@ -6770,7 +6770,7 @@ vec3 rOut(vec3 c) {
     }
   };
 
-  // Engine/src/env/Weather.js
+  // src/env/Weather.js
   var PRESETS = {
     clear: { cloud: 0.1, rain: 0, fog: 0, wind: 2, storm: 0 },
     cloudy: { cloud: 0.62, rain: 0, fog: 8e-4, wind: 3.5, storm: 0 },
@@ -6934,7 +6934,7 @@ vec3 rOut(vec3 c) {
     }
   };
 
-  // Engine/src/env/Water.js
+  // src/env/Water.js
   var WaterSystem = class {
     constructor(engine) {
       this.engine = engine;
@@ -7006,7 +7006,7 @@ vec3 rOut(vec3 c) {
           vec3 wwp = (modelMatrix * vec4(transformed, 1.0)).xyz;
           transformed.y += wSwell * 0.5 * (sin(wwp.x * 0.12 + wTime * 1.1) * 0.6 + sin(wwp.z * 0.09 - wTime * 0.8) * 0.4);
           vWWorld = wwp;`);
-        sh.fragmentShader = sh.fragmentShader.replace("#include <common>", `#include <common>
+        sh.fragmentShader = "#define CLAY_OFF\n" + sh.fragmentShader.replace("#include <common>", `#include <common>
           uniform float wTime; uniform float shRain; uniform vec2 shWind; uniform vec3 wDeep; varying vec3 vWWorld;
           float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           // sum of directional waves: returns the slope (dh/dx, dh/dz)
@@ -7070,7 +7070,7 @@ vec3 rOut(vec3 c) {
     return inside;
   }
 
-  // Engine/src/render/Surfaces.js
+  // src/render/Surfaces.js
   var RIPPLE_GLSL = (
     /* glsl */
     `
@@ -7273,7 +7273,7 @@ void shSurface(vec3 wp, vec3 wn) {
     return t2;
   };
 
-  // Engine/src/world/Batcher.js
+  // src/world/Batcher.js
   var Batcher = class {
     constructor(THREE) {
       this.T = THREE;
@@ -7359,7 +7359,7 @@ void shSurface(vec3 wp, vec3 wn) {
     }
   };
 
-  // Engine/src/world/PropSlots.js
+  // src/world/PropSlots.js
   var SLOT_MATERIALS = {
     paint: { metalness: 0.15, roughness: 0.62 },
     metal: { metalness: 0.9, roughness: 0.38 },
@@ -7434,7 +7434,7 @@ void shSurface(vec3 wp, vec3 wn) {
     ball_skin: S2("ball", "football", "leather", "wrap", { size: 512, base: "#eeeeee", brief: "A worn football's panels unrolled (white with black pentagons), scuffed and grass-stained." })
   };
 
-  // Engine/src/world/Props.js
+  // src/world/Props.js
   var PROP_DEFS = {
     cone: { dynamic: true, shape: "cone", size: [0.18, 0.72, 0.18], mass: 2.5, offsetY: 0 },
     bin: { dynamic: true, shape: "cylinder", size: [0.28, 0.9, 0.28], mass: 9 },
@@ -7451,7 +7451,13 @@ void shSurface(vec3 wp, vec3 wn) {
     planter: { dynamic: false, shape: "box", size: [1.6, 0.6, 0.6] },
     signpost: { dynamic: false, shape: "cylinder", size: [0.05, 3, 0.05] },
     ac: { dynamic: false, shape: null, size: [0.8, 0.6, 0.3] },
-    ball: { dynamic: true, shape: "sphere", size: [0.11, 0.22, 0.11], mass: 0.43, restitution: 0.7, buoyancy: 4 }
+    ball: { dynamic: true, shape: "sphere", size: [0.11, 0.22, 0.11], mass: 0.43, restitution: 0.7, buoyancy: 4 },
+    // the small furniture of a Japanese street (2026-11-20 density pass): drawn with the existing PBR slots, recoloured by vertex colour
+    bikerack: { dynamic: false, shape: "box", size: [3.2, 0.7, 0.4] },
+    utilitybox: { dynamic: false, shape: "box", size: [1.1, 1.35, 0.55] },
+    postbox: { dynamic: false, shape: "box", size: [0.5, 1.3, 0.45] },
+    curvemirror: { dynamic: false, shape: "cylinder", size: [0.05, 3.4, 0.05] },
+    pots: { dynamic: false, shape: null, size: [1.2, 0.7, 0.45] }
   };
   function scaleUV(geo, from, to, su, sv) {
     const uv = geo.attributes.uv;
@@ -7546,6 +7552,29 @@ void shSurface(vec3 wp, vec3 wn) {
       },
       // an irregular clump (foliage): an icosphere pushed in and out by a smooth function of direction, so it reads as a
       // mass of leaves rather than a ball. `lumpy` 0..1 is how far it is pushed.
+      // `leaves` of them stand off it as single leaves, each its own folded piece of geometry, and the clump shrinks to a dark heart behind them.
+      foliage(slot, r2, x2, y2, z2, col, detail, lumpy, seed, leaves) {
+        P3.blob(slot, r2 * 0.84, x2, y2, z2, [col[0] * 0.42, col[1] * 0.46, col[2] * 0.42], Math.max(0, (detail == null ? 1 : detail) - 1), lumpy, seed);
+        const n2 = leaves || 80, L3 = Math.sqrt(4 * Math.PI * r2 * r2 / n2) * 1.45, pos = [], nor = [], uv = [], t2 = tileOf(slot) || 1;
+        let q2 = Math.abs(seed || 0) * 7919 + 17 >>> 0;
+        const rnd2 = () => (q2 = Math.imul(q2, 1664525) + 1013904223 >>> 0) / 4294967296;
+        for (let k2 = 0; k2 < n2; k2++) {
+          const h2 = 1 - 2 * (k2 + 0.5) / n2, a2 = k2 * 2.39996, w0 = Math.sqrt(1 - h2 * h2), o2 = [Math.cos(a2) * w0, h2, Math.sin(a2) * w0], g2 = rnd2() * 6.2832, s2 = L3 * (0.75 + rnd2() * 0.5), w2 = s2 * 0.34;
+          const sl = Math.hypot(o2[0], o2[2]) || 1, u2 = [-o2[2] / sl, 0, o2[0] / sl], v2 = [o2[1] * u2[2], o2[2] * u2[0] - o2[0] * u2[2], -o2[1] * u2[0]], ct = Math.cos(g2), st = Math.sin(g2);
+          const at = (al, ac, lf) => [0, 1, 2].map((i2) => o2[i2] * (r2 * 0.86 + lf + al * 0.5) + (u2[i2] * ct + v2[i2] * st) * al + (v2[i2] * ct - u2[i2] * st) * ac);
+          const A2 = at(0, 0, 0), B2 = at(s2 * 0.45, -w2, w2 * 0.4), C2 = at(s2, 0, -s2 * 0.1), D2 = at(s2 * 0.45, w2, w2 * 0.4);
+          for (const p2 of [A2, B2, C2, A2, C2, D2, C2, B2, A2, D2, C2, A2]) {
+            pos.push(p2[0], p2[1], p2[2]);
+            nor.push(o2[0], o2[1], o2[2]);
+            uv.push((p2[0] * u2[0] + p2[2] * u2[2] + k2 * 0.37) / t2, (p2[1] + k2 * 0.13) / t2);
+          }
+        }
+        const geo = new T2.BufferGeometry();
+        geo.setAttribute("position", new T2.Float32BufferAttribute(pos, 3));
+        geo.setAttribute("normal", new T2.Float32BufferAttribute(nor, 3));
+        geo.setAttribute("uv", new T2.Float32BufferAttribute(uv, 2));
+        add(slot, geo, M2(x2, y2, z2), col);
+      },
       blob(slot, r2, x2, y2, z2, col, detail, lumpy, seed) {
         const g2 = new T2.IcosahedronGeometry(r2, detail == null ? 1 : detail), t2 = tileOf(slot) || 1;
         if (lumpy) {
@@ -7729,7 +7758,7 @@ void shSurface(vec3 wp, vec3 wn) {
         }
         for (let i2 = 0; i2 < 18; i2++) {
           const a2 = rng2() * 6.28, r2 = Math.sqrt(rng2()) * 1.5 * s2, up = rng2();
-          P3.blob(
+          P3.foliage(
             "tree_leaves",
             (0.45 + rng2() * 0.4) * s2 * (1.2 - up * 0.4),
             Math.cos(a2) * r2 * (1 - up * 0.5),
@@ -7738,7 +7767,8 @@ void shSurface(vec3 wp, vec3 wn) {
             [0.85 + rng2() * 0.25, 0.88 + rng2() * 0.2, 0.8 + rng2() * 0.2],
             2,
             0.35,
-            rng2() * 10
+            rng2() * 10,
+            130
           );
         }
         P3.face("tree_grate", 1.2, 1.2, 0, 0.024, 0, W2, 0, -Math.PI / 2);
@@ -7749,7 +7779,7 @@ void shSurface(vec3 wp, vec3 wn) {
         P3.rbox("planter_box", 1.6, 0.5, 0.6, 0.04, 0, 0.25, 0, W2);
         P3.box("planter_box", 1.66, 0.06, 0.66, 0, 0.5, 0, [0.92, 0.92, 0.9]);
         P3.box("planter_shrub", 1.5, 0.02, 0.5, 0, 0.52, 0, [0.35, 0.28, 0.22]);
-        for (let i2 = 0; i2 < 8; i2++) P3.blob("planter_shrub", 0.2 + rng2() * 0.08, -0.68 + i2 * 0.195, 0.62 + rng2() * 0.06, (rng2() - 0.5) * 0.18, W2, 2, 0.3, rng2() * 10);
+        for (let i2 = 0; i2 < 8; i2++) P3.foliage("planter_shrub", 0.2 + rng2() * 0.08, -0.68 + i2 * 0.195, 0.62 + rng2() * 0.06, (rng2() - 0.5) * 0.18, W2, 2, 0.3, rng2() * 10, 56);
         break;
       }
       case "signpost": {
@@ -7771,6 +7801,58 @@ void shSurface(vec3 wp, vec3 wn) {
         for (const x2 of [-0.32, 0.32]) P3.box("ac_body", 0.06, 0.03, 0.32, x2, 0, 0, [0.6, 0.6, 0.6]);
         break;
       }
+      case "bikerack": {
+        for (const z2 of [-0.12, 0.12]) P3.cyl("bicycle_steel", 0.022, 0.022, 3.2, 10, 0, 0.28, z2, W2, 0, Math.PI / 2);
+        for (let i2 = 0; i2 < 6; i2++) {
+          const x2 = -1.35 + i2 * 0.54;
+          P3.tube("bicycle_steel", [[x2, 0, -0.18], [x2, 0.42, -0.14], [x2, 0.5, 0], [x2, 0.42, 0.14], [x2, 0, 0.18]], 0.014, W2);
+        }
+        for (const x2 of [-1.55, 1.55]) P3.box("barrier_foot", 0.12, 0.05, 0.42, x2, 0.025, 0, [0.5, 0.5, 0.52]);
+        break;
+      }
+      case "utilitybox": {
+        const g2 = [0.62, 0.7, 0.62];
+        P3.rbox("ac_body", 1.06, 1.25, 0.5, 0.02, 0, 0.7, 0, g2);
+        P3.box("ac_body", 1.12, 0.05, 0.56, 0, 1.35, 0, [0.55, 0.62, 0.55]);
+        P3.box("planter_box", 1.14, 0.1, 0.58, 0, 0.05, 0, [0.8, 0.8, 0.78]);
+        P3.face("ac_fins", 0.7, 0.22, 0, 1.05, 0.252, W2);
+        P3.face("ac_fins", 0.7, 0.22, 0, 0.32, 0.252, W2);
+        P3.face("bin_label", 0.16, 0.2, 0.32, 0.72, 0.252, W2);
+        P3.box("vending_trim", 0.02, 0.9, 0.02, 0, 0.7, 0.255, W2);
+        P3.cyl("vending_trim", 0.012, 0.012, 0.06, 8, -0.1, 0.72, 0.27, W2, Math.PI / 2);
+        break;
+      }
+      case "postbox": {
+        const red = [0.86, 0.12, 0.1];
+        P3.rbox("ac_body", 0.42, 0.9, 0.36, 0.06, 0, 0.82, 0, red);
+        P3.rbox("ac_body", 0.46, 0.06, 0.4, 0.03, 0, 1.3, 0, red);
+        P3.cyl("ac_body", 0.07, 0.09, 0.38, 12, 0, 0.19, 0, [0.5, 0.08, 0.07]);
+        for (const x2 of [-0.1, 0.1]) P3.box("vending_trim", 0.16, 0.025, 0.02, x2, 1.12, 0.185, [0.15, 0.15, 0.16]);
+        P3.face("bin_label", 0.22, 0.26, 0, 0.82, 0.182, W2);
+        break;
+      }
+      case "curvemirror": {
+        const org = [1, 0.48, 0.14];
+        P3.cyl("ac_body", 0.038, 0.038, 3.4, 10, 0, 1.7, 0, org);
+        P3.cyl("ac_body", 0.04, 0.04, 0.02, 10, 0, 3.4, 0, org);
+        P3.tube("ac_body", [[0, 3.05, 0], [0, 3.1, 0.12], [0, 3.1, 0.2]], 0.02, org);
+        P3.cyl("ac_body", 0.42, 0.42, 0.06, 28, 0, 3.1, 0.26, org, Math.PI / 2);
+        P3.disc("sign_back", 0.4, 0, 3.1, 0.295, [0.92, 0.95, 0.98], 0, 32);
+        P3.disc("sign_back", 0.42, 0, 3.1, 0.225, [0.5, 0.5, 0.5], Math.PI, 32);
+        P3.face("pole_guard", 0.08, 0.6, 0, 0.9, 0.04, W2);
+        break;
+      }
+      case "pots": {
+        const cols = [[0.72, 0.38, 0.24], [0.3, 0.36, 0.46], [0.66, 0.6, 0.52], [0.7, 0.36, 0.22]];
+        const n2 = 3 + (rng2() * 3 | 0);
+        for (let i2 = 0; i2 < n2; i2++) {
+          const r2 = 0.12 + rng2() * 0.1, h2 = r2 * (1.1 + rng2() * 0.5), x2 = -0.5 + i2 * 1 / Math.max(1, n2 - 1) + (rng2() - 0.5) * 0.08, z2 = (rng2() - 0.5) * 0.25;
+          P3.lathe("planter_box", [[r2 * 0.7, 0], [r2, h2 * 0.9], [r2 * 1.08, h2], [r2 * 0.95, h2], [0, h2 * 0.85]], 14, x2, 0, z2, cols[rng2() * cols.length | 0]);
+          const k2 = 1 + (rng2() * 2 | 0);
+          for (let j2 = 0; j2 < k2; j2++) P3.foliage("planter_shrub", r2 * (0.8 + rng2() * 0.5), x2 + (rng2() - 0.5) * r2 * 0.6, h2 + r2 * (0.5 + j2 * 0.45), z2 + (rng2() - 0.5) * r2 * 0.6, W2, 1, 0.3, rng2() * 10, 36);
+        }
+        break;
+      }
       case "ball":
         P3.sphere("ball_skin", 0.11, 0, 0, 0, W2);
         break;
@@ -7779,7 +7861,7 @@ void shSurface(vec3 wp, vec3 wn) {
     }
   }
 
-  // Engine/src/world/CellBuilder.js
+  // src/world/CellBuilder.js
   var STYLE_IDS = { apartment: 0, office: 1, concrete: 2, brick: 3, shops: 4 };
   var STYLE_COLOURS = {
     apartment: [[0.86, 0.83, 0.76], [0.78, 0.74, 0.68], [0.9, 0.88, 0.84], [0.74, 0.66, 0.58]],
@@ -8353,7 +8435,7 @@ void shSurface(vec3 wp, vec3 wn) {
     return out;
   }
 
-  // Engine/src/render/Materials.js
+  // src/render/Materials.js
   var FACADE_V = (
     /* glsl */
     `
@@ -8428,9 +8510,23 @@ vec3 fRoom(vec2 lp, vec3 vd, float depth, float h, float lit, float warm, out fl
           setTimeout(r2, 15e3);
         }));
         const v2 = this.engine.opts && this.engine.opts.texVersion ? "?v=" + this.engine.opts.texVersion : "";
+        const cmax = this.engine.opts && this.engine.opts.propTexMax || 0, max = suffix ? cmax ? Math.max(128, cmax / 2) : 512 : cmax;
+        const shrink = (tx) => {
+          const im = tx.image;
+          if (!max || !im || !im.width || im.width <= max || typeof document === "undefined") return;
+          const c2 = document.createElement("canvas"), k2 = max / Math.max(im.width, im.height);
+          c2.width = Math.max(1, Math.round(im.width * k2));
+          c2.height = Math.max(1, Math.round(im.height * k2));
+          c2.getContext("2d").drawImage(im, 0, 0, c2.width, c2.height);
+          tx.image = c2;
+          tx.needsUpdate = true;
+        };
         const t2 = loader.load(
           this.texBase + name + suffix + ".jpg" + v2,
-          () => done(),
+          (tx) => {
+            shrink(tx);
+            done();
+          },
           void 0,
           () => {
             done();
@@ -8613,7 +8709,7 @@ vec3 fRoom(vec2 lp, vec3 vd, float depth, float h, float lit, float warm, out fl
     }
   };
 
-  // Engine/src/world/Streamer.js
+  // src/world/Streamer.js
   var Streamer = class {
     constructor(engine) {
       this.engine = engine;
@@ -8808,7 +8904,7 @@ vec3 fRoom(vec2 lp, vec3 vd, float depth, float h, float lit, float warm, out fl
     return Math.hypot((i2 + 0.5) * cs - fx, (j2 + 0.5) * cs - fz);
   }
 
-  // Engine/src/core/Engine.js
+  // src/core/Engine.js
   var VERSION = "0.7.1";
   var Engine = class {
     constructor(opts) {
@@ -8867,7 +8963,7 @@ vec3 fRoom(vec2 lp, vec3 vd, float depth, float h, float lit, float warm, out fl
     return e2;
   }
 
-  // Engine/src/host/HostBridge.js
+  // src/host/HostBridge.js
   var HostBridge = class {
     constructor(engine, opts) {
       this.engine = engine;
@@ -9081,7 +9177,7 @@ vec3 fRoom(vec2 lp, vec3 vd, float depth, float h, float lit, float warm, out fl
     }
   };
 
-  // Engine/src/characters/CharacterShader.js
+  // src/characters/CharacterShader.js
   var CHAR_COMMON = (
     /* glsl */
     `
@@ -9134,8 +9230,9 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     vec3 H = normalize(L + V);
     vec3 T1 = normalize(chHairT + N * (chHairShift - 0.12)), T2 = normalize(chHairT + N * (chHairShift + 0.18));
     float d1 = dot(T1, H), d2 = dot(T2, H);
-    float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 180.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 36.0);
-    spec = (vec3(0.11) * s1 + chAlbedo * 0.4 * s2) * smoothstep(-0.1, 0.25, ndl);
+    float s1 = pow(sqrt(max(1.0 - d1 * d1, 0.0)), 90.0), s2 = pow(sqrt(max(1.0 - d2 * d2, 0.0)), 28.0);
+    // kept low: in full sun a stronger first lobe broke into white specks on the back of the head
+    spec = (vec3(0.008) * s1 + chAlbedo * 0.12 * s2) * smoothstep(-0.1, 0.25, ndl);
     rl.directSpecular += C * spec;
     return;
   }
@@ -9172,7 +9269,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
   if (chWet > 0.001) {
     float soak = chWet * mix(1.0, 0.35, chSkin);
     diffuseColor.rgb *= mix(1.0, 0.62, soak * (1.0 - chSkin));
-    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, mix(0.3, 0.22, chSkin)), soak);
+    roughnessFactor = mix(roughnessFactor, min(roughnessFactor, mix(0.52, 0.24, chSkin)), soak);
   }
   chCurv = 0.0;
 `
@@ -9209,7 +9306,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
 `
   );
 
-  // Engine/src/characters/Subdivide.js
+  // src/characters/Subdivide.js
   function subdivideGeometry(T2, geo, opts = {}) {
     if (!geo.index || geo.morphAttributes && Object.keys(geo.morphAttributes).length) return null;
     const pos = geo.attributes.position, nor = geo.attributes.normal;
@@ -9328,7 +9425,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     return g2;
   }
 
-  // Engine/src/characters/MapSynth.js
+  // src/characters/MapSynth.js
   var KIND_ROUGH = { skin: 0.55, head: 0.55, lip: 0.35, eye: 0.08, hair: 0.45, leather: 0.38, cloth: 0.85, glass: 0.06, other: 0.7 };
   var KIND_DEPTH = { skin: 1.2, head: 1.2, lip: 1, eye: 0.2, hair: 3, leather: 2.2, cloth: 1.6, glass: 0, other: 1.6 };
   function canvasOf(img, max) {
@@ -9434,7 +9531,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     return res;
   }
 
-  // Engine/src/characters/Characters.js
+  // src/characters/Characters.js
   var CHAR_QUALITY = {
     low: { subdiv: 0, heroSubdiv: 0, pores: 0, synth: 0, synthSize: 256 },
     medium: { subdiv: 0, heroSubdiv: 0, pores: 1, synth: 1, synthSize: 512 },
@@ -9735,7 +9832,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     return n2;
   }
 
-  // Engine/src/persist/Persistence.js
+  // src/persist/Persistence.js
   var now = () => typeof performance !== "undefined" ? performance.now() : Date.now();
   var breathe = () => new Promise((r2) => typeof requestAnimationFrame === "function" && !(typeof document !== "undefined" && document.hidden) ? requestAnimationFrame(() => r2()) : setTimeout(r2, 0));
   var MEMORY_BUDGET = { low: 7e8, medium: 13e8, high: 22e8, ultra: 32e8 };
@@ -10310,7 +10407,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     }
   };
 
-  // Engine/src/standing/Honor.js
+  // src/standing/Honor.js
   var clamp = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var HONOR_TIERS = [
     { id: "disgraced", at: -100, name: "Disgraced", line: "People cross the street when they see you coming." },
@@ -10455,7 +10552,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     }
   };
 
-  // Engine/src/standing/Respect.js
+  // src/standing/Respect.js
   var clamp2 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var RESPECT_TIERS = [
     { id: "nobody", at: 0, name: "Nobody", line: "Just another suit on the pavement." },
@@ -10687,7 +10784,7 @@ void RE_Direct_Char(const in IncidentLight dl, const in GeometricContext g, cons
     }
   };
 
-  // Engine/src/standing/StandingHud.js
+  // src/standing/StandingHud.js
   var SVG = (body) => '<svg viewBox="0 0 24 24" width="100%" height="100%" aria-hidden="true">' + body + "</svg>";
   var P2 = (d2, extra) => '<path d="' + d2 + '" fill="currentColor" ' + (extra || "") + "/>";
   var S3 = (d2, w2) => '<path d="' + d2 + '" fill="none" stroke="currentColor" stroke-width="' + (w2 || 2) + '" stroke-linecap="round" stroke-linejoin="round"/>';
@@ -10875,7 +10972,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/interior/Interiors.js
+  // src/interior/Interiors.js
   var clamp3 = (x2, a2, b2) => Math.max(a2, Math.min(b2, x2));
   function retailTemperature(hour = 12, weather = {}) {
     if (Number.isFinite(weather.temperature)) return clamp3(weather.temperature, -20, 48);
@@ -11301,7 +11398,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/physics/VehicleDynamics.js
+  // src/physics/VehicleDynamics.js
   var clamp4 = (v2, a2, b2) => Math.max(a2, Math.min(b2, v2));
   var finite = (v2, f2 = 0) => Number.isFinite(v2) ? v2 : f2;
   function vehicleMass(kind = {}) {
@@ -11325,13 +11422,16 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       state.remainder -= STEP2;
       const fx2 = Math.sin(yaw), fz2 = Math.cos(yaw), rx2 = Math.cos(yaw), rz2 = -Math.sin(yaw);
       const u2 = vx * fx2 + vz * fz2, v2 = vx * rx2 + vz * rz2, ab = Math.abs(u2), sign = Math.sign(u2) || 1;
-      const maxAngle = 0.52 / (1 + ab * 0.045);
-      state.angle += (steer * maxAngle - state.angle) * (1 - Math.exp(-STEP2 / Math.max(0.09, finite(options.steerResponse, 0.16))));
+      let maxAngle = 0.52 / (1 + ab * 0.045);
+      if (options.steerLimit && !hand) maxAngle = Math.min(maxAngle, Math.atan(wb * grip * 9.81 / Math.max(ab * ab, 4)) + grip * 9.81 * 0.5 / 35);
+      const wantAngle = steer * maxAngle, winding = Math.abs(wantAngle) > Math.abs(state.angle) && wantAngle * state.angle >= 0;
+      const response = Math.max(0.05, winding || options.steerReturn === void 0 ? Math.max(0.09, finite(options.steerResponse, 0.16)) * (1 + ab * finite(options.steerSpeed)) : options.steerReturn);
+      state.angle += (wantAngle - state.angle) * (1 - Math.exp(-STEP2 / response));
       const transfer = mass * state.accel * 0.52 / wb, Nf = clamp4(mass * 9.81 * lr / wb - transfer, mass * 9.81 * 0.18, mass * 9.81 * 0.82), Nr = mass * 9.81 - Nf;
       const alphaF = Math.atan2(v2 + lf * state.rate, Math.max(ab, 2)) - state.angle * sign, alphaR = Math.atan2(v2 - lr * state.rate, Math.max(ab, 2));
-      const rawF = -alphaF * mass * 35, rawR = -alphaR * mass * 38, capF = grip * Nf, capR = grip * Nr * (hand ? 0.42 : 1);
+      const rawF = -alphaF * mass * 35, rawR = -alphaR * mass * 38, capF = grip * Nf, capR = grip * Nr * (hand ? finite(options.handGrip, 0.42) : 1);
       let FyF = clamp4(rawF, -capF, capF), FyR = clamp4(rawR, -capR, capR);
-      const pull = mass * 27.78 / to100, fade = clamp4(1 - Math.pow(ab / speedLimit, 2), 0, 1);
+      const pull = mass * 27.78 / to100 * (1 + finite(options.launch) * Math.exp(-ab / 7)), fade = clamp4(1 - Math.pow(ab / speedLimit, 2), 0, 1);
       let motor = options.engineEnabled === false ? 0 : throttle * pull * fade;
       if (options.engineEnabled !== false && brake > 0.05 && u2 <= 0.15 && throttle === 0) motor = -brake * pull * 0.48;
       let Fb = brake * mass * 9.81 * finite(options.brakeGrip, 1.05) * (u2 > 0.15 ? 1 : 0), FxF = -sign * Fb * 0.64, FxR = motor - sign * Fb * 0.36;
@@ -11339,7 +11439,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       const capLongF = Math.sqrt(Math.max(0, capF * capF - FyF * FyF)), capLongR = Math.sqrt(Math.max(0, capR * capR - FyR * FyR));
       FxF = clamp4(FxF, -capLongF, capLongF);
       FxR = clamp4(FxR, -capLongR, capLongR);
-      const drag = 0.5 * 1.225 * 0.32 * W3 * 1.35 * u2 * ab + Math.sign(u2) * mass * 0.12;
+      const drag = 0.5 * 1.225 * 0.32 * W3 * 1.35 * u2 * ab + Math.sign(u2) * mass * (0.12 + (throttle === 0 && brake === 0 && ab > 0.5 ? finite(options.coast) : 0));
       const slope = finite(options.slope), ax = (FxF + FxR - drag) / mass - 9.81 * Math.sin(slope), ay = (FyF * Math.cos(state.angle) + FyR) / mass;
       vx += (fx2 * ax + rx2 * ay) * STEP2;
       vz += (fz2 * ax + rz2 * ay) * STEP2;
@@ -11381,7 +11481,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     return { steps, mass, grip, rate: state.rate, understeer: under };
   }
 
-  // Engine/src/cinematics/CinematicVideo.js
+  // src/cinematics/CinematicVideo.js
   var CinematicVideo = class {
     constructor({ manifest = "art/cinematics/manifest.json", document: doc = globalThis.document, fetch: fetcher = globalThis.fetch } = {}) {
       this.document = doc;
@@ -11489,7 +11589,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/vehicles/Motorcycle.js
+  // src/vehicles/Motorcycle.js
   var G2 = 9.81;
   var RHO = 1.2;
   var BIKE_SPECS = {
@@ -12146,7 +12246,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/vehicles/Boat.js
+  // src/vehicles/Boat.js
   var RHO2 = 1025;
   var G3 = 9.81;
   var RHO_AIR = 1.2;
@@ -12676,7 +12776,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/vehicles/Ocean.js
+  // src/vehicles/Ocean.js
   var GERSTNER_WAVES = [
     // direction x, direction z, wavelength (m), steepness: the shader's table, in the same order
     [0.94, 0.342, 64, 0.13],
@@ -12756,7 +12856,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/ragdoll/Ragdoll.js
+  // src/ragdoll/Ragdoll.js
   var clamp7 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var smooth2 = (t2) => {
     t2 = clamp7(t2, 0, 1);
@@ -13524,7 +13624,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/skydive/Wind.js
+  // src/skydive/Wind.js
   var TAU = Math.PI * 2;
   var clamp8 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var smooth3 = (t2) => t2 * t2 * (3 - 2 * t2);
@@ -13658,7 +13758,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/skydive/Skydiver.js
+  // src/skydive/Skydiver.js
   var G4 = 9.81;
   var clamp9 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var lerp = (a2, b2, t2) => a2 + (b2 - a2) * t2;
@@ -14022,7 +14122,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/skydive/CanopyModel.js
+  // src/skydive/CanopyModel.js
   var CANOPY_SCHEMES = {
     // original designs: colours in sRGB hex, one per cell from the left tip; "accent" for the stabilisers and tapes
     ink: { cells: ["#13161c", "#1d2330", "#c8102e", "#f2efe8", "#c8102e", "#1d2330", "#13161c", "#1d2330", "#13161c"], accent: "#c8102e", under: "#1b1f27" },
@@ -14497,7 +14597,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/perf/Performance.js
+  // src/perf/Performance.js
   var now2 = () => typeof performance !== "undefined" ? performance.now() : Date.now();
   var COMMON_RATES = [30, 48, 50, 60, 72, 75, 85, 90, 100, 120, 144, 160, 165, 170, 180, 200, 240, 360];
   var _scratch = new Float64Array(1024);
@@ -15156,7 +15256,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/realism/Rng.js
+  // src/realism/Rng.js
   function hash32(a2, b2, c2, d2) {
     let h2 = 2166136261 ^ (a2 | 0);
     h2 = Math.imul(h2 ^ h2 >>> 16, 2246822507);
@@ -15204,7 +15304,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
   }
   var clamp11 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
 
-  // Engine/src/realism/Calendar.js
+  // src/realism/Calendar.js
   var WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   function nthMonday(y2, m2, n2) {
     const d2 = new Date(Date.UTC(y2, m2, 1));
@@ -15326,7 +15426,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     return { rise: noon - half, set: noon + half };
   }
 
-  // Engine/src/realism/Places.js
+  // src/realism/Places.js
   var PURPOSES = {
     konbini: { name: "Convenience store", hours: [0, 1440], off: -1, staff: 2, sign: "konbini", busy: { 7: 0.9, 8: 1, 12: 1, 13: 0.7, 18: 0.9, 19: 0.8, 23: 0.5, 2: 0.25 } },
     ramen: { name: "Ramen", hours: [660, 1380], off: 3, staff: 3, busy: { 12: 1, 13: 0.7, 19: 0.9, 20: 0.8, 22: 0.6 }, queue: true },
@@ -15568,7 +15668,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     return A2 + " " + PURPOSES[p2.purpose].name;
   }
 
-  // Engine/src/realism/Census.js
+  // src/realism/Census.js
   var ROLES = ["salaryman", "officeworker", "shopworker", "student", "schoolchild", "infant", "retiree", "homemaker", "nightworker", "manual", "carer", "freeter", "teacher", "idle", "civil"];
   var ROLE = Object.fromEntries(ROLES.map((r2, i2) => [r2, i2]));
   var ROLE_LABEL = {
@@ -16110,7 +16210,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     return f2;
   }
 
-  // Engine/src/realism/Routines.js
+  // src/realism/Routines.js
   var DAY_START = 240;
   var WALK = 78;
   var TRAIN = 650;
@@ -16741,7 +16841,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
-  // Engine/src/realism/Realism.js
+  // src/realism/Realism.js
   var REALISM_VERSION = "1.0.0";
   var FAIR_WEATHER = { stroll: 1, bench: 1, garden: 1, chat: 1, play: 1, taiso: 1, jog: 1 };
   var RealismEngine = class {

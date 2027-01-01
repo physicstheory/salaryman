@@ -156,7 +156,7 @@
   }
   function makeBody(i, x, z, yaw) {
     const person = RL.engine.person(i), fig = figureFor(person); if (!fig || !fig.f) return null;
-    const p = Object.assign({}, fig.f, { x, z, y: world.surfaceY(x, z), yaw: yaw || 0, sp: walkSpeed(person), state: "walk", t: 0, hp: 100, idleIn: 1e9, h: fig.h, said: 0, rid: i, female: person.female, lat: (Math.random() - 0.5) * 1.0, moving: true });
+    const p = Object.assign({}, fig.f, { x, z, y: world.footY(x, z), yaw: yaw || 0, sp: walkSpeed(person), state: "walk", t: 0, hp: 100, idleIn: 1e9, h: fig.h, said: 0, rid: i, female: person.female, lat: (Math.random() - 0.5) * 1.0, moving: true });
     p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
     scene.add(p.holder);
     peds.list.push(p);
@@ -398,7 +398,7 @@
     const net = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 1.2), netMaterial()); net.position.y = 0.31; grp.add(net);
     const x = door.x - door.tx * 2.4 + door.fx * 0.9, z = door.z - door.tz * 2.4 + door.fz * 0.9;
     if (insideBuilding(x, z, 0.3)) return;
-    grp.position.set(x, world.surfaceY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
+    grp.position.set(x, world.footY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
     scene.add(grp); RL.props.set(id, { obj: grp, until: st.pickup, day: calDay(), x, z });
   }
   function propCrates(pl, door) {
@@ -408,7 +408,7 @@
     for (let k = 0; k < n; k++) { const m = new THREE.Mesh(box, mat); m.position.set((k % 2) * 0.6, 0.15 + Math.floor(k / 2) * 0.31, 0); m.rotation.y = (k % 3 - 1) * 0.05; m.castShadow = true; grp.add(m); }
     const x = door.x + door.tx * 1.6 + door.fx * 0.7, z = door.z + door.tz * 1.6 + door.fz * 0.7;
     if (insideBuilding(x, z, 0.3)) return;
-    grp.position.set(x, world.surfaceY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
+    grp.position.set(x, world.footY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
     scene.add(grp); RL.props.set(id, { obj: grp, crates: pl, x, z });
   }
   function propBench(id, x, z, yaw) {
@@ -420,7 +420,7 @@
     grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     // the sitters face out: the bench sits just behind them
     const bx = x - Math.sin(yaw) * 0.22, bz = z - Math.cos(yaw) * 0.22;
-    grp.position.set(bx, world.surfaceY(bx, bz), bz); grp.rotation.y = yaw;
+    grp.position.set(bx, world.footY(bx, bz), bz); grp.rotation.y = yaw;
     scene.add(grp); RL.props.set(key, { obj: grp, scene: id, x: bx, z: bz });
   }
   function tendProps() {
@@ -449,10 +449,7 @@
     let el = RL.tagEl;
     if (!el) {
       el = RL.tagEl = document.createElement("div"); el.id = "realtag";
-      el.style.cssText = "position:fixed;left:24px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:32;pointer-events:none;display:none;font:600 13px/1.35 'Konto Sans',Arial,sans-serif;color:#f3f1ec;text-shadow:0 1px 3px #000;background:rgba(8,9,12,.66);padding:8px 12px;border-radius:3px;border-left:3px solid #9fd0a8;max-width:320px";
-      document.body.appendChild(el);
-      const st = document.createElement("style"); st.textContent = "body.titleup #realtag, body.paused #realtag, body.cutscene #realtag { visibility: hidden; } #realtag em { font-style: normal; color: rgba(243,241,236,.7); font-size: 12px; display: block; }";
-      document.head.appendChild(st);
+      UIKIT.slot(el);                                            // a card in the tray above the minimap (ui-kit.js, art/ui.css)
     }
     const onFoot = !drive.car && !interior.active && player.placed;
     let html = "";
@@ -467,7 +464,7 @@
         html = "<b>" + esc(pl.units + " homes") + "</b> <em>" + esc(names) + " on the letterboxes</em>";
       }
     }
-    if (el._h !== html) { el._h = html; el.innerHTML = html; el.style.display = html ? "block" : "none"; }
+    if (el._h !== html) { el._h = html; if (html) el.innerHTML = html; el.classList.toggle("on", !!html); }
   }
   function nearestFront() {
     const ps = RL.engine.placesNear(player.pos.x, player.pos.z, 26);

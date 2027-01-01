@@ -28,6 +28,9 @@
     let r = V.rigs.get(root); if (r) return r.ok ? r : null;
     r = { ok: false, b: {}, frame: frame || root };
     root.traverse(o => { if (!o.isBone) return; for (const k in BONES) if (!r.b[k] && BONES[k].test(o.name)) r.b[k] = o; });
+    // how far the upper lid travels to shut: Seiko's sculpted eyes open wider than the library cast's
+    r.lid = 0.0085;
+    root.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => m && m.name === "seiko_head")) r.lid = 0.0125; });
     V.rigs.set(root, r);
     if (!r.b.jaw) return null;
     root.updateMatrixWorld(true);
@@ -67,7 +70,7 @@
     place(b.cR, -spread, 0.0012 * wide - 0.001 * round, 0.0035 * round - 0.001 * wide);
     place(b.lipU, 0, -0.0016 * press + 0.0012 * wide * jaw + 0.001 * round, 0.0055 * round + 0.001 * press);
     place(b.lipB, 0, 0.0024 * press + 0.0028 * tuck - 0.0008 * round, 0.005 * round - 0.0045 * tuck);
-    if (b.lidTL && blink !== undefined) { place(b.lidTL, 0, -0.0085 * blink, 0); place(b.lidTR, 0, -0.0085 * blink, 0); }
+    if (b.lidTL && blink !== undefined) { place(b.lidTL, 0, -r.lid * blink, 0); place(b.lidTR, 0, -r.lid * blink, 0); }
     return true;
   };
   V.JAW = 0.24;          // radians at full open (about 14 degrees: a wide "ah")

@@ -7,9 +7,9 @@
 // and an LED ticker runs the station announcements along the bottom.
 //
 // Only presentation changes: the buttons keep their ids, title.sel and titleChoose() drive everything as before.
-// Off switch: ?board=0.
+// Since 2027-01 the title menu is a plain list (art/ui.css); the board comes back with ?board=1. The sounds stay either way.
 (function () {
-  if (/[?&]board=0\b/.test(location.search)) return;
+  const BOARD = /[?&]board=1\b/.test(location.search);
 
   const ROWS = {
     tnew:      { kind: "快速", kindEn: "RAPID",    col: "#ff8a1c", jp: "新しい人生",   en: "New game",            plat: 1, gap: 3 },
@@ -205,7 +205,7 @@
     return true;
   }
 
-  function init() { try { build(); hookSync(); } catch (e) { console.warn("[title board]", e); } }
+  function init() { try { if (BOARD) build(); hookSync(); } catch (e) { console.warn("[title board]", e); } }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
   window.titleBoard = { version: "1.0.0", sound };
 })();

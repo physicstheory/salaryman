@@ -38,22 +38,14 @@
     }
     g.restore();
   }
+  // the mark: a collar and tie on a red tile (art/mark.svg, from Tools/brand/build_logo.py)
+  const mark = new Image();
+  mark.onload = () => window.dispatchEvent(new Event("salarybrandready"));
+  mark.src = "art/mark.svg";
   function monogram(g, x, y, s) {
-    g.save();
-    g.fillStyle = palette.ink;
+    if (mark.complete && mark.naturalWidth) { g.drawImage(mark, x, y, s, s); return; }
+    g.fillStyle = "#e5392f";
     g.fillRect(x, y, s, s);
-    g.fillStyle = palette.accent;
-    g.beginPath();
-    g.arc(x + s * 0.5, y + s * 0.42, s * 0.32, 0, Math.PI * 2);
-    g.fill();
-    g.fillStyle = palette.paper;
-    g.fillRect(x + s * 0.23, y + s * 0.38, s * 0.54, s * 0.38);
-    g.lineWidth = s * 0.055;
-    g.strokeStyle = palette.paper;
-    g.strokeRect(x + s * 0.4, y + s * 0.26, s * 0.2, s * 0.17);
-    g.fillStyle = palette.ink;
-    g.fillRect(x + s * 0.46, y + s * 0.53, s * 0.08, s * 0.09);
-    g.restore();
   }
   window.SalaryDesign = Object.freeze({ palette, brand, monogram });
 })();

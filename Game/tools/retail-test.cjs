@@ -36,7 +36,7 @@ async function main() {
     await page.route('konto://vendor/**', route => route.fulfill({
       path: path.join(game, 'vendor', new URL(route.request().url()).pathname.split('/').pop()), contentType: 'text/javascript'
     }));
-    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.goto(`http://127.0.0.1:${server.address().port}/`, { timeout: 180000 });   // software GL needs more than the default 30 s
     assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('pause')).filter),'none','Shared color theme must load without parent grayscale');
     assert.equal(await page.evaluate(()=>getComputedStyle(document.getElementById('mres')).borderRadius),'0px','Redesigned controls stylesheet must load');
     const state = () => page.evaluate(() => ({ mode: player.mode, cities: world?.cities.length,

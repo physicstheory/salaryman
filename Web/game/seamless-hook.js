@@ -42,10 +42,11 @@
   function cubeFor(s, make) {
     let c = S.cubes.get(s);
     if (!c && make) {
-      const n = cubeSize();
+      // a station's windows are big and close (the central concourse is also the title): a sharper photograph there
+      const n = s && s.station ? Math.max(cubeSize(), s.central ? 512 : 256) : cubeSize();
       // sRGB, like the screen: the programs the city already compiled are reused as they are (no shader rebuild on the first photo)
       const rt = new THREE.WebGLCubeRenderTarget(n, { format: THREE.RGBAFormat, generateMipmaps: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, encoding: renderer.outputEncoding });
-      const cam = new THREE.CubeCamera(0.4, 30000, rt);
+      const cam = new THREE.CubeCamera(0.4, 2500, rt);   // past 2.5 km the fog has it, and the far city is most of a face's draw calls
       c = { rt: rt, cam: cam, face: 0, done: false, at: 0, used: performance.now(), p: capPoint(s) };
       S.cubes.set(s, c);
       if (S.cubes.size > MAX_CUBES) {
@@ -64,7 +65,8 @@
     if (player && player.obj) hide(player.obj);
     if (S.backdrop) hide(S.backdrop);
     Object.keys(interior.rooms || {}).forEach(k => { const R = interior.rooms[k]; if (R && R.group) hide(R.group); });
-    if (typeof skyDome !== "undefined" && skyDome) skyDome.position.set(c.p.x, c.p.y, c.p.z);
+    const sky = typeof skyDome !== "undefined" && skyDome ? skyDome : null, skyScale = sky ? sky.scale.x : 1;
+    if (sky) { sky.position.set(c.p.x, c.p.y, c.p.z); sky.scale.setScalar(Math.min(skyScale, 2300)); sky.updateMatrixWorld(true); }   // inside the photo camera's 2.5 km
     c.cam.position.set(c.p.x, c.p.y, c.p.z); c.cam.updateMatrixWorld(true);
     if (r.xr) r.xr.enabled = false;
     r.shadowMap.autoUpdate = false;              // the shadow map from the last frame is the right one, and redrawing it six times is not free
@@ -72,6 +74,7 @@
     finally {
       r.setRenderTarget(prev); if (r.xr) r.xr.enabled = xr; r.shadowMap.autoUpdate = auto;
       hidden.forEach(o => { o.visible = true; });
+      if (sky) { sky.scale.setScalar(skyScale); sky.updateMatrixWorld(true); }
       if (typeof skyDome !== "undefined" && skyDome && camera) skyDome.position.copy(camera.position);
     }
     S.stats.faces++;
@@ -86,13 +89,18 @@
 
   // ---- the backdrop: the street, all round the room ------------------------------------------------------------------------------
   const VIEW_VS = "varying vec3 vDir; void main(){ vec4 w = modelMatrix * vec4(position, 1.0); vDir = w.xyz - cameraPosition; gl_Position = projectionMatrix * viewMatrix * w; }";
-  const VIEW_FS = "uniform samplerCube uCube; uniform float uYaw; uniform float uDim; uniform vec3 uTint; varying vec3 vDir;\n" +
+  const LIN = typeof FX_LIN !== "undefined" ? FX_LIN : { on: { value: 0 }, expo: { value: 1 } };
+  const VIEW_FS = (typeof FX_UNDISPLAY !== "undefined" ? FX_UNDISPLAY : "vec3 kontoUnDisplay(vec3 c, float e) { return c; }") + "\nuniform float uLinOut, uLinExpo;\n" +
+    "uniform samplerCube uCube; uniform float uYaw; uniform float uDim; uniform vec3 uTint; varying vec3 vDir;\n" +
     "void main(){ vec3 d = normalize(vDir); float c = cos(uYaw), s = sin(uYaw); vec3 w = vec3(d.x * c + d.z * s, d.y, -d.x * s + d.z * c);\n" +
-    "  gl_FragColor = vec4(textureCube(uCube, w).rgb * uDim * uTint, 1.0); }";
-  const uniforms = { uCube: { value: null }, uYaw: { value: 0 }, uDim: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } };
+    "  vec3 p = textureCube(uCube, w).rgb * uDim * uTint;\n" +
+    // the photograph is in screen colours; inside the linear HDR chain it goes back to scene light, or the street outside burns out
+    "  if (uLinOut > 0.5) p = kontoUnDisplay(p, uLinExpo);\n" +
+    "  gl_FragColor = vec4(p, 1.0); }";
+  const uniforms = { uLinOut: LIN.on, uLinExpo: LIN.expo, uCube: { value: null }, uYaw: { value: 0 }, uDim: { value: 1 }, uTint: { value: new THREE.Color(1, 1, 1) } };
   // one material for the backdrop and one for glass (the glass is a touch darker and greener, as float glass is)
   const viewMat = new THREE.ShaderMaterial({ uniforms: uniforms, vertexShader: VIEW_VS, fragmentShader: VIEW_FS, side: THREE.BackSide, fog: false, toneMapped: false });
-  const glassUniforms = { uCube: uniforms.uCube, uYaw: uniforms.uYaw, uDim: { value: 0.9 }, uTint: { value: new THREE.Color(0.92, 0.97, 0.96) } };
+  const glassUniforms = { uLinOut: LIN.on, uLinExpo: LIN.expo, uCube: uniforms.uCube, uYaw: uniforms.uYaw, uDim: { value: 0.9 }, uTint: { value: new THREE.Color(0.92, 0.97, 0.96) } };
   const glassMat = new THREE.ShaderMaterial({ uniforms: glassUniforms, vertexShader: VIEW_VS, fragmentShader: VIEW_FS, side: THREE.FrontSide, fog: false, toneMapped: false });
   glassMat.userData.seamlessView = viewMat.userData.seamlessView = true;
   function backdrop() {
@@ -112,6 +120,7 @@
   function pane(root, w, h, x, y, z, ry) {
     const m = new THREE.Mesh(paneGeo, glassMat); m.scale.set(w, h, 1); m.position.set(x, y, z); m.rotation.y = ry; m.userData.seamlessView = true; m.userData.pbrDone = true; root.add(m); return m;
   }
+  S.pane = pane; S.glassMat = glassMat;
   function frameBox(root, w, h, d, x, y, z) { return typeof inAdd === "function" ? inAdd(root, w, h, d, x, y, z, "#4b5058") : null; }
   // a band of glass along a wall: wall = "back" (-z), "front" (+z), "left" (-x), "right" (+x); from/to along the wall; y0..y1
   function band(R, wall, from, to, y0, y1, skip) {
@@ -287,7 +296,8 @@
   const BASE_FARE = 160;
   wrap("interiorTryStep", orig => function (dx, dz, radius) {
     const R = interior.room, G = R && R.gates;
-    if (G) {
+    // (a station building with floors has its gates on one of them: game/station-mall.js)
+    if (G && !(G.y !== undefined && Math.abs(((R && R.curY) || 0) - G.y) > 1.5)) {
       const z0 = player.pos.z - R.oz, z1 = z0 + dz, x1 = player.pos.x + dx - R.ox;
       if (x1 > G.x0 && x1 < G.x1 && ((z0 >= G.z && z1 < G.z) || (z0 <= G.z && z1 > G.z))) {
         const inbound = z1 < G.z;
@@ -315,9 +325,10 @@
   let actx = null;
   function beep() {
     try {
-      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
-      const o = actx.createOscillator(), g = actx.createGain(); o.type = "sine"; o.frequency.value = 2600; g.gain.value = 0.05;
-      o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.09);
+      const shared = typeof sound === "object" && sound.ctx && sound.master;      // the game's own context, so the mixer hears it
+      actx = shared ? sound.ctx : actx || new (window.AudioContext || window.webkitAudioContext)();
+      const o = actx.createOscillator(), g = actx.createGain(); o.type = "sine"; o.frequency.value = 2600; g.gain.value = shared ? 0.12 : 0.05;
+      o.connect(g); g.connect(shared ? sound.master : actx.destination); o.start(); o.stop(actx.currentTime + 0.09);
     } catch (e) { /* no audio */ }
   }
   const stationName = () => { const s = interior.shop || {}; return (s.stationRef && s.stationRef.name) || s.name || ""; };
@@ -373,8 +384,34 @@
     say((side < 0 ? "1番線" : "2番線") + "  ·  " + (d ? "for " + d.name + ". The train is on its way." : "Mind the gap."), 4);
     return true;
   };
+  // getting on a train that stands at a platform inside the station (game/station-city.js): out to the real line, and straight aboard
+  S.ride = function (d) {
+    const s = interior.shop, R = interior.room, st = s && s.stationRef, F = frameOf(st); if (!d || !R || !R.gates) return false;
+    if (S.ticket && S.ticket.d.name === d.name) S.ticket = null; else if (R.gates.ic) S.rideFare = d.fare || BASE_FARE;
+    R.gates.paid = false;
+    const side = F ? sideFor(F, d) : 1, P = F ? F.toW(side * 6.7, F.C.face + F.C.fz * 3.6) : [d.from.at[0], d.from.at[1]], deckY = F ? F.C.deckY || (F.t.y + 1.15) : player.pos.y;
+    interiorLeave(true); hideAll(); interior.doorstep = 0;
+    placeSeiko(new THREE.Vector3(P[0], deckY, P[1])); player.pos.y = deckY; player.obj.position.copy(player.pos); player.placed = true; player.onWalk = true; player.speed = 0;
+    doorway.cool = 0.6; S.onPlatform = { st: st, shop: s, at: performance.now() }; S.stats.rides = (S.stats.rides || 0) + 1;
+    callTrain(d, true);
+    const C = S.called, set = C && rail.sets[C.set]; if (!set) { say("The train for " + d.name + " leaves from this platform.", 4); return true; }
+    set.s = set.stop.s; set.v = 0; set.dwell = 5;
+    boardTrain({ set: C.set, car: 2 });
+    say("On the train for " + d.name + ". Look around with the mouse · F gets off at a stop.", 5);
+    return true;
+  };
+  // and getting off at one: onto the platform inside the building, not the bare one outside (the walk to SOTI starts outside, as it did)
+  wrap("leaveTrain", orig => function () {
+    const t = drive.train, set = t && rail.sets[t.set], stop = set && set.v < 1 && set.dwell > 0 && set.stop, soti = t && t.trip && t.trip.forSoti, kind = set && TRAIN_KINDS[set.kind].name;
+    const r = orig.apply(this, arguments);
+    if (stop && !soti && window.StationCity && !(typeof cut === "object" && cut.active)) {
+      const name = (t.trip && Math.abs(t.trip.to.at[0] - stop.at[0]) < 1 && t.trip.to.name) || stop.name, s = shops.list.find(q => q.station && q.stationRef && q.stationRef.name === name && Math.hypot(q.stationRef.centre ? q.stationRef.centre[0] - player.pos.x : 0, q.stationRef.centre ? q.stationRef.centre[1] - player.pos.z : 0) < 400);
+      if (s) S.stepOff = { s: s, kind: kind };
+    }
+    return r;
+  });
   // the train for a trip comes in to the platform you are standing on; getting on is the usual F at the doors
-  function callTrain(d) {
+  function callTrain(d, quiet) {
     try {
       const line = rail.lines[d.li], ki = TRAIN_KINDS.findIndex(k => k.name === line.kindName);
       let si = rail.sets.findIndex(q => q.kind === ki && !q.live);
@@ -388,10 +425,10 @@
       if (!line.loop && stopS - 260 < 0) {
         // a terminus: the train is already in, doors open, waiting to leave
         set.s = stopS; set.v = 0; set.dwell = 45;
-        say("The train for " + d.name + " is waiting at the platform, doors open. Walk up to it and press F.", 5);
+        if (!quiet) say("The train for " + d.name + " is waiting at the platform, doors open. Walk up to it and press F.", 5);
       } else {
         set.s = stopS - 260; set.v = 16; set.dwell = 0;
-        setTimeout(() => { if (S.called && S.called.d === d) say("♪ まもなく、電車が参ります。 The train for " + d.name + " is arriving. Please stand behind the yellow line.", 5); }, 2500);
+        if (!quiet) setTimeout(() => { if (S.called && S.called.d === d) say("♪ まもなく、電車が参ります。 The train for " + d.name + " is arriving. Please stand behind the yellow line.", 5); }, 2500);
       }
     } catch (e) { console.warn("[seamless] no train", e); }
   }
@@ -412,6 +449,7 @@
     if (interior.active || !player || player.mode !== "walk" || drive.car || drive.train || !player.onWalk) return;
     if (typeof cut === "object" && cut.active) return;
     const now = performance.now();
+    if (S.stepOff) { const q = S.stepOff; S.stepOff = null; S.fromPlatform = q.s; S.stepKind = q.kind; const got = interiorEnter(q.s); S.stepKind = null; if (got) { S.onPlatform = null; return; } S.fromPlatform = null; }
     if (S.onPlatform && now - S.onPlatform.at < 600) return;
     const list = (typeof shops === "object" && shops.list) || [];
     for (const s of list) {
@@ -433,9 +471,17 @@
     // in through the passage, on the paid side of the gates, walking into the concourse
     const G = R.platformGate, gates = R.gates;
     if (!G || !gates) return;
-    player.pos.set(R.ox + G.x, interior.floorY, R.oz - (R.D || 17) / 2 + 1.3); player.obj.position.copy(player.pos);
+    const gy = G.y || 0; R.curY = gy; R.onRamp = null;
+    const off = S.stepKind && window.StationCity ? StationCity.arrive(R, S.stepKind) : null;
+    if (off || G.arrive) {
+      const a = off || { x: G.arrive[0], z: G.arrive[1], yaw: 0 };
+      player.pos.set(R.ox + a.x, interior.floorY + gy, R.oz + a.z); player.obj.position.copy(player.pos); player.yaw = player.targetYaw = a.yaw; player.obj.rotation.y = a.yaw; player.speed = 0; yaw = a.yaw + Math.PI; pitch = -0.1;
+      camPos.set(player.pos.x - Math.sin(a.yaw) * 2.4, interior.floorY + gy + 2.1, player.pos.z - Math.cos(a.yaw) * 2.4); interiorClampCam(camPos); camera.position.copy(camPos);
+      gates.paid = true; gates.ic = !!(wallet.ic); say("出口  Exit  ·  through the gates to the street.", 3.5); return;
+    }
+    player.pos.set(R.ox + G.x, interior.floorY + gy, R.oz - (R.D || 17) / 2 + 1.3); player.obj.position.copy(player.pos);
     player.yaw = player.targetYaw = 0; yaw = Math.PI; pitch = -0.2;
-    camPos.set(player.pos.x, interior.floorY + 2.2, player.pos.z - 2.6); interiorClampCam(camPos); camera.position.copy(camPos);
+    camPos.set(player.pos.x, interior.floorY + gy + 2.2, player.pos.z - 2.6); interiorClampCam(camPos); camera.position.copy(camPos);
     gates.paid = true; gates.ic = !!(wallet.ic);
     say("出口  Exit  ·  through the gates to the street.", 3.5);
   }
@@ -470,7 +516,11 @@
           const c = cubeFor(target, true);
           // retake it when the light has changed (half an hour of game time) or after two minutes
           if (c.done && (now - c.at > 120000 || Math.abs(gameMin() - (c.mins || 0)) > 30)) { c.done = false; c.face = 0; }
-          if (!c.done && (frame++ & 1) === 0) step(c);
+          // one face at a time, and only from a frame with room to spare: each face is a whole render of the street, and on integrated
+          // graphics a face every other frame doubled the draw calls of walking down any street of shops (2026-11-15)
+          const slow = lowTier() || IGPU, P = window.KONTO_PERF && KONTO_PERF.engine && KONTO_PERF.engine.budgets;
+          const room = !P || !P.playing || P.factor >= (slow ? 0.8 : 0.5);
+          if (!c.done && room && (frame++ % (slow ? 6 : 2)) === 0) step(c);
         }
       } else if (!S.inside) show(interior.room, interior.shop);
     } catch (e) { if (!S.err) { S.err = e; console.warn("[seamless]", e); } }
@@ -512,12 +562,13 @@
     if (!R) return orig.apply(this, arguments);
     if (!T.on) titleOn(R);
     title.t += dt; T.t += dt;
-    const W = R.W || 24, D = R.D || 17, fy = interior.floorY, k = T.t * 0.035;
+    const W = R.W || 24, D = R.D || 17, fy = interior.floorY + ((R.gates && R.gates.y) || 0), k = T.t * 0.035;
     // from the street end of the concourse, looking over the crowd at the gates and the passage to the platforms
     const x = R.ox + W * (0.18 + 0.1 * Math.sin(k)), z = R.oz + D * (0.32 - 0.05 * Math.cos(k * 0.8)), y = fy + 2.3 + 0.25 * Math.sin(k * 1.3);
     camPos.set(x, y, z); camera.position.copy(camPos);
-    const G = R.gates || { x0: -W / 2 + 2, x1: -W / 2 + 7, z: -D / 2 + 4 };
-    camera.lookAt(R.ox + (G.x0 + G.x1) / 2 + 3 * Math.sin(k * 0.6), fy + 2.6, R.oz + G.z - 1.5);
+    const G = R.gates || { x0: -W / 2 + 2, x1: -W / 2 + 7, z: -D / 2 + 4 }, V = R.titleView && R.titleView(k);
+    if (V) { camPos.set(R.ox + V.at[0], interior.floorY + V.at[1], R.oz + V.at[2]); camera.position.copy(camPos); camera.lookAt(R.ox + V.look[0], interior.floorY + V.look[1], R.oz + V.look[2]); }
+    else camera.lookAt(R.ox + (G.x0 + G.x1) / 2 + 3 * Math.sin(k * 0.6), fy + 2.6, R.oz + G.z - 1.5);
     yaw = Math.atan2(-(R.ox - x), -(R.oz - z)); pitch = -0.05;
     try { titleSky(title.t); } catch (e) { /* */ }
     try { if (window.ShopAAA) ShopAAA.inside(); } catch (e) { /* */ }

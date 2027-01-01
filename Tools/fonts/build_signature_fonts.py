@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Salary Man's two signature typefaces, drawn from scratch (no outlines copied from any existing font).
 
-  Konto Kanban  - the title face. Heavy, extended, slanted capitals with squared bowls and soft corners, in the
-                  same spirit as the lettering on art/logo.png. Used for the title cards, MISSION PASSED / MISSION
+  Konto Kanban  - the title face. Heavy, upright capitals with squared bowls and round, moulded corners, to sit
+                  beside the lettering on art/logo.png (Tools/brand/build_logo.py). Used for the title cards, MISSION PASSED / MISSION
                   FAILED and big headings. Capitals only: lower case maps onto the capitals.
   Konto Text    - the reading face, for subtitles, menus and the HUD. A monoline geometric sans with flat
                   terminals, open counters and a tall x-height so it reads at 16 px over a moving picture.
@@ -304,24 +304,29 @@ def kanban():
         add(ch, U(g, bar), W, [ord(ch) + 1])
     G["É"] = (U(G["E"][0], para(G["E"][1] / 2 - 40, H + 60, G["E"][1] / 2 + 60, H + 200, 150)), G["E"][1], [0xE9])
 
-    # --- slant everything 11 degrees around the middle of the capital, then set side bearings
-    sl = math.tan(math.radians(11))
+    # --- round every corner off, then set side bearings (upright since 2027-01: it used to lean 11 degrees)
     glyphs = {}
     for ch, (g, W, extra) in G.items():
-        g = affinity.skew(g, xs=11, origin=(0, H * 0.45))
-        g = rr_soft(g)
-        adv = W + 2 * SB + TRIM.get(ch, 0)
+        # narrower and heavier, as the logo is: squeeze the width, then thicken every stroke and bring the height back to H
+        fat = 22
+        g = affinity.scale(g, 0.80, 1, origin=(0, 0)).buffer(fat, join_style="mitre")
+        g = affinity.scale(affinity.translate(g, fat, fat), 1, H / (H + 2 * fat), origin=(0, 0))
+        g = rr_soft(g, 46, 12)
+        W = W * 0.80 + 2 * fat; SB = 32
+        adv = W + 2 * SB + TRIM.get(ch, 0) * 0.8
         g = affinity.translate(g, SB, 0)
         cps = [ord(ch)] + list(extra)
         if ch.isalpha() and ch.upper() == ch and ord(ch) < 0x80:
             cps.append(ord(ch.lower()))
         glyphs[name_for(ch)] = (g, adv, cps)
     glyphs["space"] = (None, 250, [0x20, 0xA0, 0x3000])
-    return glyphs, {"cap": H, "asc": 900, "desc": -240, "x": H}, -11.0
+    return glyphs, {"cap": H, "asc": 900, "desc": -240, "x": H}, 0.0
 
-def rr_soft(g, k=10):
-    """Takes the very edge off every corner, like ink on a printed sign."""
-    return g.buffer(-k, join_style="round", quad_segs=6).buffer(k, join_style="round", quad_segs=6)
+def rr_soft(g, k=10, inner=0):
+    """Rounds the corners: k for the ones that stick out, inner for the ones that go in."""
+    n = 12 if k > 12 else 6
+    g = g.buffer(-k, join_style="round", quad_segs=n).buffer(k, join_style="round", quad_segs=n)
+    return g.buffer(inner, join_style="round", quad_segs=n).buffer(-inner, join_style="round", quad_segs=n) if inner else g
 
 def name_for(ch):
     if ch.isalnum() and ord(ch) < 0x80:

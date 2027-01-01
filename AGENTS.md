@@ -13,6 +13,8 @@ Full rules: `docs/AAA_GATE.md`.
 
 Hyper-realistic world and hyper-realistic characters. No anime or toon assets. Every surface uses full PBR: base colour, normal and roughness/ORM maps.
 
+**Clay (Duncan, 2027-01-01):** "the whole game should have a distinctive clay like feel to it", under realistic light. Models and textures are still made to the rules above; `Web/game/clay.js` turns every lit surface to clay by rewriting three.js's shader chunks once at load (soft matte colour, thumb dents, fingerprints), and `Web/game/nextgen.js` presses the edges and does the street lamps' real light and shadows. New lit materials get it for free. A shader that replaces `#include <map_fragment>` or `<normal_fragment_maps>` outright loses it; one that must stay glossy (water) starts its fragment shader with `#define CLAY_OFF`. Check: `node Game/tools/clay-test.mjs`. Off: `?clay=0`.
+
 ## Performance engine (stutter / 60 fps)
 
 `Engine/src/perf/Performance.js` (frame pacer, hitch profiler, per-frame budgets, governor) and `Web/game/perf-hook.js` (the game side). Frames are paced to whole screen refreshes (144 Hz runs at a steady 72), deferrable work asks `KONTO_PERF.budget(name, ms)`, background work waits on `KONTO_PERF.idle()`, and the governor only touches resolution and cheap levers, never the tier. New per-frame work that can be spread out should take a budget instead of a fixed ms. Each long frame is blamed (F3 overlay, console `shigoto.perf()`); repeated hitches raise SM-PRF-001. Tests: `node Engine/tools/perf-test.mjs` and `Game/tools/perf-engine-test.mjs`. Off switch `?perf=0`.
@@ -20,6 +22,10 @@ Hyper-realistic world and hyper-realistic characters. No anime or toon assets. E
 ## Error codes (SM-...)
 
 The game's error engine (`Web/game/error-engine.js`, plus the "error engine" section of `Game/main.js`) shows codes like `SM-GPU-001-3FA2` with a Copy report button. When Duncan pastes one, look it up in `docs/ERROR_CODES.md` (where to look for each kind) and use the pasted report. Adding a code: add it to the `CODES` table in error-engine.js, then run `node Tools/qa/error-codes.mjs` to regenerate the doc (`--check` verifies it). Test: `node Game/tools/error-engine-test.cjs`.
+
+## Stations
+
+`Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.
 
 ## Web builds and prototype mode
 

@@ -42,12 +42,14 @@
     photoAtlas.encoding=T.sRGBEncoding;photoAtlas.anisotropy=low?2:4;return photoAtlas;
   }
   let windowMaterial;
-  function material(){if(windowMaterial)return windowMaterial;windowMaterial=new T.ShaderMaterial({uniforms:{retailAtlas:{value:atlas()},interiorPhotos:{value:interiorPhotos()},photoReady:{value:photoState.loaded?1:0}},vertexShader:`
-    attribute float retailTheme;attribute float roomType;varying float roomKind; varying float theme; varying vec2 paneUV; varying vec3 eye;
+  function material(){if(windowMaterial)return windowMaterial;const L=typeof FX_LIN!=='undefined'?FX_LIN:{on:{value:0},expo:{value:1}};windowMaterial=new T.ShaderMaterial({uniforms:{uLinOut:L.on,uLinExpo:L.expo,retailAtlas:{value:atlas()},interiorPhotos:{value:interiorPhotos()},photoReady:{value:photoState.loaded?1:0}},vertexShader:`
+    attribute float retailTheme;attribute float roomType;varying float roomKind;varying vec4 own; varying float theme; varying vec2 paneUV; varying vec3 eye;
     void main(){roomKind=roomType;mat4 world=modelMatrix*instanceMatrix;vec3 p=(world*vec4(position,1.)).xyz;vec3 d=cameraPosition-p;
       eye=vec3(dot(d,world[0].xyz)/dot(world[0].xyz,world[0].xyz),dot(d,world[1].xyz)/dot(world[1].xyz,world[1].xyz),dot(d,world[2].xyz)/dot(world[2].xyz,world[2].xyz));
-      theme=retailTheme;paneUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,fragmentShader:`
-    varying float roomKind;uniform sampler2D interiorPhotos;uniform float photoReady;uniform sampler2D retailAtlas; varying float theme; varying vec2 paneUV; varying vec3 eye;
+      // each window is its own room: which way round it is, where you look into it, how warm and how bright it is lit
+      vec2 at=world[3].xz;own=fract(sin(vec4(dot(at,vec2(12.9898,78.233)),dot(at,vec2(39.346,11.135)),dot(at,vec2(73.156,52.235)),dot(at,vec2(27.168,91.73))))*43758.5453);
+      theme=retailTheme;paneUV=uv;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`,fragmentShader:(typeof FX_UNDISPLAY!=='undefined'?FX_UNDISPLAY:'vec3 kontoUnDisplay(vec3 c,float e){return c;}')+`
+    uniform float uLinOut,uLinExpo;varying float roomKind;varying vec4 own;uniform sampler2D interiorPhotos;uniform float photoReady;uniform sampler2D retailAtlas; varying float theme; varying vec2 paneUV; varying vec3 eye;
     vec3 surface(float tile,vec2 uv){vec2 lo=vec2(tile/4.,theme/6.);return texture2D(retailAtlas,lo+(clamp(uv,.004,.996)*vec2(.25,1./6.))).rgb;}
     void main(){vec3 o=vec3(paneUV-.5,0.);vec3 d=-eye;d.z=min(d.z,-.0001);
       // A room six metres wide, 2.7 high and four deep. Plane instances encode the real proportions.
@@ -65,10 +67,11 @@
       if(photoReady>.5 && roomKind<.5){
         // Project the actual ray/box intersection into a photographed room. The
         // camera translates the ray origin, so walls shift in depth as you walk.
-        vec3 roomRay=normalize(vec3(p.x*6.,p.y*2.7,p.z+2.));
+        vec3 roomRay=normalize(vec3(p.x*6.*(own.x>.5?-1.:1.)+(own.y-.5)*1.6,p.y*2.7,p.z+2.));
         vec2 uv=vec2(atan(roomRay.x,-roomRay.z)/6.2831853+.5,asin(clamp(roomRay.y,-1.,1.))/3.14159265+.5);
-        float row=5.-theme;uv.x=fract(uv.x+((row<.5||row>4.5)? .25 : row<1.5? .20 : row<2.5? .25 : 0.));vec2 tile=vec2(mod(row,2.)*.5,(2.-floor(row/2.))/3.);
+        float row=floor(5.5-theme);uv.x=fract(uv.x+((row<.5||row>4.5)? .25 : row<1.5? .20 : row<2.5? .25 : 0.));vec2 tile=vec2(mod(row,2.)*.5,(2.-floor(row/2.))/3.);
         col=texture2D(interiorPhotos,tile+clamp(uv,.002,.998)*vec2(.5,1./3.)).rgb;
+        col*=mix(vec3(1.08,.97,.84),vec3(.92,1.,1.08),own.z)*(.72+own.w*.5);
       }
       if(roomKind>.5){
         // Quiet offices and apartments: room walls, floor, ceiling and furniture stay in the parallax box.
@@ -84,6 +87,8 @@
       float rim=step(paneUV.x,.018)+step(.982,paneUV.x)+step(paneUV.y,.028)+step(.972,paneUV.y);
       float mullion=1.-step(.006,abs(paneUV.x-.5));col=mix(col,vec3(.10,.16,.17),clamp(rim+mullion,0.,1.));
       float fres=pow(1.-clamp(eye.z/length(eye),0.,1.),3.);col=mix(col,vec3(.58,.72,.75),.045+fres*.2);
+      // these are screen colours: in the linear HDR chain they go back to scene light first, or every shop window burns out white
+      if(uLinOut>.5)col=kontoUnDisplay(col,uLinExpo);
       gl_FragColor=vec4(col,1.);}`});return windowMaterial;}
   function installWindows(root,list,register,lean){const buckets=new Map();list.forEach(o=>{const k=Math.floor(o.x/128)+':'+Math.floor(o.z/128);if(!buckets.has(k))buckets.set(k,[]);buckets.get(k).push(o);});
     for(const rows of buckets.values()){const geo=new T.PlaneGeometry(1,1);geo.setAttribute('roomType',new T.InstancedBufferAttribute(new Float32Array(rows.map(o=>o.type||0)),1));geo.setAttribute('retailTheme',new T.InstancedBufferAttribute(new Float32Array(rows.map(o=>5-o.theme)),1));const mesh=new T.InstancedMesh(geo,material(),rows.length),dummy=new T.Object3D();
