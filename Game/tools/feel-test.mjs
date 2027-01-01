@@ -86,12 +86,20 @@ const car = await ev(() => {
   R.behind = Math.abs(Math.sin(yaw - c.yaw - Math.PI));
   let w = null; for (let a = 0; a < 6.28 && !w; a += 0.2) for (let r = 8; r < 40; r += 0.5) if (insideBuilding(at.x + Math.sin(a) * r, at.z + Math.cos(a) * r, 1.2)) { w = [a, r]; break; }
   if (w) { R.scrape = []; for (const off of [-1.3, -1.15, 1.15, 1.3]) { put(at.x + Math.sin(w[0]) * (w[1] - 4), at.z + Math.cos(w[0]) * (w[1] - 4), w[0] + off, 14); go(70); R.scrape.push(Math.hypot(c.vel.x, c.vel.y)); } }
-  put(at.x, at.z, 0, 0); keys.KeyW = true; go(120); keys.KeyD = true; go(14); keys.KeyD = false; return R;
+  // on the street as it is drawn: a car and a motorbike, wheels neither in the tarmac nor hopping off it (off: the average; it eases over a kerb)
+  const ride = n => { let sum = 0, hop = 0, last = null, top = 0; for (let i = 0; i < n; i++) { const v = drive.car; updateDrive(dt); clock += dt; if (drive.car !== v) return { fell: i }; const g = world.footY(v.pos.x, v.pos.z, v.pos.y); if (i > 30) { sum += Math.abs(v.pos.y - g); if (last !== null) hop = Math.max(hop, Math.abs(v.pos.y - last)); } last = v.pos.y; top = Math.max(top, v.speed); } return { off: sum / (n - 31), hop, top }; };
+  for (const k in keys) keys[k] = false; put(at.x, at.z, 0, 0); keys.KeyW = true; R.carRide = ride(150);
+  keys.KeyW = false; drive.car = null; placeSeiko(at.clone()); runCheat("BIKE"); if (drive.car) { drive.car.pos.set(at.x, world.footY(at.x, at.z) + 0.06, at.z); drive.car.yaw = 0; yaw = Math.PI; keys.KeyW = true; R.bikeRide = ride(150); R.bikeDown = drive.car ? drive.car.downT > 0 : true; } keys.KeyW = false;
+  if (player.down > 0) { player.down = 0; }
+  drive.car = c; put(at.x, at.z, 0, 0); keys.KeyW = true; go(120); keys.KeyD = true; go(14); keys.KeyD = false; return R;
 });
+
 ok("a sports car pulls away", car.speed3s > 13, car.speed3s);
 ok("the camera keeps its distance at speed", car.camDist > 5 && car.camDist < 12, car.camDist);
 ok("it corners on a held key and runs straight once let go", car.turned > 0.5 && Math.abs(car.rate) < 0.15, [car.turned, car.rate]);
 if (car.scrape) ok("a wall met at a slant is scraped along", Math.max(...car.scrape) > 8 && Math.min(...car.scrape) > 3, car.scrape);
+ok("the car rides on the street as it is drawn", car.carRide.off < 0.12 && car.carRide.hop < 0.15, car.carRide);
+ok("so does a motorbike, and it stays up", car.bikeRide && !car.bikeDown && car.bikeRide.off < 0.12 && car.bikeRide.top > 8, car.bikeRide);
 await wait(process.env.SHOTS ? 15000 : 1000); await shot("02_driving");
 await ev(() => { paused = false; for (const k in keys) keys[k] = false; drive.car = null; drive.shake = 0; document.body.classList.remove("driving"); player.obj.visible = true; placeSeiko(player.pos.clone()); });
 
