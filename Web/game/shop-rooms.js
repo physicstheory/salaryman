@@ -302,7 +302,7 @@
   F.dine = function (x, z, seats, o) {
     o = o || {}; const rnd = this.rnd, d = this.d, w = seats > 2 ? 1.3 : 0.7;
     this.at(x, z, o.ry || 0, B => {
-      const c = o.c || d.tableC || "#8a5a34"; B.box("wood", w, 0.05, 0.75, 0, 0.73, 0, { c }); B.box("darksteel", 0.09, 0.7, 0.09, 0, 0.36, 0); B.box("darksteel", w * 0.6, 0.03, 0.5, 0, 0.015, 0);
+      const c = o.c || d.tableC || "#8a5a34"; B.box("wood", w, 0.05, 0.75, 0, 0.73, 0, { c }); B.box("darksteel", 0.09, 0.7, 0.09, 0, 0.36, 0); B.box("plastic", w * 0.6, 0.03, 0.5, 0, 0.015, 0, { c: 0x26282c });
       for (const s of [-1, 1]) for (let i = 0; i < seats / 2; i++) {
         const sx = seats > 2 ? (i - 0.5) * 0.62 : 0, sz = s * 0.72;
         if (o.bench) { if (i === 0) { B.box("velvet", w, 0.1, 0.46, 0, 0.42, sz, { c: o.seat || d.trim }); B.box("wood", w, 0.38, 0.44, 0, 0.19, sz, { c: mix(c, "#000000", 0.3) }); B.box("velvet", w, 0.62, 0.09, 0, 0.8, sz + s * 0.26, { c: o.seat || d.trim }); B.box("wood", w + 0.04, 0.05, 0.13, 0, 1.13, sz + s * 0.26, { c }); } }
@@ -424,12 +424,12 @@
   // what a kind of shop may look like. Lists of different lengths, walked together, so the combinations do not repeat for a long while.
   const STYLE = {
     eleven:   { W: 15, D: 12, H: 4.3, ceil: ["lantern", "folded", "coffer", "wave", "truss"], wall: ["tile", "plain", "batten", "arcade"], floor: ["terrazzo", "tile", "granite"], pal: ["fresh", "coral", "sea", "sand", "mint", "stone", "moss"] },
-    petmart:  { W: 16, D: 14, H: 4.8, ceil: ["truss", "vault", "wave", "lantern"], wall: ["batten", "tile", "brick", "plain", "concrete"], floor: ["concrete", "terrazzo", "boards"], pal: ["sea", "moss", "sand", "mint", "coral"] },
+    petmart:  { W: 16, D: 14, H: 4.8, ceil: ["vault", "truss", "wave", "lantern"], wall: ["batten", "tile", "brick", "plain", "concrete"], floor: ["concrete", "terrazzo", "boards"], pal: ["sea", "moss", "sand", "mint", "coral"] },
     pharmacy: { W: 16, D: 14, H: 4.6, ceil: ["folded", "dome", "coffer", "lantern", "vault"], wall: ["arcade", "tile", "plain", "shoji"], floor: ["terrazzo", "marble", "oak"], pal: ["mint", "fresh", "stone", "sea", "sand"] },
     books:    { W: 16, D: 14, H: 5.8, ceil: ["vault", "gassho", "coffer", "dome", "lantern"], wall: ["books"], floor: ["parquet", "boards", "carpet", "oak"], pal: ["cedar", "moss", "navy", "plum", "sand"] },
     clothes:  { W: 16, D: 15, H: 5.0, ceil: ["dome", "truss", "wave", "vault", "coffer", "folded"], wall: ["arcade", "brick", "batten", "concrete", "plain"], floor: ["parquet", "concrete", "marble", "oak"], pal: ["sand", "ink", "plum", "stone", "brickw", "navy"] },
     arms:     { W: 14, D: 11, H: 4.4, ceil: ["truss", "coffer"], wall: ["brick", "concrete", "batten"], floor: ["concrete", "boards"], pal: ["ink", "stone", "cedar"] },
-    dokoto:   { W: 22, D: 17, H: 5.0, ceil: ["wave", "lantern", "folded", "truss", "coffer"], wall: ["batten", "tile", "concrete", "plain"], floor: ["terrazzo", "concrete", "granite"], pal: ["stone", "sea", "coral", "ink", "navy"] },
+    dokoto:   { W: 22, D: 17, H: 5.0, ceil: ["wave", "lantern", "folded", "coffer", "truss"], wall: ["batten", "tile", "concrete", "plain"], floor: ["terrazzo", "concrete", "granite"], pal: ["stone", "sea", "coral", "ink", "navy"] },
     plaza:    { W: 24, D: 18, H: 6.6, ceil: ["dome", "vault", "lantern", "coffer"], wall: ["arcade", "batten", "brick"], floor: ["marble", "terrazzo", "parquet", "slate"], pal: ["sand", "moss", "brickw", "plum"] },
     ramen:    { W: 16, D: 13, H: 5.0, ceil: ["truss", "gassho", "lattice", "coffer"], wall: ["tile", "brick", "batten"], floor: ["slate", "tile", "concrete"], pal: ["cedar", "ink", "brickw", "navy", "sand"] },
     sushi:    { W: 20, D: 15, H: 5.4, ceil: ["wave", "lattice", "lantern", "vault"], wall: ["batten", "tile", "shoji"], floor: ["terrazzo", "oak", "slate"], pal: ["coral", "sea", "sand", "cedar"] },
@@ -545,7 +545,7 @@
       if (d.key === "plaza:0") { f.dine(-4, -3.4, 4); f.dine(4, -3.4, 4); }
     },
     sushi(f, W, D, d) { for (const s of [-1, 1]) { f.dine(s * 4.0, D / 2 - 1.75, 4, { bench: true, seat: d.trim }); f.dine(s * 7.4, D / 2 - 1.75, 4, { bench: true, seat: d.trim }); f.dine(s * 8.9, -1.3, 2, { ry: PI / 2 }); } for (const x of [-3.6, 0, 3.6]) f.pendant(x, 2.35, -1.3, { kind: "paper", s: 1.1 }); menus(f, W, D, d, [["マグロ", "¥250"], ["サーモン", "¥200"], ["いくら", "¥330"], ["玉子", "¥150"], ["大とろ", "¥450"]]); },
-    sushiya(f, W, D, d) { menus(f, W, D, d, [["おまかせ", "¥12,000"], ["盛合せ", "¥4,800"], ["大とろ", "¥2,600"], ["うに", "¥2,900"]]); f.dine(-3.0, D / 2 - 1.35, 2, { ry: PI / 2 }); f.dine(3.0, D / 2 - 1.35, 2, { ry: PI / 2 }); },
+    sushiya(f, W, D, d) { menus(f, W, D, d, [["おまかせ", "¥12,000"], ["盛合せ", "¥4,800"], ["大とろ", "¥2,600"], ["うに", "¥2,900"]]); [-5, 5].forEach(x => f.at(x, 3.2, 0, B => { const c = "#4a2f1c"; for (const y of [0.24, 2.2]) B.box("wood", 0.1, 0.09, 3.5, 0, y, 0, { c }); for (let i = 0; i <= 10; i++) B.box("wood", i % 5 ? 0.06 : 0.1, 1.9, i % 5 ? 0.025 : 0.09, 0, 1.22, -1.7 + i * 0.34, { c }); for (let i = 1; i < 6; i++) B.box("wood", 0.06, 0.02, 3.4, 0, 0.24 + i * 0.33, 0, { c }); })); f.dine(-3.0, D / 2 - 1.35, 2, { ry: PI / 2 }); f.dine(3.0, D / 2 - 1.35, 2, { ry: PI / 2 }); },
     ramen(f, W, D, d) { for (const q of [[-5.9, 3.4], [-3.0, 3.4], [3.1, 3.4]]) f.dine(q[0], q[1], 4, { ry: 0, bench: d.k % 2 === 1, seat: d.trim }); for (let i = 0; i < 5; i++) f.pendant(-4.8 + i * 2.4, 2.4, 1.2, { kind: d.lamp, s: 0.9 }); menus(f, W, D, d, [["醤油", "¥980"], ["味噌", "¥1,050"], ["塩", "¥980"], ["替玉", "¥210"], ["餃子", "¥420"]]); }
   };
   PLAN.street = PLAN.clothes;

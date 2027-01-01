@@ -146,6 +146,23 @@
       if (S.head === "screen") for (let x = x0 + 0.05; x < x1; x += 0.11) box("wood", 0.045, 0.75, 0.05, x, head - 0.37, z1 + 0.01, bc);
       if (S.head === "arch") { const q = bw / 2, k = 9, hh = 0.55; for (let i = 0; i < k; i++) { const a = -1 + (2 * i + 1) / k, y = Math.sqrt(1 - a * a) * hh; box("brick", bw / k + 0.005, hh - y + 0.12, 0.1, cx + a * q, head - (hh - y) / 2 + 0.06, z1 - 0.02, pc); } }
     });
+    // the open doorway of a shop you can walk into: the lit room seen through it, its glass doors slid back, a mat and the sensor over the head
+    if (o.gap) {
+      const dh = 2.42, trade = o.trade, food = trade === "ramen" || trade === "sushi" || trade === "sushiya";
+      B.quad("goodslit", gapW, dh, 0, dh / 2, 0.07, SR.print("way|" + trade + ac, 150, 168, (g, W, H) => {
+        const q = rng("way" + trade + ac), vx = W * 0.5, vy = H * 0.52, e = 0.3, l = vx - W * e / 2, t = vy - H * e / 2, rr = vx + W * e / 2, bt = vy + H * e / 2, poly = (c, ...p) => { g.fillStyle = c; g.beginPath(); p.forEach((v, i) => i % 2 ? 0 : i ? g.lineTo(v, p[i + 1]) : g.moveTo(v, p[i + 1])); g.fill(); };
+        const wall = food ? "#a9825a" : "#d9d5ca"; poly(food ? "#5a4634" : "#c9c7c0", 0, 0, W, 0, rr, t, l, t); poly(food ? "#4d443e" : "#b3aca0", 0, H, W, H, rr, bt, l, bt); poly(wall, 0, 0, l, t, l, bt, 0, H); poly(wall, W, 0, rr, t, rr, bt, W, H); poly(mix(wall, "#ffffff", 0.2), l, t, rr, t, rr, bt, l, bt);
+        const at = (side, d, v) => { const k = 1 / (1 + d * 2.33), x = vx + side * W / 2 * k; return [x, vy + (v - 0.52) * H * k]; };
+        g.fillStyle = ac; g.fillRect(l, t, rr - l, H * 0.05); for (let i = 1; i < 6; i++) { const k = 1 / (1 + i * 0.4); g.fillStyle = "#fff6e0"; g.fillRect(vx - W * 0.17 * k, vy - H * 0.5 * k, W * 0.34 * k, H * 0.026 * k); }
+        for (const side of [-1, 1]) for (let row = 0; row < 4; row++) for (let i = 0; i < 9; i++) { const d0 = i / 9, d1 = (i + 0.8) / 9, v = 0.3 + row * 0.16, A = at(side, d0, v), b = at(side, d1, v), c = at(side, d1, v + 0.12), f = at(side, d0, v + 0.12); poly(food ? ["#7a4a2a", "#c9a06a", "#8f2f24"][Math.floor(q() * 3)] : ["#c8372d", "#1d6fa5", "#e8a33d", "#3e7b4a", "#f2efe6", "#7a4a8a"][Math.floor(q() * 6)], ...A, ...b, ...c, ...f); }
+        for (let i = 0; i < 24; i++) { g.fillStyle = food ? "#c9a06a" : ["#c8372d", "#1d6fa5", "#e8a33d", "#3e7b4a", "#f2efe6"][Math.floor(q() * 5)]; g.fillRect(l + (i % 8) * (rr - l) / 8 + 1, t + H * (0.1 + Math.floor(i / 8) * 0.06), (rr - l) / 9, H * 0.045); }
+        poly(food ? "#6b452a" : "#8a6a48", vx - W * 0.05, bt, rr + W * 0.05, bt, rr + W * 0.05, bt - H * 0.07, vx - W * 0.05, bt - H * 0.07);
+        for (const u of [-0.16, 0.13]) { const X = vx + u * W, hgt = H * (0.3 + q() * 0.06), Y = bt + H * 0.06; g.fillStyle = ["#2b2f38", "#4a3a34", "#35506a"][Math.floor(q() * 3)]; g.beginPath(); g.ellipse(X, Y - hgt * 0.5, W * 0.035, hgt * 0.34, 0, 0, PI * 2); g.fill(); g.fillRect(X - W * 0.024, Y - hgt * 0.35, W * 0.048, hgt * 0.35); g.fillStyle = "#c99b78"; g.beginPath(); g.arc(X, Y - hgt * 0.92, W * 0.021, 0, PI * 2); g.fill(); g.fillStyle = "#1a1512"; g.beginPath(); g.arc(X, Y - hgt * 0.95, W * 0.021, PI, 0); g.fill(); }
+      }));
+      for (const k of [-1, 1]) { const x = k * (gapW / 2 - 0.27), c = mix(ac, "#1a1c20", 0.8); B.box("pane", 0.5, dh - 0.1, 0.012, x, dh / 2, z1 - 0.14); for (const e of [-0.25, 0.25]) box("darksteel", 0.04, dh, 0.045, x + e, dh / 2, z1 - 0.14, "#ffffff"); for (const y of [0.05, dh - 0.03]) box("darksteel", 0.5, 0.07, 0.045, x, y, z1 - 0.14, "#ffffff"); box("paint", 0.46, 0.05, 0.02, x, 1.1, z1 - 0.14, c); }
+      if (head - dh > 0.05) box("paint", gapW, head - dh, z1 - 0.08, 0, (head + dh) / 2, (z1 - 0.08) / 2, mix(ac, "#1a1c20", 0.55)); B.box("plastic", 0.22, 0.06, 0.06, 0, dh + 0.1, z1 - 0.05, { c: 0x1a1c20 }); B.box("warmled", gapW - 0.2, 0.025, 0.06, 0, dh - 0.015, 0.2); box("rubber", 1.7, 0.016, 0.9, 0, 0.012, z1 + 0.42, "#ffffff");
+      if (trade === "ramen" || trade === "sushiya") for (let i = 0; i < 4; i++) B.box("paper", 0.38, 0.62, 0.014, -0.6 + i * 0.4, dh - 0.34, z1 + 0.02 + (i % 2) * 0.012, { c: new THREE.Color(ac).getHex() });
+    }
     // the door
     if (!o.gap) {
       const dh = 2.3; B.box("paper", dw, head, 0.04, dx, head / 2, 0.06, { c: 0x4a3424 }); if (D && S.door === "glass") for (let y = 0.5; y < 2; y += 0.5) { D.box("wood", dw - 0.2, 0.025, 0.12, dx, y, 0.14, { c: 0x6a4a30 }); facings(D, ["box", "tin", "cover"], dx - dw / 2 + 0.12, dx + dw / 2 - 0.12, y + 0.015, 0.15, 0.36, rd, 1.2); } B.box("warmled", dw - 0.2, 0.03, 0.05, dx, dh + 0.06, 0.1);
