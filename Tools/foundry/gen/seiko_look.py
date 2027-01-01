@@ -259,6 +259,9 @@ def paint(alb, nor, orm, V, uv, idx):
     # the kept parts, lifted off their grey photograph shading
     kept = a * 0.86 + coat * 0.14
     out = skinny * m + np.where(region[..., None] > 0, kept, a) * (1 - m)
+    # the library head is far more orange than the hands on every one of his bodies: bring it to their tone
+    hands = np.array([190, 148, 118], np.float32) / 255
+    out = np.where(region[..., None] > 0, out * (1 + (hands / tone - 1) * (1 - hs[..., None])), out)
     # colour where the blood is near the skin
     def glaze(img, w, rgb):
         w = np.clip(w, 0, 1)[..., None]
@@ -266,7 +269,7 @@ def paint(alb, nor, orm, V, uv, idx):
     out = glaze(out, (spot(-0.050, 1.655, 0.016, 0.011) + spot(0.050, 1.655, 0.016, 0.011)) * 0.8 * (1 - keep), (1.03, 0.84, 0.80))
     out = glaze(out, spot(0, 1.645, 0.012, 0.008) * 0.65, (1.03, 0.86, 0.82))
     out = glaze(out, blur(ear, 8) * 0.7, (1.03, 0.84, 0.78))
-    out = glaze(out, spot(0, 1.609, 0.019, 0.0058), (0.99, 0.80, 0.78))
+    out = glaze(out, spot(0, 1.609, 0.019, 0.0058), (0.98, 0.74, 0.72))
     out = glaze(out, np.clip(brow * 1.5 - 0.35, 0, 1) * np.clip((0.62 - lum) * 4, 0, 1), (0.50, 0.42, 0.38))
     # the lash line, a little heavier: it is what makes the eyes carry at game distance
     lash = np.where(lum < 0.30, 1.0, 0.0) * np.clip(spot(-0.035, 1.692, 0.016, 0.006) + spot(0.035, 1.692, 0.016, 0.006), 0, 1)
@@ -317,7 +320,7 @@ def lock_textures(n=1024):
     H = np.stack([np.roll(g, int(wob[i])) for i in range(n)])
     H = blur(H.astype(np.float32), 1.2)
     v = np.linspace(0, 1, n)[:, None]
-    col = np.array([0.150, 0.108, 0.086]) * (1 - v[..., None]) + np.array([0.255, 0.178, 0.132]) * v[..., None]
+    col = np.array([0.185, 0.134, 0.108]) * (1 - v[..., None]) + np.array([0.315, 0.222, 0.168]) * v[..., None]
     alb = col * (0.78 + 0.34 * H[..., None])
     dx = (np.roll(H, -1, 1) - np.roll(H, 1, 1)) * 5.0
     dy = (np.roll(H, -1, 0) - np.roll(H, 1, 0)) * 5.0
