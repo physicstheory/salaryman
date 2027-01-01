@@ -19,7 +19,7 @@
   if (typeof gameSet !== "object" || typeof PAUSE_ROWS !== "object") { console.warn("[Settings] no pause menu in this build"); return; }
   const SM = window.settingsMenu = { version: "1.0.0" };
   const save = () => { try { saveSettings(); } catch (e) { /* not kept */ } };
-  const DEF = { bright: 1, safe: 0, fovFoot: 58, fovCar: 62, camShake: true, subs: true, subSize: "m", subBg: false, hud: true, minimap: true, notifs: true, objective: true, cutSkip: "press", autosave: true, skipOffer: true, motionBlur: true };
+  const DEF = { bright: 1, safe: 0, fovFoot: 58, fovCar: 62, camShake: true, subs: true, subSize: "m", subBg: false, hud: true, minimap: true, notifs: true, objective: true, cutSkip: "press", autosave: true, skipOffer: true, motionBlur: true, playShake: true, camZoom: 1, mouseLook: "free" };
   for (const k in DEF) if (gameSet[k] === undefined) gameSet[k] = DEF[k];
   if (!gameSet.keys || typeof gameSet.keys !== "object") gameSet.keys = {};
 
@@ -122,6 +122,9 @@
     ["sshake", "camera", "Camera shake in cutscenes", () => onOff(gameSet.camShake), () => { gameSet.camShake = !gameSet.camShake; }, "The hand-held drift of the cutscene camera. Off locks every shot."],
     ["sngen", "graphics", "Next-gen lighting", () => window.NEXTGEN ? (NEXTGEN.on ? (NEXTGEN.level ? "On" : "On (needs High or Ultra)") : "Off") : "Unavailable", () => { if (window.NEXTGEN) NEXTGEN.set(!NEXTGEN.on); }, "Reflections on wet and dry streets, puddles in the rain, sunlight in the air and eyes that adjust to dark and bright. High and Ultra only; turn it off for more frames."],
     ["smblur", "camera", "Motion blur", () => onOff(gameSet.motionBlur !== false), () => { gameSet.motionBlur = gameSet.motionBlur === false; }, "The blur of the world streaming past at speed in a vehicle. The car you drive stays sharp."],
+    ["splayshake", "camera", "Camera shake while playing", () => onOff(gameSet.playShake !== false), () => { gameSet.playShake = gameSet.playShake === false; }, "The knock of a crash, a landing or a rough road. Off keeps the picture still."],
+    ["scamzoom", "camera", "Camera distance", () => pct(gameSet.camZoom || 1), d => { gameSet.camZoom = Math.round(step(gameSet.camZoom || 1, d, 0.7, 1.6, 0.1) * 10) / 10; }, "How far back the camera follows, on foot and driving. The mouse wheel changes it while you play."],
+    ["smouselook", "controls", "Mouse look", () => gameSet.mouseLook === "hold" ? "Hold a button" : "Free", () => { gameSet.mouseLook = gameSet.mouseLook === "hold" ? "free" : "hold"; }, "Free: click the game once and the mouse turns the camera. Escape pauses and gives the cursor back. Hold a button: the camera turns only while a mouse button is down."],
     ["skeyreset", "keyboard", "Restore default keys", () => Object.keys(gameSet.keys).length ? Object.keys(gameSet.keys).length + " changed" : "All default", () => { gameSet.keys = {}; remap(); }, "Puts every key back where it started.", true],
     ["ssubs", "subtitles", "Subtitles", () => onOff(gameSet.subs), () => { gameSet.subs = !gameSet.subs; }, "The words spoken in cutscenes and conversations, on screen."],
     ["ssubsize", "subtitles", "Subtitle size", () => ({ s: "Small", m: "Medium", l: "Large", xl: "Extra large" })[gameSet.subSize], d => { gameSet.subSize = cycle(["s", "m", "l", "xl"], gameSet.subSize, d); }, "How large the subtitles are."],
@@ -243,7 +246,7 @@
     const c = CATS[cat][0];
     MINE.forEach(m => {
       if (m[1] !== c) return;
-      ({ sbright: ["bright"], ssafe: ["safe"], sfovfoot: ["fovFoot"], sfovcar: ["fovCar"], sshake: ["camShake"], smblur: ["motionBlur"], ssubs: ["subs"], ssubsize: ["subSize"], ssubbg: ["subBg"], shud: ["hud"], sradar: ["minimap"], snotifs: ["notifs"], sobj: ["objective"], scutskip: ["cutSkip"], sautosave: ["autosave"], sskipoffer: ["skipOffer"] }[m[0]] || []).forEach(k => { gameSet[k] = DEF[k]; });
+      ({ sbright: ["bright"], ssafe: ["safe"], sfovfoot: ["fovFoot"], sfovcar: ["fovCar"], sshake: ["camShake"], smblur: ["motionBlur"], splayshake: ["playShake"], scamzoom: ["camZoom"], smouselook: ["mouseLook"], ssubs: ["subs"], ssubsize: ["subSize"], ssubbg: ["subBg"], shud: ["hud"], sradar: ["minimap"], snotifs: ["notifs"], sobj: ["objective"], scutskip: ["cutSkip"], sautosave: ["autosave"], sskipoffer: ["skipOffer"] }[m[0]] || []).forEach(k => { gameSet[k] = DEF[k]; });
     });
     if (c === "keyboard") { gameSet.keys = {}; remap(); }
     if (c === "audio") { Object.keys(VOL).forEach(id => { delete gameSet[VOL[id][1]]; }); try { if (window.soundscape) soundscape.apply(); } catch (e) { /* quiet */ } }

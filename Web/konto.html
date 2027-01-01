@@ -8887,18 +8887,18 @@ function initThree() {
     gunButtons(e.buttons);
     wakeAudio();
     dragging = true; tour = false; lastX = e.clientX; lastY = e.clientY;
-    dom.setPointerCapture(e.pointerId);
+    try { if (!document.pointerLockElement) dom.setPointerCapture(e.pointerId); } catch (err) { /* the mouse is held by the camera (game/feel.js) */ }
   });
   dom.addEventListener("pointermove", e => {
     gunButtons(e.buttons);
-    if (!dragging) return;
-    yaw -= (e.clientX - lastX) * 0.0032;
-    pitch = clamp(pitch - (e.clientY - lastY) * 0.0028, -1.45, 1.1);
+    if (!dragging || document.pointerLockElement === dom) return;
+    FEEL.turn((e.clientX - lastX) * 1.33, (e.clientY - lastY) * 1.33);
     lastX = e.clientX; lastY = e.clientY;
   });
   dom.addEventListener("pointerup", e => { gunButtons(e.buttons); if (!e.buttons) dragging = false; });
   dom.addEventListener("wheel", e => {
     if (wheel.open) { wheelItem(e.deltaY > 0 ? 1 : -1); e.preventDefault(); return; }
+    if (player.placed && player.mode === "walk") { FEEL.zoom(e.deltaY); e.preventDefault(); return; }
     speed = clamp(speed * (e.deltaY > 0 ? 1.15 : 0.87), 20, 4000);
     e.preventDefault();
   }, { passive: false });
@@ -9015,7 +9015,7 @@ function initThree() {
       if (e.code === "Escape") { if (!phoneBack()) setPhone(false); e.preventDefault(); return; }
     }
     if (e.code === "Space" && player.mode === "walk" && !drive.car && !drive.train
-        && player.down <= 0 && player.jump <= 0) { player.jump = 0.42; e.preventDefault(); }
+        && player.down <= 0) { if (!e.repeat) FEEL.jump(); e.preventDefault(); }
     if (e.code === "KeyM" || e.code === "Tab") { if (!paused) setPaused(true); else if (nav.mapOpen) setPaused(false); else setPauseTab(0); e.preventDefault(); }
     if (e.code === "Escape") { setPaused(!paused); e.preventDefault(); }
   });
@@ -9504,12 +9504,13 @@ function pollPad(dt) {
   if (pressed(PAD.Y)) useRide();
   if (pressed(PAD.LB)) toggleSiren();
 
-  pad.x = deadzone(gp.axes[0] || 0);
-  pad.y = deadzone(gp.axes[1] || 0);
+  if (drive.car) { pad.x = deadzone(gp.axes[0] || 0, 0.1); pad.y = deadzone(gp.axes[1] || 0); }
+  else { const m = FEEL.stick(gp.axes[0] || 0, gp.axes[1] || 0, 0.16, 1.3); pad.x = m[0]; pad.y = m[1]; }
   if (pad.x || pad.y) { tour = false; flyTo = null; }
 
-  look.x = deadzone(gp.axes[2] || 0) * gameSet.lookSens;
-  look.y = deadzone(gp.axes[3] || 0) * gameSet.lookSens * (gameSet.invertY ? -1 : 1);
+  const lk = FEEL.padLook(gp.axes[2] || 0, gp.axes[3] || 0, dt);
+  look.x = lk[0] * gameSet.lookSens;
+  look.y = lk[1] * gameSet.lookSens * (gameSet.invertY ? -1 : 1);
   // The radio wheel is pointed with the same stick; while it is up the camera stays put.
   if (radio.wheel || radio.holdingPad) look.x = look.y = 0;
 
@@ -9520,7 +9521,7 @@ function pollPad(dt) {
   pad.run = held(PAD.A) || (pad.throttle > 0.5 && !(typeof gunArmed === "function" && gunArmed()));
   pad.up = (held(PAD.RB) ? 1 : 0) - (held(PAD.LB) ? 1 : 0);
   if (pressed(PAD.X) && player.mode === "walk" && !drive.car && !drive.train
-      && player.down <= 0 && player.jump <= 0) player.jump = 0.42;
+      && player.down <= 0) FEEL.jump();
 }
 
 // Y: get in, get out, board, alight.
@@ -10864,7 +10865,7 @@ function updateSeikoClip(dt) {
     playSeikoClip("run", 0.20);
     if (player.action) player.action.setEffectiveTimeScale(clamp(sp / RUN_SPEED, 0.62, 1.45));
   }
-  player.mixer.update(dt);
+  player.mixer.update(player.jump > 0 ? dt * 0.3 : dt);      // mid-stride in the air, not running on nothing
 }
 
 function loadSeikoModel(url) {
@@ -10988,7 +10989,7 @@ function updateWalk(dt) {
   updateHeist(dt);
   const w = wish();
   const running = keys.ShiftLeft || keys.ShiftRight || w.run;
-  const top = (running ? 4.7 : 1.65) * (1 - 0.42 * strainOf());       // stress slows him
+  const top = (running ? (interior.active ? FEEL.RUN_IN : FEEL.RUN) : FEEL.WALK) * (1 - 0.42 * strainOf());       // stress slows him
   const fwd = new THREE.Vector3(-Math.sin(yaw), 0, -Math.cos(yaw));
   const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
   const wishDir = new THREE.Vector3();
@@ -11004,40 +11005,29 @@ function updateWalk(dt) {
     // keyboard is all or nothing, so it lands at 1 and nothing changes for it.
     const push = Math.min(1, wishDir.length());
     wishDir.normalize();
-    player.speed = lerp(player.speed, Math.max(WALK_SPEED * 0.45, top * push),
-                        1 - Math.pow(0.002, dt));
+    wishDir.multiplyScalar(Math.max(Math.min(1, WALK_SPEED * 0.45 / top), push));
 
     // Where the body would like to point.
     const want = Math.atan2(wishDir.x, wishDir.z);
 
-    // Whether this is a reverse step is decided by the input against the
-    // camera, never by the body's own angle. Deciding it from the body is a
-    // trap: backing skips the turn, so a body that starts more than a right
-    // angle away from where you want to go would back up for ever and never
-    // come round. Pressing back means backing; being badly aligned just means
-    // turning.
-    const camF = -wishDir.x * Math.sin(yaw) - wishDir.z * Math.cos(yaw);
-    const camR = wishDir.x * Math.cos(yaw) - wishDir.z * Math.sin(yaw);
-    const backing = camF < -0.55 && player.speed < WALK_SPEED * 1.35;
+    // With a gun up he faces where it points and steps backwards; otherwise he turns and comes towards you. (Backing away from the
+    // camera at a walk ran the walk in reverse, and he looked as if he were being rewound.)
+    const ux = wishDir.x / wishDir.length(), uz = wishDir.z / wishDir.length();
+    const camF = -ux * Math.sin(yaw) - uz * Math.cos(yaw);
+    const camR = ux * Math.cos(yaw) - uz * Math.sin(yaw);
+    const backing = camF < -0.4 && gun.aim > 0.5;
     player.back = backing ? 1 : 0;
-    // Backing keeps him facing the camera's forward, so he reverses towards
-    // you rather than turning his back and walking away.
     player.targetYaw = backing ? yaw + Math.PI : want;
 
     // Sideways-ness, for the lean and for a blend tree later. +1 is right.
     player.strafe = clamp(camR, -1, 1);
   } else {
-    player.speed = lerp(player.speed, 0, 1 - Math.pow(0.0005, dt));
     player.back = 0;
     player.strafe = lerp(player.strafe || 0, 0, 1 - Math.pow(0.004, dt));
   }
 
-  if (player.speed > 0.01) {
-    const step = player.speed * dt;
-    const dx = wishDir.x * step, dz = wishDir.z * step;
-    // Slide along a wall rather than sticking to it.
-    if (!tryStep(dx, dz, 0.45)) { if (!tryStep(dx, 0, 0.45)) tryStep(0, dz, 0.45); }
-  }
+  // he picks up speed, carries it into a turn and takes a step to stop (game/feel.js), sliding along a wall rather than sticking to it
+  { const st = FEEL.step(dt, wishDir.x, wishDir.z, top); FEEL.walk(dt, st[0], st[1]); }
   // (a room with floors - a station building - keeps the height of the floor, stair or escalator you are on: game/station-mall.js)
   player.pos.y = interior.active ? interior.floorY + ((interior.room && interior.room.curY) || 0) : world.walkY(player.pos.x, player.pos.z, player.pos.y);
   player.onWalk = interior.active ? false : world.walkOn;
@@ -11049,7 +11039,7 @@ function updateWalk(dt) {
   let d = player.targetYaw - player.yaw;
   while (d > Math.PI) d -= Math.PI * 2;
   while (d < -Math.PI) d += Math.PI * 2;
-  const maxTurn = lerp(9.5, 4.2, clamp01(player.speed / RUN_SPEED)) * dt;
+  const maxTurn = lerp(12, 8, clamp01(player.speed / RUN_SPEED)) * dt;
   player.yaw += clamp(d * (1 - Math.pow(0.0001, dt)), -maxTurn, maxTurn);
 
   // Lean into the turn, and into a strafe, the way a body does. Small: this is
@@ -11059,13 +11049,7 @@ function updateWalk(dt) {
   player.roll = lerp(player.roll || 0, wantRoll, 1 - Math.pow(0.004, dt));
 
   player.obj.position.copy(player.pos);
-  if (player.jump > 0) {
-    player.jump -= dt;
-    // Half a metre, over four tenths of a second: enough to clear a kerb and
-    // to read as a jump, and not enough to pretend this is a platformer.
-    player.obj.position.y += Math.sin(clamp01(1 - player.jump / 0.42) * Math.PI) * 0.46;
-    if (player.jump < 0) player.jump = 0;
-  }
+  player.obj.position.y += FEEL.stepY(dt) + FEEL.jumpY(dt);
   player.obj.rotation.y = player.yaw;
   player.obj.rotation.z = player.roll || 0;
   if (player.usingGlb) {
@@ -11079,21 +11063,7 @@ function updateWalk(dt) {
   }
 
   // Camera: over his shoulder, never underground, and never inside a wall.
-  const head = player.pos.clone().add(new THREE.Vector3(0, 1.5, 0));
-  const dist = interior.active ? 3.4 : lerp(4.6, 7.0, clamp01(player.speed / 4.7));
-  const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-  const free = cameraReach(head, dir, dist);
-  const want = head.clone().sub(dir.clone().multiplyScalar(free));
-  const ground = world.surfaceY(clamp(want.x, 0, WORLD_X), clamp(want.z, 0, WORLD_Z));
-  want.y = Math.max(want.y, ground + 1.3);
-  if (interior.active) { want.y = Math.min(head.y + 0.9, interior.floorY + ((interior.room && interior.room.curY) || 0) + 3.1); interiorClampCam(want); }
-  // Coming in off a wall has to be immediate or the camera is inside the wall
-  // for the moment it takes to ease; going back out can take its time.
-  const closing = free < (player.camFree === undefined ? free : player.camFree) - 0.05;
-  player.camFree = free;
-  camPos.lerp(want, closing ? 1 : 1 - Math.pow(0.0008, dt));
-  camera.position.copy(camPos);
-  camera.lookAt(head);
+  FEEL.walkCam(dt);
 }
 
 // How far back the camera can actually sit before it is in something. Walks
@@ -11103,18 +11073,19 @@ function updateWalk(dt) {
 // problem as backing into an office block.
 function cameraReach(head, dir, want) {
   if (interior.active) return interiorReach(head, dir, want);
-  const margin = 0.55;
-  const steps = 10;
-  for (let i = 1; i <= steps; i++) {
-    const d = want * (i / steps);
-    const p = head.clone().sub(dir.clone().multiplyScalar(d));
-    const ground = world.surfaceY(clamp(p.x, 0, WORLD_X), clamp(p.z, 0, WORLD_Z));
+  const margin = 0.4, steps = Math.max(8, Math.ceil(want / 0.55)), p = new THREE.Vector3();
+  const hits = d => {
+    p.copy(head).addScaledVector(dir, -d);
     // with its height: over a roof is clear of the building (on a tower top the whole footprint used to count as wall,
     // which pulled the camera into his shoulder)
-    if (insideBuilding(p.x, p.z, margin, p.y) || p.y < ground + 0.6) {
-      // Back off to the last clear step, and never closer than the shoulder.
-      return Math.max(1.35, want * ((i - 1) / steps) - 0.1);
-    }
+    return insideBuilding(p.x, p.z, margin, p.y) || p.y < world.surfaceY(clamp(p.x, 0, WORLD_X), clamp(p.z, 0, WORLD_Z), head.y - 1.5) + 0.5;
+  };
+  for (let i = 1; i <= steps; i++) {
+    if (!hits(want * i / steps)) continue;
+    // then halve in on where the wall really is, so walking past it the camera slides instead of jumping a step at a time
+    let lo = want * (i - 1) / steps, hi = want * i / steps;
+    for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (hits(m)) hi = m; else lo = m; }
+    return Math.max(1.1, lo);
   }
   return want;
 }
@@ -14424,6 +14395,7 @@ function watchFrameRate(dt) {
 function tick(dt) {
   impostorLightTick();
   pollPad(dt);
+  FEEL.frame(dt);
   if (title.on) { updateTitle(dt); return; }
   // Scripted actors own the opening; do not run an entire city's simulation before every cinematic frame.
   if (cut.active && story.step === "intro") { if (paused || nav.mapOpen) { updatePhone(); present(); } else cutTick(dt); return; }
@@ -38219,24 +38191,42 @@ function updateBikeStep(dt, c, kind, inp) {
 function moveCarGrounded(c,kind,dt) {
   const nfx=Math.sin(c.yaw),nfz=Math.cos(c.yaw),vf=c.speed;
     const steps=Math.max(1,Math.min(24,Math.ceil(c.vel.length()*dt/.65)));
-    for(let step=0;step<steps;step++){
-    const nx = c.pos.x + c.vel.x * dt/steps, nz = c.pos.z + c.vel.y * dt/steps;
-    const nextY=world.walkY(nx,nz,c.pos.y+.25)+.04;
     const sgn = Math.sign(vf || 1);
+    const solid = (nx, nz, nextY) => {
     const deckNext = world.bridgeY(nx, nz, c.pos.y), onDeck = deckNext !== null;
     // on a car park deck or ramp, its edge is a drop, not a way off
     const offEdge = c.onWalk && world.walkY(nx, nz, c.pos.y) < c.pos.y - 0.75;
     // and so is the edge of a viaduct, a bridge or a ramp: its parapet is a wall
-    const deckNow = world.bridgeY(c.pos.x, c.pos.z, c.pos.y);
-    const offDeck = deckNow !== null && deckNow > world.sampleHeight(c.pos.x, c.pos.z) + 2.2 && (deckNext === null || deckNext < c.pos.y - 0.9);
-    const blocked = offEdge || offDeck || nx < 50 || nz < 50 || nx > WORLD_X - 50 || nz > WORLD_Z - 50
+    const dn = world.bridgeY(c.pos.x, c.pos.z, c.pos.y);
+    const offDeck = dn !== null && dn > world.sampleHeight(c.pos.x, c.pos.z) + 2.2 && (deckNext === null || deckNext < c.pos.y - 0.9);
+    return offEdge || offDeck || nx < 50 || nz < 50 || nx > WORLD_X - 50 || nz > WORLD_Z - 50
       || (!onDeck && world.sampleHeight(nx, nz) < 0.4)
       || insideBuilding(nx, nz, kind.W * 0.45, nextY)
       || insideBuilding(nx + nfx * kind.L * 0.38 * sgn, nz + nfz * kind.L * 0.38 * sgn, kind.W * 0.4, nextY)
       || treeBlocks(nx, nz, kind.W * 0.42, c.pos.x, c.pos.z, c.pos.y)
       || treeBlocks(nx + nfx * kind.L * 0.4 * sgn, nz + nfz * kind.L * 0.4 * sgn, kind.W * 0.38, c.pos.x + nfx * kind.L * 0.4 * sgn, c.pos.z + nfz * kind.L * 0.4 * sgn, c.pos.y);
-    if (blocked) {
+    };
+    for(let step=0;step<steps;step++){
+    const nx = c.pos.x + c.vel.x * dt/steps, nz = c.pos.z + c.vel.y * dt/steps;
+    const nextY=world.walkY(nx,nz,c.pos.y+.25)+.04;
+    if (solid(nx, nz, nextY)) {
       const imp = Math.hypot(c.vel.x, c.vel.y);
+      // met at a slant, a wall is scraped along, not stopped at: the speed into it is lost, the speed along it mostly kept
+      let glance = 0; const head = Math.atan2(c.vel.x, c.vel.y), d = imp * dt / steps;
+      if (imp > 1.5) for (const a of [0.08, 0.18, 0.3, 0.45, 0.62, 0.82, 1.05]) {
+        for (const q of [a, -a]) { const gx = c.pos.x + Math.sin(head + q) * d, gz = c.pos.z + Math.cos(head + q) * d;
+          if (!solid(gx, gz, world.walkY(gx, gz, c.pos.y + .25) + .04)) { glance = q; break; } }
+        if (glance) break;
+      }
+      if (glance) {
+        const into = imp * Math.sin(Math.abs(glance)), keep = imp * Math.cos(glance) * (1 - 0.1 * Math.abs(glance));
+        c.vel.x = Math.sin(head + glance) * keep; c.vel.y = Math.cos(head + glance) * keep;
+        c.yaw += glance * 0.85; c.speed = c.vel.x * Math.sin(c.yaw) + c.vel.y * Math.cos(c.yaw);
+        drive.shake = Math.max(drive.shake || 0, clamp(into / 14, 0.06, 0.7));
+        if (into > 2.5 && !(c.crashCool > 0)) { playCrash(into); c.crashCool = 0.6; carDamage(c, Math.cos(head + glance) * Math.sign(glance), -Math.sin(head + glance) * Math.sign(glance), into); vitals.health = clamp01(vitals.health - Math.max(0, into - 14) * 0.012); }
+        c.pos.x += c.vel.x * dt / steps; c.pos.z += c.vel.y * dt / steps; c.pos.y = world.walkY(c.pos.x, c.pos.z, c.pos.y + .25) + .04;
+        continue;
+      }
       if (imp > 2.5 && !(c.crashCool > 0)) { playCrash(imp); c.crashCool = 0.8; carDamage(c, -nfx * sgn, -nfz * sgn, imp); drive.shake = Math.max(drive.shake || 0, clamp(imp / 14, 0.2, 1)); vitals.health = clamp01(vitals.health - Math.max(0, imp - 14) * 0.012); }
       c.vel.multiplyScalar(-0.2); c.speed = c.vel.x * nfx + c.vel.y * nfz;break;                // a thump, not a bounce
     } else {
@@ -38296,8 +38286,8 @@ function updateDrive(dt) {
     if(!c.vel)c.vel=new THREE.Vector2(Math.sin(c.yaw)*c.speed,Math.cos(c.yaw)*c.speed);
     const weather=window.shigoto?.engine?.weather;
     SHIGOTO.stepCarDynamics(c,kind,{throttle,brake,steer,hand,lean:w.y},dt,{
-      top:perf.top*(1-.45*hurt),to100:perf.to100,grip:bikeGrip(kind,c.pos.x,c.pos.z)*(1+.06*kustomOf(kind).tyres),
-      engineEnabled:!c.fuelOut&&(!D||D.total<1),wet:weather?.wetness||0,slope:c.slope||0,brakeGrip:brakeG(kind),steerResponse:.16/(1+.18*kustomOf(kind).susp)
+      top:perf.top*(1-.45*hurt),to100:perf.to100,grip:1.4*bikeGrip(kind,c.pos.x,c.pos.z)*(1+.06*kustomOf(kind).tyres),
+      engineEnabled:!c.fuelOut&&(!D||D.total<1),wet:weather?.wetness||0,slope:c.slope||0,brakeGrip:brakeG(kind),steerResponse:.11/(1+.18*kustomOf(kind).susp),steerSpeed:.045,steerReturn:.07,steerLimit:true,handGrip:.25,launch:.5,coast:.6
     });
     if(c.squeal>.35&&Math.abs(c.speed)>5)skidMark(c,kind);
     moveCarGrounded(c,kind,dt);carSmoke(c,kind,dt);driveCollisions(c,kind,dt);
@@ -38311,29 +38301,13 @@ function updateDrive(dt) {
 
   if (!TWO_WHEELERS[kind.body]) driveFeedback(c, kind, dt, throttle, brake, false);
   vehicleRecover(c);
-  // Camera: behind and a little above, swinging round to the heading unless
-  // you are turning it yourself.
-  if (!look.x && !look.y && Math.abs(c.speed) > 2.5) {
-    let d = (c.yaw + Math.PI) - yaw;
-    while (d > Math.PI) d -= Math.PI * 2;
-    while (d < -Math.PI) d += Math.PI * 2;
-    yaw += d * (1 - Math.pow(0.08, dt));
-  }
-  const head = c.pos.clone().add(new THREE.Vector3(0, 1.25, 0));
-  const dist = lerp(7.0, 10.5, clamp01(Math.abs(c.speed) / 18));
-  const dir = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
-  const want = head.clone().sub(dir.clone().multiplyScalar(dist));
-  const ground = world.surfaceY(clamp(want.x, 0, WORLD_X), clamp(want.z, 0, WORLD_Z), c.pos.y + 2.5);
-  want.y = Math.max(want.y, ground + 1.6);
-  camPos.lerp(want, 1 - Math.pow(0.0006, dt));
-  camera.position.copy(camPos);
+  // Camera: behind and a little above, swinging round to the heading unless you are turning it yourself (game/feel.js).
+  FEEL.driveCam(dt, c, kind, !!TWO_WHEELERS[kind.body]);
   if (drive.shake > 0.01) {
     rumble(drive.shake, drive.shake * 0.8, 110);
-    camera.position.x += (Math.random() - 0.5) * drive.shake * 0.5;
-    camera.position.y += (Math.random() - 0.5) * drive.shake * 0.4;
+    FEEL.shake(drive.shake, dt);
     drive.shake *= Math.pow(0.02, dt);
   }
-  camera.lookAt(head);
   // a bike's lean is felt in the picture: the horizon tips a little into the corner, and a wheelie lifts the view
   if (TWO_WHEELERS[kind.body] && c.roll) { camera.rotateZ(-c.roll * 0.22); }
   // Keep the character with the car so the map and the street name follow it.
@@ -41614,16 +41588,7 @@ function gunFrame(dt) {
   gun.model.position.copy(_gv3).addScaledVector(dir, 0.04 - gun.recoil * 0.05);
   gun.model.lookAt(_gv3.clone().add(dir)); gun.model.rotateZ(0);
   gun.model.rotateX(-gun.recoil * 0.25);
-  // the aim camera: over the right shoulder, close, and the crosshair on
-  if (gun.aim > 0.02) {
-    const head = player.pos.clone().add(new THREE.Vector3(0, 1.55, 0)), right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
-    head.y += 0.06 * gun.aim;
-    const want = head.clone().addScaledVector(right, 0.62 * gun.aim).addScaledVector(fwd, -(lerp(5.0, 1.45, gun.aim)));
-    const gc = world.surfaceY(clamp(want.x, 0, WORLD_X), clamp(want.z, 0, WORLD_Z)) + 1.0; if (want.y < gc) want.y = gc;
-    if (interior.active) interiorClampCam(want);
-    camPos.lerp(want, 1 - Math.pow(0.00005, dt)); camera.position.copy(camPos);
-    camera.lookAt(camPos.clone().add(fwd));
-  }
+  // (the aim camera, over the right shoulder, is the walking camera drawn in: FEEL.walkCam)
   pitch = clamp(pitch + gun.kick * dt * 18, -1.45, 1.1); gun.kick *= Math.pow(0.0004, dt);
   gun.xhair.style.display = gun.aim > 0.5 ? "block" : "none";
   gun.hud.style.display = "block";
@@ -45040,13 +45005,13 @@ function interiorTryStep(dx, dz, radius) {
   return true;
 }
 function interiorReach(head, dir, want) {
-  const R = interior.room;
-  for (let i = 1; i <= 10; i++) {
-    const d = want * (i / 10);
-    const px = head.x - dir.x * d - R.ox, pz = head.z - dir.z * d - R.oz;
-    if (Math.abs(px) > (R.W || IN_W) / 2 - 0.35 || pz < -(R.D || IN_D) / 2 + 0.35 || pz > (R.D || IN_D) / 2 - 0.3) return Math.max(0.9, want * ((i - 1) / 10) - 0.1);
-  }
-  return want;
+  // how far back along the line before it meets a wall of the room, exactly
+  const R = interior.room, hx = (R.W || IN_W) / 2 - 0.35, z0 = -(R.D || IN_D) / 2 + 0.35, z1 = (R.D || IN_D) / 2 - 0.3;
+  const x = head.x - R.ox, z = head.z - R.oz;
+  let d = want;
+  if (dir.x < -1e-4) d = Math.min(d, (hx - x) / -dir.x); else if (dir.x > 1e-4) d = Math.min(d, (hx + x) / dir.x);
+  if (dir.z < -1e-4) d = Math.min(d, (z1 - z) / -dir.z); else if (dir.z > 1e-4) d = Math.min(d, (z - z0) / dir.z);
+  return Math.max(0.9, d);
 }
 function interiorClampCam(p) {
   const R = interior.room;
@@ -46743,6 +46708,7 @@ radioLoadMusic();
 <script src="game/cityaudio.js"></script>
 <script src="game/missionflow.js"></script>
 <script src="game/settings-menu.js"></script>
+<script src="game/feel.js"></script>
 <script src="game/perf-hook.js"></script>
 <script src="game/forge-hook.js"></script>
 <script src="game/lib/meshopt_decoder.js"></script>
