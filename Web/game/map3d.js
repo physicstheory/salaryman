@@ -507,7 +507,7 @@
     U.uFlat.value = U.uRise.value = big.flat; U.uTall.value.set(16, 0.5); U.uNight.value = 0; U.uDetail.value = 1; U.uTime.value += dt; look(W, HH, big.x, big.z, big.across, big.yaw, big.pitch, 30, 0); const wpp = big.across / W; sizeMarks(wpp, dt, false); draw(W, HH, sharp(W, HH)); paintOver(W, HH, dt);
   }
   const LABEL = f => f.mark ? (secret(f) ? "" : f.name) : f.name;
-  function paintOver(W, HH, dt) { under = (x, y, w, h) => { const z = zoomK(), s = room.side; return y + h < room.top - 20 * z || y - h > HH - room.bot + 20 * z || !!s && x + w > s[0] && x - w < s[2] && y + h > s[1] && y - h < s[3]; }; try { paintNames(W, HH, dt); } finally { under = null; } }
+  function paintOver(W, HH, dt) { under = (x, y, w, h) => { const z = zoomK(), s = room.side; return y + h < room.top - 20 * z || y + h * 0.4 > HH - room.bot + 20 * z || !!s && x + w > s[0] && x - w < s[2] && y + h > s[1] && y - h < s[3]; }; try { paintNames(W, HH, dt); } finally { under = null; } }
   function paintNames(W, HH, dt) {
     const dpr = clampN(window.devicePixelRatio || 1, lean() ? 1.5 : 2, lean() ? 2 : 3); if (overlay.width !== Math.round(W * dpr) || overlay.height !== Math.round(HH * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(HH * dpr); } const g = ctxO, zk = clampN(zoomK(), 0.85, 1.5), A = view.across, t = performance.now() / 1000; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, HH); g.textBaseline = "middle";
     // the towns and wards, set into the page under everything else
