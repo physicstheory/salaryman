@@ -20874,6 +20874,7 @@ function buildFacadeDressing(city, root, boxes) {
   const signs = [], decks = [], rails = [], acs = [], futons = [], tanks = [], stands = [], boards = [], pipes = [], retailWindows = [];
   const NSIGN = 10, NBOARD = BILLBOARDS.length;
   // which faces of a box open onto somewhere (a street, a square): the outward point is not inside anything
+  const shopFaces = [];
   const openFaces = b => {
     const out = [];
     [[0, 1], [0, -1], [1, 0], [-1, 0]].forEach(f => {
@@ -20899,6 +20900,8 @@ function buildFacadeDressing(city, root, boxes) {
         !shops.list.some(s => Math.hypot(s.at[0]-b.c[0], s.at[1]-b.c[1]) < Math.hypot(b.size[0],b.size[1])*.6+8)) {
       const q = L(0, half + 0.09);
       const type=st==='shop'?0:st==='flats'?2:1;
+      // every open side of a shop building is a row of shops (built close to you by game/shop-life.js)
+      if(type===0)faces.forEach(g=>{const gw=g[0]?b.size[1]:b.size[0],gh=(g[0]?b.size[0]:b.size[1])/2;if(gw<5)return;const p=g[0]?fromRectLocal(g[0]*(gh+.09),0,b.c[0],b.c[1],b.yaw):fromRectLocal(0,g[1]*(gh+.09),b.c[0],b.c[1],b.yaw);shopFaces.push({x:p[0],y:b.y+1.85,z:p[1],ry:yr(b)+(g[0]?(g[0]>0?Math.PI/2:-Math.PI/2):(g[1]>0?0:Math.PI)),w:Math.min(6.6,gw-2),fw:gw,h:2.7,type:0});});
       retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),fw:W,h:2.7,theme:Math.floor(r(91)*6),type});
       if(!lean&&b.h>10&&st!=='shop')retailWindows.push({x:q[0],y:b.y+5.1,z:q[1],ry:ryFace,w:Math.min(5.4,W-2),h:2.4,theme:4,type});
     }
@@ -20988,7 +20991,7 @@ function buildFacadeDressing(city, root, boxes) {
     inst(new THREE.BoxGeometry(1, 3.6, 0.3), mat, list, o => new THREE.Vector3(o.w, 1, 1));
     inst(new THREE.BoxGeometry(1, 2.0, 0.12), std(0x3d4248, 0.6), list.map(o => Object.assign({}, o, { y: o.y - 2.8 })), o => new THREE.Vector3(o.w * 0.9, 1, 1));
   }
-  city.retailWindows = retailWindows;
+  city.retailWindows = retailWindows; city.shopFaces = shopFaces;
   SalaryRetail.installWindows(root, retailWindows, streamAdd, lean);
   console.log("[Konto] " + city.name + ": " + signs.length + " signboards, " + decks.length + " balconies, " + acs.length + " outdoor units, " + tanks.length + " water tanks, " + boards.length + " rooftop billboards");
 }

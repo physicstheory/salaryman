@@ -66,7 +66,15 @@
     return (mats[k] = m);
   }
   M.mat = mat;
-  const batch = () => { const B = new SM.Batch(); B.matOf = mat; return B; };
+  // Prints that belong to one shop (its signs, menus, posters) go in a small atlas of its own, which goes when the shop does; what every shop
+  // shares (the packets on the shelves) is in the one big atlas. A print remembers where it was made, and a batch files it under that atlas.
+  let SCOPE = null, ids = 0;
+  M.scope = (A, f) => { const was = SCOPE; SCOPE = A; try { return f(); } finally { SCOPE = was; } };
+  M.ownAtlas = (w, h) => { const k = lean() ? 0.5 : 1, A = new SM.Atlas(w * k, k, h * k); A.id = ++ids; A.mats = {}; A.drop = () => { Object.keys(A.mats).forEach(q => A.mats[q].dispose()); A.tex.dispose(); A.c.width = A.c.height = 1; }; return A; };
+  const atlasBy = new Map();
+  const ownMat = (k, base) => { const i = k.indexOf("@"), A = atlasBy.get(+k.slice(i + 1)), n = k.slice(0, i); if (A.mats[n]) return A.mats[n]; const m = A.mats[n] = (base || mat)(n).clone(); m.map = A.tex; if (m.emissiveMap) m.emissiveMap = A.tex; m.userData = { shDry: true, pbrDone: true, shopRoom: n }; return m; };
+  const batch = base => { const B = new SM.Batch(), q = B.quad, g = B.geo, key = (k, uv) => { if (!uv || !uv.own) return k; atlasBy.set(uv.own.id, uv.own); return k + "@" + uv.own.id; }; B.matOf = k => k.indexOf("@") > 0 ? ownMat(k, base) : (base || mat)(k); B.quad = function (k, w, h, x, y, z, uv, o) { return q.call(this, key(k, uv), w, h, x, y, z, uv, o); }; B.geo = function (k, G, x, y, z, o) { return g.call(this, key(k, o && o.uv), G, x, y, z, o); }; return B; };
+  M.forget = A => { atlasBy.delete(A.id); A.drop(); };
   M.batch = batch;
 
   // ---- printed goods: one atlas shared by every shelf and every shop window in the city ---------------------------------------------------
@@ -110,7 +118,7 @@
   function SMrr(g, x, y, w, h, r) { g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   M.goods = () => { goods(); return GOODS; };
   // a print of our own in the same atlas (signs, menus, posters)
-  function print(key, w, h, draw) { return goods().add(key, w, h, draw); }
+  function print(key, w, h, draw) { goods(); if (!SCOPE) return GA.add(key, w, h, draw); const uv = SCOPE.add(key, w, h, draw); uv.own = SCOPE; return uv; }
   M.print = print;
   function signUv(text, sub, bg, ink, mood, wM, hM, seed) {
     const w = Math.round(clampN(wM * 90, 80, 620)), h = Math.round(clampN(w * hM / wM, 24, 420));
@@ -299,7 +307,7 @@
         const sx = seats > 2 ? (i - 0.5) * 0.62 : 0, sz = s * 0.72;
         if (o.bench) { if (i === 0) { B.box("velvet", w, 0.1, 0.46, 0, 0.42, sz, { c: o.seat || d.trim }); B.box("wood", w, 0.38, 0.44, 0, 0.19, sz, { c: mix(c, "#000000", 0.3) }); B.box("velvet", w, 0.62, 0.09, 0, 0.8, sz + s * 0.26, { c: o.seat || d.trim }); B.box("wood", w + 0.04, 0.05, 0.13, 0, 1.13, sz + s * 0.26, { c }); } }
         else { B.box("wood", 0.4, 0.04, 0.4, sx, 0.45, sz, { c }); for (const a of [-1, 1]) for (const b of [-1, 1]) B.box("wood", 0.035, 0.44, 0.035, sx + a * 0.17, 0.22, sz + b * 0.17, { c }); B.box("wood", 0.4, 0.09, 0.03, sx, 0.84, sz + s * 0.18, { c }); for (const a of [-1, 1]) B.box("wood", 0.035, 0.46, 0.035, sx + a * 0.17, 0.66, sz + s * 0.18, { c }); }
-        const p = this.w(sx, sz - s * 0.05); this.R.diners.push({ x: p[0], z: p[1], yaw: (o.ry || 0) + (s > 0 ? PI : 0), y: 0 });
+        const p = this.w(sx, sz + s * 0.07); this.R.diners.push({ x: p[0], z: p[1], yaw: (o.ry || 0) + (s > 0 ? PI : 0), y: 0 });
         B.geo("plastic", bowlG, sx, 0.757, s * 0.18, { c: [0xf4f1e8, 0x1d2a44, 0x8a1f1a][Math.floor(rnd() * 3)] }); rod(B, "plastic", 0.1, 0.012, sx, 0.815, s * 0.18, { c: [0xb8742c, 0xe8d9a0, 0x7a3a1a][Math.floor(rnd() * 3)], n: 14 }); rod(B, "glass", 0.03, 0.11, sx + 0.19, 0.81, s * 0.12); B.box("wood", 0.008, 0.008, 0.22, sx - 0.17, 0.762, s * 0.18, { c: 0xc8372d });
       }
       rod(B, "plastic", 0.025, 0.12, w * 0.5 - 0.1, 0.815, 0, { c: 0x5a1a12 }); B.box("wood", 0.12, 0.1, 0.1, w * 0.5 - 0.24, 0.805, 0, { c: 0xc9a27a });
@@ -587,7 +595,8 @@
   // ---- the room --------------------------------------------------------------------------------------------------------------------------------
   M.takes = (s, opts) => !!(M.on && s && STYLE[s.brand] && !s.station && !(opts && opts.station));
   const keyOf = (s, opts) => (opts && opts.key) || "sr:" + s.brand + ":" + (s.city || "local") + ":" + (s.parent ? "in:" + (s.parent.name || "plaza") : (s.door || [0, 0]).map(Math.round).join(","));
-  M.room = function (s, opts) {
+  M.room = function (s, opts) { const k = keyOf(s, opts || {}); if (interior.rooms[k]) { interior.rooms[k].used = performance.now(); return interior.rooms[k]; } const A = M.ownAtlas(1024, 1024), R = M.scope(A, () => build(s, opts)); R.atlas = A; return R; };
+  const build = function (s, opts) {
     opts = opts || {}; const key = keyOf(s, opts); if (interior.rooms[key]) { interior.rooms[key].used = performance.now(); return interior.rooms[key]; }
     const t0 = performance.now(), brand = s.brand, food = typeof RESTAURANT === "object" && RESTAURANT[brand], d = design(s, opts, key), W = d.W, D = d.D, H = d.H;
     goods();
@@ -609,6 +618,7 @@
     if (!food) { const c = R.staffAt.find(q => q.till) || R.staffAt[0]; if (c && brand !== "plaza") { R.clerk = new T.Group(); R.clerk.position.set(c.x, 0, c.z); R.clerk.rotation.y = c.yaw; root.add(R.clerk); } }
     root.visible = false; scene.add(root);
     R.entry = new T.Vector3(ox, fy, oz + D / 2 - (R.restaurant ? 1.9 : 2.6)); R.doorZ = oz + D / 2;
+    R.retailIdentity = window.SalaryRetail && brand === "dokoto" ? SalaryRetail.identity(brand, key).name : name;
     R.crowd = [];                                         // (our own people, not the game's four)
     const tickWas = R.tick; R.tick = dt => { if (tickWas) tickWas(dt); try { crowd(R, Math.min(0.1, dt || 0)); } catch (e) { if (!M.crowdErr) { M.crowdErr = String(e && e.stack || e); console.warn("[ShopRooms] people", e); } } };
     interior.rooms[key] = R; M.rooms++; R.buildMs = Math.round(performance.now() - t0); trim(R);
@@ -617,7 +627,7 @@
   // a city has more shops than memory has room for: the ones you have not been near for longest are taken down
   function trim(keep) {
     const cap = lean() ? 10 : 26, mine = Object.keys(interior.rooms).filter(k => /^sr:/.test(k)).map(k => interior.rooms[k]); if (mine.length <= cap) return;
-    mine.sort((a, b) => a.used - b.used); for (const R of mine.slice(0, mine.length - cap)) { if (R === keep || R === interior.room || (interior.stack && interior.stack.room === R)) continue; scene.remove(R.group); R.group.traverse(o => { if (o.isMesh && o.userData.stationMall && o.geometry) o.geometry.dispose(); }); delete interior.rooms[R.key]; M.rooms--; }
+    mine.sort((a, b) => a.used - b.used); for (const R of mine.slice(0, mine.length - cap)) { if (R === keep || R === interior.room || (interior.stack && interior.stack.room === R)) continue; scene.remove(R.group); R.group.traverse(o => { if (o.isMesh && o.userData.stationMall && o.geometry) o.geometry.dispose(); }); if (R.atlas) M.forget(R.atlas); delete interior.rooms[R.key]; M.rooms--; }
   }
 
   // ---- people -----------------------------------------------------------------------------------------------------------------------------------
@@ -654,7 +664,8 @@
     } catch (e) { M.errors.push("uniform " + e); }
   }
   const COUNT = { ultra: 22, high: 16, medium: 10, low: 5 };
-  function someone(business) { const a = pplLib.ready, b = business ? a.filter(e => e.business) : a, l = b.length ? b : a; return pplFigure(l[Math.floor(Math.random() * l.length)], 0.95 + Math.random() * 0.08); }
+  let pack = [];
+  function someone(business) { const a = pplLib.ready; if (!pack.length || pack.some(e => !a.includes(e))) pack = a.slice().sort(() => Math.random() - 0.5); let i = business ? pack.findIndex(e => e.business) : 0; const e = i >= 0 ? pack.splice(i, 1)[0] : a.filter(q => q.business)[0] || a[0]; return pplFigure(e, 0.95 + Math.random() * 0.08); }
   function put(R, w) { w.f.holder.position.set(w.x, w.y || 0, w.z); w.f.holder.rotation.y = w.yaw; R.group.add(w.f.holder); M.people++; R.folk.push(w); return w; }
   function begin(R) {
     if (R.folk || typeof pplLib !== "object" || !pplLib.ready || !pplLib.ready.length) return; R.folk = []; R.line = []; grid(R);
