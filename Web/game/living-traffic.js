@@ -172,6 +172,7 @@
     }
     LT.main = N; LT.dead = []; for (let li = 0; li < N; li++) if (!traffic.lanes[li].loop && !traffic.lanes[li].ends.length) LT.dead.push(li);
     populate();
+    traffic.lanes.forEach((l, i) => { l.share = l.conn ? undefined : traffic.byLane[i].length; });
     LT.ready = true; LT.cold = true;
     console.log("[Konto] living traffic: " + LT.stats.made + " cars on " + N + " lanes, " + (traffic.lanes.length - N) + " turns between them, " + LT.dead.length + " lanes with no way on (" + Math.round(performance.now() - t0) + " ms)");
   };
@@ -219,14 +220,18 @@
     LT.plan(car); return s;
   };
   // where it will turn off, or what it does at the end
+  // How welcome a road is: each remembers how many cars it began with, and one that has more than its share is turned into less often, so the
+  // town centres do not fill up over an evening while the country roads empty.
+  const pull = li => { const l = traffic.lanes[li], have = traffic.byLane[li].length, want = l.share === undefined ? have : l.share; return Math.max(0.12, Math.min(3, Math.pow((want + 1) / (have + 1), 1.5))); };
+  const pullOf = c => pull(traffic.lanes[c].to);
   LT.plan = function (car) {
     const l = traffic.lanes[car.lane]; car.exit = null;
     if (l.conn) { car.exit = { s: l.length, to: l.to, toS: l.toS, merge: true }; return; }
     const wide = CAR_KINDS[car.kind].wide, n = l.exits ? l.exits.length : 0, L = l.length, base = l.loop ? Math.floor(car.s / L) * L : 0;
-    for (let lap = 0; lap < (l.loop ? 2 : 1); lap++) for (let i = 0; i < n; i++) { const e = l.exits[i], s = base + lap * L + e.s; if (s < car.s + 14 || s > car.s + L) continue; if (wide && !traffic.lanes[e.li].wide) continue; if (Math.random() < e.p) { car.exit = { s: s, to: e.c, toS: 0 }; return; } }
+    for (let lap = 0; lap < (l.loop ? 2 : 1); lap++) for (let i = 0; i < n; i++) { const e = l.exits[i], s = base + lap * L + e.s; if (s < car.s + 14 || s > car.s + L) continue; if (wide && !traffic.lanes[e.li].wide) continue; if (Math.random() < e.p * pullOf(e.c)) { car.exit = { s: s, to: e.c, toS: 0 }; return; } }
     if (l.loop) { car.exit = { s: car.s + L, replan: true }; return; }
     if (!l.ends || !l.ends.length) return;
-    let r = Math.random(), e = l.ends[l.ends.length - 1]; for (const q of l.ends) { r -= q.w; if (r <= 0) { e = q; break; } }
+    let sum = 0; for (const q of l.ends) sum += q.w * pullOf(q.c); let r = Math.random() * sum, e = l.ends[l.ends.length - 1]; for (const q of l.ends) { r -= q.w * pullOf(q.c); if (r <= 0) { e = q; break; } }
     if (wide) { const q = l.ends.find(o => traffic.lanes[traffic.lanes[o.c].to].wide); if (q && !traffic.lanes[traffic.lanes[e.c].to].wide) e = q; }
     car.exit = { s: e.s, to: e.c, toS: 0 };
   };
@@ -266,10 +271,20 @@
   const _a = {}, _b = {}, _c = {};
   // the point `ds` metres along from the car, following the way it came and the way it is going over the joins between lanes
   function along(car, s, ds, out) {
-    const lane = traffic.lanes[car.lane], q = s + ds, e = car.exit;
-    if (ds < 0 && car.was && q < car.was.at) return at(traffic.lanes[car.was.lane], car.was.s + (q - car.was.at), out);
-    if (ds > 0 && e && !e.replan && q > e.s && s <= e.s) return at(traffic.lanes[e.to], e.toS + (q - e.s), out);
-    return at(lane, q, out);
+    let lane = traffic.lanes[car.lane], q = s + ds; const e = car.exit;
+    if (ds < 0 && car.was && q < car.was.at) { lane = traffic.lanes[car.was.lane]; q = car.was.s + (q - car.was.at); }
+    else if (ds > 0 && e && !e.replan && q > e.s && s <= e.s) { lane = traffic.lanes[e.to]; q = e.toS + (q - e.s); }
+    out.lane = lane; out.q = q; return at(lane, q, out);
+  }
+  // The height of the road under a place on a lane. Asking the world is slow (every kerb, deck and bridge is looked through), and the road
+  // does not move, so each lane remembers what it was told, every two metres of it.
+  const _g = {};
+  const ask = (x, z) => Math.max(world.surfaceY(x, z) + 0.06, world.footY(x, z) + 0.02);
+  function ground(p) {
+    const lane = p.lane, n = Math.max(1, Math.ceil(lane.length / 2)); if (!lane.gy) lane.gy = new Float32Array(n + 1).fill(NaN);
+    const u = Math.min(n, norm(lane, p.q) / lane.length * n), i = Math.min(n - 1, Math.floor(u)), t = u - i, G = lane.gy;
+    for (let k = i; k <= i + 1; k++) if (G[k] !== G[k]) { at(lane, Math.min(lane.length - 0.001, k / n * lane.length), _g); G[k] = ask(_g.x, _g.z); }
+    return G[i] + (G[i + 1] - G[i]) * t;
   }
   LT.pose = function (car, s, cheap) {
     if (s === undefined) s = car.s;
@@ -277,7 +292,7 @@
     const dx = f.x - r.x, dz = f.z - r.z, mx = (f.x + r.x) / 2, mz = (f.z + r.z) / 2, ok = dx * dx + dz * dz > 0.25, o = { x: p.x, y: p.y, z: p.z, yaw: Math.atan2(p.hx, p.hz), pitch: 0 };
     let fy = f.y, ry = r.y;
     if (ok) { o.x = mx + (p.x - mx) * 0.5; o.z = mz + (p.z - mz) * 0.5; o.yaw = Math.atan2(dx, dz); }
-    if (!cheap && !lane.elevated) { const g = (x, z) => Math.max(world.surfaceY(x, z) + 0.06, world.footY(x, z) + 0.02); o.y = g(o.x, o.z); if (ok) { fy = g(f.x, f.z); ry = g(r.x, r.z); } }
+    if (!cheap && !lane.elevated) { o.y = ground(p); if (ok) { fy = ground(f); ry = ground(r); } }
     if (ok) o.pitch = -Math.atan2(fy - ry, Math.sqrt(dx * dx + dz * dz));
     // joining the traffic from somewhere beside the lane: the difference is steered out over a few seconds
     if (car.off) { const t = (LT.time - car.off.t) / car.off.dur; if (t >= 1) car.off = null; else { const k = 1 - t * t * (3 - 2 * t); o.x += car.off.x * k; o.z += car.off.z * k; o.y = cheap ? o.y : Math.max(o.y, world.footY(o.x, o.z) + 0.02); o.yaw += car.off.yaw * k; } }

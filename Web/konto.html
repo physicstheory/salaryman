@@ -4329,6 +4329,12 @@ function planCountry(world) {
   const gateOff = { farm: 62, rest: 30, windfarm: 20 };
   sites.forEach(s => world._roadKeepOut.push({ x: s.x, z: s.z, r: 15 }));
   marks.forEach(m => world._roadKeepOut.push({ x: m.x, z: m.z, r: (gateOff[m.kind] || 16) - 7 }));
+  // and what stands outside that circle, in the site's own frame [x0, x1, z0, z1] with the gate towards +z (+-z for a lighthouse or a lookout)
+  const YARD = { lighthouse: [[-16, 12, -5, 6]], mast: [[-6, 4, -14, -8]], camp: [[-19, 13, -11, 13.5]], farm: [[-36, 51, 18, 54]], rest: [[-15, 25, -9, 3]] };
+  marks.forEach(m => {
+    (YARD[m.kind] || []).forEach(q => world._roadKeepOut.push({ x: m.x, z: m.z, yaw: m.yaw * 180 / Math.PI, x0: q[0], x1: q[1], z0: q[2], z1: q[3] }));
+    (m.turbines || []).forEach(t => world._roadKeepOut.push({ x: t[0], z: t[1], r: 5 }));
+  });
   // an inland trunk through the hill towns, so the middle of the island is not only reached from the coast
   const town = n => world.cities.find(c => c.name === n);
   const edge = (c, to) => { let best = null, bs = -1e30; const dx = to[0] - c.centre[0], dz = to[1] - c.centre[1], dl = Math.hypot(dx, dz) || 1; c.roads.forEach(r => { if (r.link || r.elevated || !r.pts || r.halfWidth < 4) return; r.pts.forEach(p => { const s = ((p[0] - c.centre[0]) * dx + (p[2] - c.centre[1]) * dz) / dl; if (s > bs) { bs = s; best = p; } }); }); return best; };
@@ -4341,7 +4347,7 @@ function planCountry(world) {
   ((world.ski && world.ski.resorts) || []).forEach(r => { const x = r.base[0] + r.dir[0] * 40, z = r.base[1] + r.dir[1] * 40; r.road = spur(x, z, r.baseY, r.name + " Ski Road", "ski", 5200); });
   sites.forEach(s => { const x = s.x + Math.sin(s.yaw) * 22, z = s.z + Math.cos(s.yaw) * 22; s.road = !!spur(x, z, s.h, s.name + " Road", "onsen", 4200); });
   const REACH = { lighthouse: 4200, windfarm: 4800, mast: 4200, rest: 900, farm: 2600, lookout: 2200, camp: 1600, shrine: 2600 };
-  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
+  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" || m.kind === "camp" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
   console.log("[Konto] the country: " + sites.length + " hot springs, " + marks.length + " landmarks, " + roads + " country roads to them (" + km.toFixed(1) + " km)");
 }
 
@@ -12554,7 +12560,17 @@ function buildCarparks(root, w) {
     const swap = site.size[1] > site.size[0];
     const W = Math.min(64, Math.max(site.size[0], site.size[1]) - 2.5), S = Math.min(site.size[0], site.size[1]) - 2.5;
     const D = Math.min(32, S - 2 * (LANE + 0.3));
-    const BAY = 2.5, ROW = 5.2, nb = Math.floor((W - 1) / BAY), X = nb * BAY / 2, x0 = -X;
+    const BAY = 2.5, ROW = 5.2;
+    // the stair core stands outside the decks at one corner: whichever corner is clear of the streets, and a shorter car park if none is
+    const streetAt = (u, v, pad) => {
+      const q = fromRectLocal(u, v, site.c[0], site.c[1], site.yaw + (swap ? 90 : 0));
+      return w.cities.some(c => (c.streetPlan || []).some(L => L.runs.some(run => { const a = L.pt(run[0]), b = L.pt(run[1]); return distToSeg(q[0], q[1], a[0], a[1], b[0], b[1]) < L.hw + pad; }))
+        || c.roads.some(r => !r.elevated && r.pts && r.pts.some((p, i) => i && distToSeg(q[0], q[1], r.pts[i - 1][0], r.pts[i - 1][2], p[0], p[2]) < r.halfWidth + pad)));
+    };
+    let nb = Math.floor((W - 1) / BAY), core = null;
+    for (const most = nb; nb > most - 8 && !core; nb -= 2) core = [[1, -1], [1, 1], [-1, -1], [-1, 1]].find(k => !streetAt(k[0] * (nb * BAY / 2 + 2.2), k[1] * (D / 2 - 2.2), 2.7)) || null;
+    if (!core) return; nb += 2;
+    const X = nb * BAY / 2, x0 = -X;
     if (D < 2 * ROW + 6 || X < LAND + 9) return;           // no room for two rows, an aisle and a ramp of sane steepness
     const yawDeg = site.yaw + (swap ? 90 : 0);
     const gy = world.surfaceY(site.c[0], site.c[1]);
@@ -12648,9 +12664,9 @@ function buildCarparks(root, w) {
       box(lamps, cp, 0, y - 0.33, 0, 2 * X - 2, 0.06, 0.3);
     }
     // a stair core at one end, which is also where the sign goes
-    const sx = X + 2.2;
-    box(concrete, cp, sx, gy + (H + 2.4) / 2, -D / 2 + 2.2, 3.6, H + 2.4, 3.6);
-    { const q = cp.L(sx, -D / 2 + 2.2); solids.push({ c: [q[0], q[1]], size: [3.6, 3.6], yaw: yawDeg, y: gy, h: H + 2.4 }); }
+    const sx = core[0] * (X + 2.2), sz = core[1] * (D / 2 - 2.2);
+    box(concrete, cp, sx, gy + (H + 2.4) / 2, sz, 3.6, H + 2.4, 3.6);
+    { const q = cp.L(sx, sz); solids.push({ c: [q[0], q[1]], size: [3.6, 3.6], yaw: yawDeg, y: gy, h: H + 2.4 }); }
     // bay lines on every level, the ground included, and the bays themselves (none across the end a ramp turns through)
     for (let lv = 0; lv <= top; lv++) {
       const y = lv ? gy + lv * CARPARK_DECK + 0.012 : gy + 0.03;
@@ -12669,7 +12685,7 @@ function buildCarparks(root, w) {
       });
     }
     // the sign on the corner, on a mast above the roof parapet
-    const q = cp.L(sx, -D / 2 + 2.2);
+    const q = cp.L(sx, sz);
     const signMat = new THREE.MeshStandardMaterial({ map: carparkSignTexture(), roughness: 0.5, emissive: new THREE.Color(0.75, 0.85, 1), emissiveIntensity: 0 });
     signMat.emissiveMap = signMat.map; nightMats.push({ m: signMat, gain: 1.1 });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 0.25), signMat);
@@ -40918,7 +40934,7 @@ function planAirportRoute(world) {
       if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 1 || nj < 1 || ni >= nx - 1 || nj >= nz - 1) continue;
       const k = key(ni, nj); if (shut[k] === 2) continue;
       const d = Math.hypot(di, dj) * C, h1 = hc[k], slope = Math.abs(h1 - hc[k0]) / d;
-      const g = gs[k0] + d * (1 + slope * 55 + (h1 < 0.6 ? 7 : 0) + (h1 > 90 ? 6 : 0) + (shut[k] ? 120 : 0));
+      const g = Math.fround(gs[k0] + d * (1 + slope * 55 + (h1 < 0.6 ? 7 : 0) + (h1 > 90 ? 6 : 0) + (shut[k] ? 120 : 0)));       // (as it is stored: compared unrounded, one cell could be taken up for ever)
       if (g < gs[k]) { gs[k] = g; from[k] = k0; push([g + Math.hypot(ni - gx, nj - gz) * C, ni, nj, g]); }
     }
   }
