@@ -222,7 +222,7 @@
     return out;
   }
   const holds = (s, x, z, pad) => { const a = (s.yaw || 0) * D2R, dx = x - s.c[0], dz = z - s.c[1], c = Math.cos(a), n = Math.sin(a); return Math.abs(dx * c - dz * n) < s.size[0] / 2 + pad && Math.abs(dx * n + dz * c) < s.size[1] / 2 + pad; };
-  const opens = (d, s) => { if (Math.abs(d.x - s.c[0]) > 120 || Math.abs(d.z - s.c[1]) > 120) return false; const c = Math.cos(d.yaw), n = Math.sin(d.yaw), dx = s.c[0] - d.x, dz = s.c[1] - d.z; if (Math.abs(dx * c - dz * n) < d.hw && Math.abs(dx * n + dz * c) < d.hd) return true; return holds(s, d.door[0] - n * 3, d.door[1] - c * 3, 0.5); };
+  const opens = (d, s) => { if (Math.abs(d.x - s.c[0]) > 120 || Math.abs(d.z - s.c[1]) > 120) return false; const c = Math.cos(d.yaw), n = Math.sin(d.yaw), dx = s.c[0] - d.x, dz = s.c[1] - d.z; if (Math.abs(dx * c - dz * n) < d.hw && Math.abs(dx * n + dz * c) < d.hd) return true; return holds(s, d.door[0] - n * 3, d.door[1] - c * 3, 0.5) || !d.hw && holds(s, d.door[0] - n * 7, d.door[1] - c * 7, 0.5); };      // (a flat knows only its door, and its building may stand back from it)
   const CH = 560;
   class Blocks {
     constructor() { this.p = []; this.n = []; this.c = []; this.b = []; this.i = []; }
