@@ -50,7 +50,7 @@ This runs `Web/konto.html` (Three.js) inside Electron, from the `Game` folder. T
 
 **Interiors:** shops and the airport are fitted with photographed furniture and props (Poly Haven, CC0; `Game/tools/build-props.mjs`): tills, plants, cameras, benches, wet-floor signs. The airport halls are full of real people: check-in agents, guards and gate staff at their posts, and travellers walking the hall. Shops have a customer or two browsing.
 
-**Trees:** every tree is a photograph of a real CC0 tree model from Poly Haven, baked into impostor atlases by `Game/tools/bake-trees.mjs` (the models are downloaded only to bake; the game ships the atlases, about 3 MB) and packed by `Game/tools/pack-impostors.py`. The ground textures come from `Game/tools/build-terrain.py`.
+**Trees:** every tree is grown by `Web/game/foliage.js`: real forking wood and leaves that are each a piece of geometry, moving in the wind, in three levels of detail. Past a few hundred metres the game draws renders of those same models (`Game/tools/bake-foliage.mjs`, packed by `Game/tools/pack-impostors.py`); run both again after changing how a tree grows. `?foliage=0` turns the models off. The ground textures come from `Game/tools/build-terrain.py`.
 
 **Sitting:** people sit: travellers take the benches in the airport halls and at the gates for a while and then wander off again, and Dad sits at the dining table at home.
 

@@ -193,7 +193,7 @@
     // things outside, under the windows
     let pi = 0; if (D) bays.forEach(b => { for (let x = b[0] + 0.6; x < b[1] - 0.4 && pi < o.props.length + (w > 8 ? 2 : 0); x += 1.45) { const k = o.props[pi++ % o.props.length]; try { OUT[k](D, k === "pole" ? (o.doorX > 0 ? hw - 0.15 : -hw + 0.15) : x, z1 + 0.26, rd, ac); } catch (e) { M.errors.push(k + " " + e); } } });
   }
-  M.front = front;
+  M.front = front; M.outside = OUT; M.streetMat = m => streetMat(m);
 
   // ---- who is where: a shop's trade and style come from where it stands, and never repeat next door --------------------------------------------
   const SIG = new Map();                                  // cell -> [{x, z, trade, style, name}]
@@ -240,6 +240,7 @@
     return q;
   }
   M.lights = (x, z, R, add) => { planAll(); for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) { const l = shines.get(i + "," + j); if (l) for (const s of l) add(s[0], s[1], s[2], s[3]); } };
+  M.fronts = () => { planAll(); const out = []; plans.forEach(l => l.forEach(q => { if (!q.brand) out.push(q); })); return out; };      // for the map (game/map3d.js)
   const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
   const night = () => { const h = typeof gameMinutes === "function" ? gameMinutes() / 60 : 12; return Math.max(0, Math.min(1, h < 12 ? (6.8 - h) / 1.2 : (h - 16.6) / 1.6)); };
   // a block in two parts: the fronts themselves, and (close to) what is in the windows and out on the pavement

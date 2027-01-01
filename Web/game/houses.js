@@ -161,6 +161,27 @@
     return { V: V, F: F };
   })();
   GB.prototype.blob = function (x, y, z, rx, ry, rz, seed, rough) {
+    // anything that grows gets leaves: a dark heart a little smaller than the shrub, and a skin of single leaves standing off it
+    if ((this.tile & 15) === T.leaf) {
+      const keep = this.col, core = 0.84; this.leafSkin(x, y, z, rx, ry, rz, seed);
+      this.col = [keep[0] * 0.42, keep[1] * 0.46, keep[2] * 0.42]; this.lump(x, y, z, rx * core, ry * core, rz * core, seed, rough); this.col = keep; return this;
+    }
+    return this.lump(x, y, z, rx, ry, rz, seed, rough);
+  };
+  GB.prototype.leafSkin = function (x, y, z, rx, ry, rz, seed) {
+    const r = mulberry((seed || 1) * 7 + 3), area = 4 * Math.PI * Math.pow((rx * ry + ry * rz + rx * rz) / 3, 1), n = Math.round(Math.min(170, 36 + area * 70)), L = Math.sqrt(area / n) * 1.45, keep = this.col;
+    for (let k = 0; k < n; k++) {
+      const h = 1 - 2 * (k + 0.5) / n, a = k * 2.39996, q = Math.sqrt(1 - h * h), o = [Math.cos(a) * q, h, Math.sin(a) * q], t = r() * Math.PI * 2, s = L * (0.75 + r() * 0.5), w = s * 0.34;
+      const sl = Math.hypot(o[0], o[2]) || 1, u = [-o[2] / sl, 0, o[0] / sl], v = [o[1] * u[2], o[2] * u[0] - o[0] * u[2], -o[1] * u[0]], ct = Math.cos(t), st = Math.sin(t);
+      const d = [u[0] * ct + v[0] * st + o[0] * 0.5, u[1] * ct + v[1] * st + o[1] * 0.5 - 0.15, u[2] * ct + v[2] * st + o[2] * 0.5], c = [v[0] * ct - u[0] * st, v[1] * ct - u[1] * st, v[2] * ct - u[2] * st];
+      const p = [x + o[0] * rx * 0.86, y + o[1] * ry * 0.86, z + o[2] * rz * 0.86], P = (al, ac, lf) => [p[0] + d[0] * al + c[0] * ac + o[0] * lf, p[1] + d[1] * al + c[1] * ac + o[1] * lf, p[2] + d[2] * al + c[2] * ac + o[2] * lf];
+      const b = (0.70 + 0.35 * (h * 0.5 + 0.5)) * (0.85 + r() * 0.35), i = this.p.length / 3, pts = [[0, 0, 0, 0.75], [s * 0.45, -w, w * 0.4, 1], [s, 0, -s * 0.08, 1.18], [s * 0.45, w, w * 0.4, 1]];
+      pts.forEach(g => { this.col = [keep[0] * b * g[3], keep[1] * b * g[3], keep[2] * b * g[3]]; const e = P(g[0], g[1], g[2]); this.v(e[0], e[1], e[2], o[0], o[1], o[2]); });
+      this.ix.push(i, i + 1, i + 2, i, i + 2, i + 3, i + 2, i + 1, i, i + 3, i + 2, i);          // both faces: you see a leaf from under as well
+    }
+    this.col = keep; return this;
+  };
+  GB.prototype.lump = function (x, y, z, rx, ry, rz, seed, rough) {
     const r = mulberry(seed || 1), k = rough === undefined ? 0.22 : rough, off = BLOB.V.map(() => 1 + (r() - 0.5) * k);
     const P = BLOB.V.map((v, i) => [x + v[0] * rx * off[i], y + v[1] * ry * off[i], z + v[2] * rz * off[i]]);
     BLOB.F.forEach(f => {

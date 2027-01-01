@@ -98,7 +98,7 @@
   }
 
   // ---- the rows -----------------------------------------------------------------------------------------------------------------------------------
-  const CATS = [["display", "Display"], ["graphics", "Graphics"], ["audio", "Audio"], ["camera", "Camera"], ["controls", "Controls"], ["keyboard", "Keyboard"], ["subtitles", "Subtitles"], ["hud", "HUD"], ["gameplay", "Gameplay"]];
+  const CATS = [["display", "Display", "sun"], ["graphics", "Graphics", "photo"], ["audio", "Audio", "sound"], ["camera", "Camera", "film"], ["controls", "Controls", "pad"], ["keyboard", "Keyboard", "keys"], ["subtitles", "Subtitles", "chat"], ["hud", "HUD", "pin"], ["gameplay", "Gameplay", "star"]];
   const pct = v => Math.round(v * 100) + "%";
   const onOff = v => v ? "On" : "Off";
   const step = (v, d, lo, hi, s) => Math.round(Math.min(hi, Math.max(lo, v + d * s)) / s) * s;
@@ -122,6 +122,7 @@
     ["ssubbg", "subtitles", "Subtitle background", () => onOff(gameSet.subBg), () => { gameSet.subBg = !gameSet.subBg; }, "A dark box behind the subtitles, so they read against snow, neon and sky."],
     ["shud", "hud", "Display HUD", () => onOff(gameSet.hud), () => { gameSet.hud = !gameSet.hud; }, "Hides the minimap, messages and objective for a clean picture. The phone and menus still work."],
     ["sradar", "hud", "Minimap", () => onOff(gameSet.minimap), () => { gameSet.minimap = !gameSet.minimap; }, "The map in the corner, with health and stress under it."],
+    ["smap3d", "hud", "Map style", () => window.KMAP && !KMAP.dead ? KMAP.modeName() : "2D", () => { if (window.KMAP) KMAP.setMode(); }, "Auto is flat when you zoom far out and rises into 3D as you zoom in. 3D and 2D keep it one way. V switches it on the map too."],
     ["snotifs", "hud", "Notifications", () => onOff(gameSet.notifs), () => { gameSet.notifs = !gameSet.notifs; }, "Messages, calls and news that slide in above the minimap while you play."],
     ["sobj", "hud", "Objective text", () => onOff(gameSet.objective), () => { gameSet.objective = !gameSet.objective; }, "The mission's current task, above the minimap. The map and the yellow line still show the way."],
     ["scutskip", "gameplay", "Skipping cutscenes", () => gameSet.cutSkip === "hold" ? "Hold the button" : "Press twice", d => { gameSet.cutSkip = gameSet.cutSkip === "hold" ? "press" : "hold"; }, "Press twice: the first press shows the prompt, the second skips. Hold: keep the button down for most of a second. Escape or Start pauses the scene either way."],
@@ -175,7 +176,7 @@
   };
   const val = (l, v) => "<span class='sl'>" + l + "</span><span class='sv'>" + rich(String(v)) + "</span>";
   // the category row: every page of settings as a tab, the open one lit
-  const tabs = () => "<span class='sl'>" + CATS.map((c, i) => "<span class='chip" + (i === cat ? " on" : "") + "' data-c='" + i + "'>" + c[1] + "</span>").join("") + "</span>";
+  const tabs = () => "<span class='sl'>" + CATS.map((c, i) => "<span class='chip" + (i === cat ? " on" : "") + "' data-c='" + i + "'>" + (window.UIKIT ? UIKIT.icon(c[2]) : "") + c[1] + "</span>").join("") + "</span>";
   function decorate(b) {
     if (!b || b.id === "mcat" || b.classList.contains("cap")) return;
     if (b.firstElementChild && b.firstElementChild.className === "sl") return;

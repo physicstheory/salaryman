@@ -429,6 +429,7 @@
     return out;
   };
   function icons(ctx, toScreen, opts) {
+    if (window.KMAP && KMAP.drawing) return;                                 // the 3D map has a model of each of these (game/map3d.js)
     const small = opts && opts.labels === false, r = small ? 7 : 10, F = typeof JP !== "undefined" ? JP : "sans-serif";
     C.marks.forEach(m => {
       const q = toScreen(m.x, m.z); if (q[0] < -20 || q[1] < -20 || q[0] > ctx.canvas.width + 20 || q[1] > ctx.canvas.height + 20) return;

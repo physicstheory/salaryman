@@ -1039,15 +1039,22 @@
     return R;
   }
 
+  // the pieces, for game/station-city.js: the mall stations with their platforms indoors. Its builders go first; these are what it falls back on.
+  M.kit = { newRoom, addRamp, balustrade, gates, ticketMachines, departureBoard, vendMachine, bin3, bench, glassBand, signage, totem, lockers, kiosk, plant, lights, mallAtlas, wayfinding, poster, solid, VEND_ORDER, rampY, resolve, wrap, tickRoom, lean };
+  M.builders = { central: null, local: null };
   // ---- which room a station gets ---------------------------------------------------------------------------------------------------------
   function isCentral(s) { return !!s.central || /central|中央/i.test(s.name || ""); }
   function roomFor(s) {
     const central = isCentral(s), key = central ? "mall:central" : "mall:" + (s.name || "") + ":" + (s.city || "");
     if (interior.rooms[key]) return interior.rooms[key];
     let R;
-    try { R = central ? buildCentral(s, key) : buildLocal(s, key, s.stationRef); }
+    try {
+      const own = M.builders[central ? "central" : "local"];
+      if (own) { try { R = own(s, key, s.stationRef); } catch (e) { M.errors.push("city " + key + ": " + String(e && e.stack || e).slice(0, 400)); console.warn("[StationMall] station-city build failed, the plain station instead", e); R = null; } }
+      if (!R) R = central ? buildCentral(s, key) : buildLocal(s, key, s.stationRef);
+    }
     catch (e) { M.errors.push("build " + key + ": " + String(e && e.stack || e).slice(0, 300)); console.warn("[StationMall] build failed", e); return null; }
-    R.tick = dt => tickRoom(R, dt);
+    R.tick = dt => tickRoom(R, dt); R.used = performance.now();
     interior.rooms[key] = R; M.rooms++;
     return R;
   }
@@ -1181,7 +1188,7 @@
   function tickRoom(R, dt) {
     dt = Math.min(0.1, dt || 0);
     if (R.boards.length) R.boards.forEach(f => { try { f(); } catch (e) { /* */ } });
-    try { crowdTick(R, dt); } catch (e) { if (!M.crowdErr) { M.crowdErr = String(e); console.warn("[StationMall] crowd", e); } }
+    try { (R.ownCrowd || crowdTick)(R, dt); } catch (e) { if (!M.crowdErr) { M.crowdErr = String(e); console.warn("[StationMall] crowd", e); } }
     // the escalator you are standing on carries you
     if (interior.active && interior.room === R && R.onRamp && R.onRamp.conv && !interior.card && !interior.modal) {
       const step = R.onRamp.conv * 0.62 * dt;
@@ -1228,7 +1235,7 @@
   wrap("interiorSpotFocus", orig => function () {
     const R = interior.room; if (!R || !R.multi) return orig.apply(this, arguments);
     const fx = Math.sin(player.yaw), fz = Math.cos(player.yaw); let best = null, bd = 1.9;
-    for (const sp of R.spots) { if (!levelOk(R, sp.y)) continue; const dx = R.ox + sp.x - player.pos.x, dz = R.oz + sp.z - player.pos.z, d = Math.hypot(dx, dz); if (d > bd) continue; if ((dx * fx + dz * fz) / Math.max(0.01, d) < 0.2) continue; bd = d; best = sp; }
+    for (const sp of R.spots) { if (!levelOk(R, sp.y) || (sp.when && !sp.when())) continue; const dx = R.ox + sp.x - player.pos.x, dz = R.oz + sp.z - player.pos.z, d = Math.hypot(dx, dz); if (d > bd) continue; if ((dx * fx + dz * fz) / Math.max(0.01, d) < 0.2) continue; bd = d; best = sp; }
     return best;
   });
   wrap("interiorDoorTick", orig => function (room, dt) {

@@ -215,7 +215,7 @@
     "updateTreeLod", "updateWorldSky", "followSun", "carFxTick", "interiorTick", "updateDispatch", "updateWanted", "updateChase", "updateParking",
     "updateBoats", "updateWater", "updateFlight", "updateChute", "updateRide", "updatePlaza", "updateMall", "updateDoorways", "updateTV",
     "updateCollapse", "updateAirports", "destFrame", "updateHelis", "gunFrame", "vegUpdate", "fxRender", "renderPost", "present", "cutTick",
-    "updateTitle", "pollPad", "updatePhone", "updateVitals", "updateKnockdown", "updatePedestrianSafety", "detailMake", "impostorLightTick"];
+    "updateTitle", "pollPad", "updatePhone", "updateVitals", "updateKnockdown", "updatePedestrianSafety", "detailMake", "impostorLightTick", "foliageTick"];
   function installWraps() {
     wrapsDone = true;
     let n = 0;
