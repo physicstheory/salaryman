@@ -45748,17 +45748,17 @@ function railHome() {
   return st || null;
 }
 // every station a train from here goes to: the lines that stop at the terminus, and the stops after it on each
-function railDestinations(origin) {
+function railDestinations(origin, most) {
   const st = origin||railHome(); if (!st || !rail.ready) return [];
-  const out = [], seen = {};
+  const out = [], seen = {}, id = (q, line) => most ? q.name + line.kindName : q.name;   // (the boards in a station list the fast and the slow train to a place apart)
   rail.lines.forEach((line, li) => {
     if (!line.stops || !line.stops.length) return;
     const o = line.stops.find(q => q.name === st.name); if (!o) return;
     line.stops.forEach(q => {
-      if (q.name === st.name || seen[q.name]) return;
+      if (q.name === st.name || seen[id(q, line)]) return;
       const ahead = line.loop ? ((q.s - o.s) % line.length + line.length) % line.length : q.s - o.s;
       if (ahead <= 30) return;
-      seen[q.name] = true;
+      seen[id(q, line)] = true;
       out.push({ li: li, from: o, to: q, ahead: ahead, name: q.name, at: q.at, kind: line.kindName });
     });
   });
@@ -45766,7 +45766,7 @@ function railDestinations(origin) {
   out.forEach(d => { d.soti = so ? Math.hypot(d.at[0] - so.at[0], d.at[1] - so.at[1]) : 1e9; d.fare = d.name === "SOTI" ? 180 : Math.round((160 + d.ahead / 1000 * 30) / 10) * 10 * (d.kind === "shinkansen" ? 4 : 1); });
   out.sort((a, b) => a.ahead - b.ahead);
   if (so) { const n = out.find(d=>d.name==="SOTI") || out.slice().sort((a, b) => a.soti - b.soti)[0]; if (n && (n.name === "SOTI" || n.soti < 700)) { n.forSoti = true; out.splice(out.indexOf(n), 1); out.unshift(n); } }
-  return out.slice(0, 7);
+  return out.slice(0, most || 7);
 }
 function railTicketOpen() {
   const list = railDestinations();
@@ -46782,6 +46782,7 @@ radioLoadMusic();
 <script src="game/station-mall.js"></script>
 <script src="game/shop-rooms.js"></script>
 <script src="game/shop-life.js"></script>
+<script src="game/station-city.js"></script>
 <script src="game/seamless-hook.js"></script>
 <script src="game/station-aaa.js"></script>
 <script src="game/phone-hand.js"></script>

@@ -193,7 +193,7 @@
     // things outside, under the windows
     let pi = 0; if (D) bays.forEach(b => { for (let x = b[0] + 0.6; x < b[1] - 0.4 && pi < o.props.length + (w > 8 ? 2 : 0); x += 1.45) { const k = o.props[pi++ % o.props.length]; try { OUT[k](D, k === "pole" ? (o.doorX > 0 ? hw - 0.15 : -hw + 0.15) : x, z1 + 0.26, rd, ac); } catch (e) { M.errors.push(k + " " + e); } } });
   }
-  M.front = front;
+  M.front = front; M.outside = OUT; M.streetMat = m => streetMat(m);
 
   // ---- who is where: a shop's trade and style come from where it stands, and never repeat next door --------------------------------------------
   const SIG = new Map();                                  // cell -> [{x, z, trade, style, name}]
