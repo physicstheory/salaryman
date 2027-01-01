@@ -80,7 +80,7 @@ export class WaterSystem {
           vec3 wwp = (modelMatrix * vec4(transformed, 1.0)).xyz;
           transformed.y += wSwell * 0.5 * (sin(wwp.x * 0.12 + wTime * 1.1) * 0.6 + sin(wwp.z * 0.09 - wTime * 0.8) * 0.4);
           vWWorld = wwp;`);
-      sh.fragmentShader = sh.fragmentShader
+      sh.fragmentShader = "#define CLAY_OFF\n" + sh.fragmentShader
         .replace("#include <common>", `#include <common>
           uniform float wTime; uniform float shRain; uniform vec2 shWind; uniform vec3 wDeep; varying vec3 vWWorld;
           float wh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }

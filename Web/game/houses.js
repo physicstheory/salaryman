@@ -242,7 +242,7 @@ vec4 hTex(sampler2D t, vec2 uv) {
 }`;
       const C = THREE.ShaderChunk;
       let fs = sh.fragmentShader.replace("#include <common>", "#include <common>" + HTEX)
-        .replace("#include <map_fragment>", C.map_fragment.replace("texture2D( map, vUv )", "hTex( map, vUv )"))
+        .replace("#include <map_fragment>", C.map_fragment.replace("texture2D( map, vUv )", "hTex( map, vUv )").replace("clayMelt( map, vUv, texelColor, 0.0 )", "clayMelt( map, ( vHCell + 0.03 + fract( vUv ) * 0.94 ) * 0.25, texelColor, 1.8 )"))
         .replace("#include <roughnessmap_fragment>", C.roughnessmap_fragment.replace("texture2D( roughnessMap, vUv )", "hTex( roughnessMap, vUv )"))
         .replace("#include <metalnessmap_fragment>", C.metalnessmap_fragment + "\nmetalnessFactor = max(metalnessFactor, vHMetal * 0.6);")
         .replace("#include <normal_fragment_maps>", C.normal_fragment_maps.replace("texture2D( normalMap, vUv )", "hTex( normalMap, vUv )"))

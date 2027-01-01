@@ -1310,6 +1310,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="game/gpu-guard.js"></script>
+<script src="game/clay.js"></script>
 <script src="art/interface.js"></script>
 <script src="art/product-art.js"></script>
 <script src="art/retail.js"></script>
@@ -8599,7 +8600,7 @@ function makeSkyMesh() {
       glow: { value: new THREE.Color(0xffeccd) },
       sunDir: { value: sunDir },
       night: { value: 0 },
-      tClouds: { value: null }, cloudOn: { value: 0 }, cloudShift: { value: 0 }
+      tClouds: { value: null }, cloudOn: { value: 0 }, cloudShift: { value: 0 }, uClay: { value: window.KONTO_CLAY && KONTO_CLAY.on ? 1 : 0 }
     },
     vertexShader: [
       "varying vec3 vDir;",
@@ -8612,7 +8613,7 @@ function makeSkyMesh() {
       "uniform float uLinOut, uLinExpo;", FX_UNDISPLAY,
       "uniform vec3 zenith; uniform vec3 horizon; uniform vec3 glow; uniform vec3 sunDir;",
       "uniform float night;",
-      "uniform sampler2D tClouds; uniform float cloudOn; uniform float cloudShift;",
+      "uniform sampler2D tClouds; uniform float cloudOn; uniform float cloudShift; uniform float uClay;",
       "varying vec3 vDir;",
       // A cheap hash, used to scatter stars over the dome without a texture.
       "float h21(vec2 p) {",
@@ -8646,9 +8647,12 @@ function makeSkyMesh() {
       "  if (cloudOn > 0.5 && d.y > -0.03) {",
       "    float u = atan(d.z, d.x) / 6.2831853 + 0.5 + cloudShift;",
       "    float v = clamp(asin(clamp(d.y, 0.0, 1.0)) / 1.5707963, 0.003, 0.997);",
-      "    vec3 ph = texture2D(tClouds, vec2(u, v)).rgb;",
+      // (the colour that cuts cloud from blue is read smoothed: the photograph keeps it in 8-pixel blocks, which showed as mosaic clouds with
+      // holes in them. Under the clay look the cloud itself is smoothed too, into soft modelled lumps.)
+      "    vec3 ph = texture2D(tClouds, vec2(u, v)).rgb, pb = texture2D(tClouds, vec2(u, v), 2.6).rgb;",
+      "    ph = mix(ph, pb, uClay);",
       "    float lum = dot(ph, vec3(0.30, 0.59, 0.11));",
-      "    float mask = smoothstep(0.17, 0.04, ph.b - ph.r) * smoothstep(0.30, 0.62, lum);",
+      "    float mask = smoothstep(0.24, 0.12, pb.b - pb.r) * smoothstep(0.24, 0.42, dot(pb, vec3(0.30, 0.59, 0.11)));",
       "    vec3 lit = vec3(lum) * mix(vec3(1.0), glow, 0.5) * (1.0 - night * 0.9) * 1.08 + horizon * 0.08;",
       "    col = mix(col, lit, mask * smoothstep(-0.03, 0.10, d.y));",
       "  }",
@@ -11848,6 +11852,7 @@ void main() {
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
 uniform sampler2D tCol, tNrm;
+uniform float uClay;
 uniform vec3 sunDir, sunCol, sky, ground;
 varying vec2 vUv0, vUv1;
 varying float vBlend;
@@ -11855,12 +11860,21 @@ varying vec3 vRight, vUp, vFwd, vTint;
 void main() {
   vec4 a = texture2D(tCol, vUv0), b = texture2D(tCol, vUv1);
   vec4 c = mix(a, b, vBlend);
+  // the clay look (game/clay.js): leaves pressed together into lumps - a softer outline, one colour to a lump, rounder light
+  vec4 lump = mix(texture2D(tCol, vUv0, 2.2), texture2D(tCol, vUv1, 2.2), vBlend);
+  c.a = mix(c.a, max(c.a * 0.8, lump.a), uClay);
   if (c.a < 0.42) discard;
-  vec3 n0 = texture2D(tNrm, vUv0).xyz, n1 = texture2D(tNrm, vUv1).xyz;
+  c.rgb = mix(c.rgb, mix(c.rgb, lump.rgb, 0.75), uClay);
+  vec3 n0 = texture2D(tNrm, vUv0, 2.6 * uClay).xyz, n1 = texture2D(tNrm, vUv1, 2.6 * uClay).xyz;
   vec3 nn = mix(n0, n1, vBlend) * 2.0 - 1.0;
   vec3 n = normalize(vRight * nn.x + vUp * nn.y + vFwd * nn.z);
   // the bake is the leaves' own colour under their own shade, which reads dark; lifted to sit with the island's other greens
   vec3 alb = pow(c.rgb, vec3(2.2)) * vTint * 2.3;
+  // (blossom is bright already: the lift would bleach the pink out of it, so the brighter the colour the less it gets, and a little more hue)
+  float al = dot(alb, vec3(0.2126, 0.7152, 0.0722));
+  vec3 clayed = alb * mix(1.75, 0.52, smoothstep(0.10, 0.70, al)) + vec3(0.016, 0.022, 0.008) * vTint * (1.0 - smoothstep(0.16, 0.4, al));
+  clayed = max(mix(vec3(dot(clayed, vec3(0.2126, 0.7152, 0.0722))), clayed, 1.0 + 0.7 * smoothstep(0.16, 0.6, al)), 0.0);
+  alb = mix(alb, clayed, uClay);
   float sunL = max(dot(n, sunDir) * 0.75 + 0.25, 0.0);                       // wrapped: leaves let light round the edges of the crown
   float through = pow(max(dot(-vFwd, sunDir), 0.0), 3.0) * 0.5;             // and through it when the sun is behind
   vec3 amb = mix(ground, sky, n.y * 0.5 + 0.5) * 1.15;
@@ -11872,7 +11886,7 @@ void main() {
 }`,
     fog: true
   });
-  m.uniforms.tCol.value = T.col; m.uniforms.tNrm.value = T.nrm;
+  m.uniforms.tCol.value = T.col; m.uniforms.tNrm.value = T.nrm; m.uniforms.uClay = { value: window.KONTO_CLAY && KONTO_CLAY.on ? 1 : 0 };
   m.uniforms.sunDir = L.sunDir; m.uniforms.sunCol = L.sunCol; m.uniforms.sky = L.sky; m.uniforms.ground = L.ground;
   m.userData.shared = true;
   return (IMPOSTOR.mats[sp] = m);
@@ -11921,7 +11935,10 @@ function impostorLightTick() {
     L.sunDir.value.copy(sunLight.position).sub(sunLight.target ? sunLight.target.position : new THREE.Vector3()).normalize();
     L.sunCol.value.copy(sunLight.color).multiplyScalar(sunLight.intensity);
   }
-  if (hemiLight) { L.sky.value.copy(hemiLight.color).multiplyScalar(hemiLight.intensity); L.ground.value.copy(hemiLight.groundColor).multiplyScalar(hemiLight.intensity); }
+  // (everything else also has the reflected sky, gfx.env, on its shaded side; trees have no such map, and without its share they stood black
+  // against lit buildings)
+  const k = 1 + (gfx.high && gfx.env ? 1.1 : 0) * hdri.dayK;
+  if (hemiLight) { L.sky.value.copy(hemiLight.color).multiplyScalar(hemiLight.intensity * k); L.ground.value.copy(hemiLight.groundColor).multiplyScalar(hemiLight.intensity * k); }
 }
 
 function sharedGeometry(base, cx, cy, cz, radius) {
@@ -11954,8 +11971,8 @@ function updateTreeLod(dt, force) {
   {
     const cull = LAMP_CULL[gfx.tier] || LAMP_CULL.high, dark = nightState.lit > 0.03;
     for (let i = 0; i < lampCells.length; i++) {
-      const c = lampCells[i], near = Math.hypot(c.x - px, c.z - pz) - c.r < cull;
-      c.meshes[0].visible = c.meshes[1].visible = near;
+      const c = lampCells[i], away = Math.hypot(c.x - px, c.z - pz) - c.r, near = away < cull, full = away < (gfx.high ? 60 : 0), lod = full ? 0 : 1;
+      c.meshes.forEach(m => { m.visible = near; if (m.geometry !== m.userData.lod[lod]) m.geometry = m.userData.lod[lod]; if (m.userData.casts) m.castShadow = full; });
       c.pool.visible = near && dark;
     }
   }
@@ -12191,13 +12208,35 @@ function softTexture(kind) {
   softTex[kind] = t; return t;
 }
 
-const lampLook = { head: null, pool: null, list: [] };   // list: every lamp head [x, y, z], for the deferred lamp light in game/nextgen.js
+// Two lamps: 9 m over the avenues and the expressway, 6.8 m on the streets. A stepped round column on a bolted foot with its little service
+// door, an arm that bends out of the top, and a smooth housing whose underside is the light. z: how far out the light hangs from the pole.
+const LAMP_KIND = [{ H: 6.8, z: 1.75 }, { H: 9.0, z: 2.35 }];
+function lampGeometry(kind, far) {
+  const K = LAMP_KIND[kind], H = K.H, big = kind ? 1.18 : 1, S = far ? 5 : 14;
+  const body = solidMesh(), head = solidMesh(), GREY = [0.235, 0.25, 0.255, 0.0, 0.62], DARK = [0.10, 0.11, 0.115, 0.0, 0.7];
+  body.frame(0, 0, 0, 0).colour(GREY);
+  if (far) body.pole(0, 0, [[0.13 * big, -0.3], [0.055 * big, H - 0.5]], S);
+  else {
+    body.pole(0, 0, [[0.23 * big, -0.3], [0.23 * big, 0.05], [0.215 * big, 0.075], [0.135 * big, 0.085], [0.125 * big, 0.14], [0.118 * big, 1.18], [0.10 * big, 1.26], [0.088 * big, 1.34], [0.055 * big, H - 0.5]], S);
+    for (let i = 0; i < 4; i++) { const a = (i + 0.5) * Math.PI / 2; body.colour(DARK).pole(Math.cos(a) * 0.178 * big, Math.sin(a) * 0.178 * big, [[0.022, 0.07], [0.022, 0.125], [0.001, 0.13]], 6); }
+    body.colour(DARK).pebble(0, 0.74, 0.108 * big, 0.11, 0.34, 0.05, 0.02);      // the service door
+    body.colour(GREY).pole(0, 0, [[0.055 * big, H - 0.62], [0.075 * big, H - 0.60], [0.075 * big, H - 0.52], [0.056 * big, H - 0.50]], S);   // the collar the arm grows from
+  }
+  const arm = [], N = far ? 3 : 9, out = K.z - 0.42;
+  for (let i = 0; i <= N; i++) { const t = i / N, a = t * Math.PI / 2; arm.push([0, H - 0.54 + Math.sin(a) * 0.56, out * (1 - Math.cos(a)) * 0.55 + out * 0.45 * t * t]); }
+  body.colour(GREY).pipe(arm, 0.052 * big, 0.036 * big, far ? 4 : 10);
+  if (far) body.box(0, H + 0.02, K.z, 0.30 * big, 0.10, 0.9); else body.pebble(0, H + 0.02, K.z, 0.32 * big, 0.13, 0.98, 0.062);
+  head.colour([1, 1, 1]).frame(0, 0, 0, 0);
+  if (far) head.box(0, H - 0.05, K.z + 0.06, 0.24 * big, 0.05, 0.66); else head.pebble(0, H - 0.045, K.z + 0.06, 0.24 * big, 0.06, 0.70, 0.028);
+  return { body: body.geometry(), head: head.geometry() };
+}
+const lampLook = { head: null, pool: null, near: { value: 1 }, geo: null, list: [] };   // list: every lamp head [x, y, z], for the deferred lamp light in game/nextgen.js
 function buildStreetLights(root, w) {
   lampCells.length = 0; lampLook.list.length = 0; lampLook.rev = (lampLook.rev || 0) + 1;
   const CELL = 500, cells = {};
   const cellFor = (x, z) => {
     const k = Math.floor(x / CELL) + "," + Math.floor(z / CELL);
-    if (!cells[k]) cells[k] = { body: solidMesh(), head: solidMesh(), pool: { pos: [], col: [], uv: [] }, minx: 1e9, maxx: -1e9, minz: 1e9, maxz: -1e9, n: 0 };
+    if (!cells[k]) cells[k] = { at: [[], []], miny: 1e9, maxy: -1e9, pool: { pos: [], col: [], uv: [] }, minx: 1e9, maxx: -1e9, minz: 1e9, maxz: -1e9, n: 0 };
     return cells[k];
   };
   const grid = w._corridors ? w._corridors.grid : null, cellC = w._corridors ? w._corridors.cell : 40;
@@ -12210,7 +12249,7 @@ function buildStreetLights(root, w) {
     }
     return false;
   };
-  const BODY = [0.30, 0.32, 0.34, 0.45, 0.5], HEAD = [1, 1, 1], POOL_R = 9.5;
+  const POOL_R = 9.5;
   const put = (px, pz, dx, dz, tall) => {
     // dx, dz: unit vector from the pole towards the road
     if (px < 30 || pz < 30 || px > WORLD_X - 30 || pz > WORLD_Z - 30) return;
@@ -12218,18 +12257,18 @@ function buildStreetLights(root, w) {
     const y = world.surfaceY(px, pz);
     if (y < 1.2) return;
     if (insideBuilding(px, pz, 0.7) || onAnotherRoad(px, pz)) return;
-    const c = cellFor(px, pz), yaw = Math.atan2(dx, dz), H = tall ? 9.0 : 6.8;
-    c.body.colour(BODY).frame(px, y, pz, yaw);
-    c.body.box(0, H * 0.5, 0, 0.22, H, 0.22);                       // the pole
-    c.body.box(0, H - 0.14, 1.25, 0.12, 0.12, 2.5);                 // the arm
-    c.head.colour(HEAD).frame(px, y, pz, yaw);
-    c.head.box(0, H - 0.30, 2.3, 0.46, 0.14, 1.0);                  // the lamp
-    lampLook.list.push([px + dx * 2.3, y + H - 0.42, pz + dz * 2.3]);
-    // the pool on the road under it
-    const qx = px + dx * 3.2, qz = pz + dz * 3.2, qy = world.surfaceY(qx, qz) + 0.22;
+    const c = cellFor(px, pz), yaw = Math.atan2(dx, dz), K = LAMP_KIND[tall ? 1 : 0];
+    c.at[tall ? 1 : 0].push([px, y, pz, yaw]);
+    c.miny = Math.min(c.miny, y); c.maxy = Math.max(c.maxy, y + K.H);
+    lampLook.list.push([px + dx * K.z, y + K.H - 0.10, pz + dz * K.z]);
     trunkAdd("city", px, pz, 0.22, world.surfaceY(px, pz) - 0.3, tall ? 10 : 8);
-    const qa = [[-1, -1, 0, 0], [1, -1, 1, 0], [1, 1, 1, 1], [-1, -1, 0, 0], [1, 1, 1, 1], [-1, 1, 0, 1]];
-    qa.forEach(q => { c.pool.pos.push(qx + q[0] * POOL_R, qy, qz + q[1] * POOL_R); c.pool.col.push(0.62, 0.50, 0.28); c.pool.uv.push(q[2], q[3]); });
+    // the pool on the road straight under the lamp, laid to the slope of the road (flat, it cut into every hill and hung off the other side),
+    // and over the footway too, which is drawn 20 cm up: under that, the lamps lit the road and left the pavement they stand on black
+    const qx = px + dx * K.z, qz = pz + dz * K.z, qy = world.surfaceY(qx, qz);
+    const tilt = (ax, az) => { const g = (world.surfaceY(qx + ax * 3, qz + az * 3) - world.surfaceY(qx - ax * 3, qz - az * 3)) / 6; return Math.abs(g) < 0.16 ? g : 0; };   // (steeper is a kerb or a wall, not a slope)
+    const gx = tilt(1, 0), gz = tilt(0, 1), R = POOL_R * (tall ? 1.15 : 1);
+    const qa = [[-1, -1, 0, 0], [1, 1, 1, 1], [1, -1, 1, 0], [-1, -1, 0, 0], [-1, 1, 0, 1], [1, 1, 1, 1]];
+    qa.forEach(q => { c.pool.pos.push(qx + q[0] * R, qy + 0.30 + (q[0] * gx + q[1] * gz) * R, qz + q[1] * R); c.pool.col.push(0.62, 0.50, 0.28); c.pool.uv.push(q[2], q[3]); });
     c.n++;
     c.minx = Math.min(c.minx, px); c.maxx = Math.max(c.maxx, px); c.minz = Math.min(c.minz, pz); c.maxz = Math.max(c.maxz, pz);
   };
@@ -12263,20 +12302,45 @@ function buildStreetLights(root, w) {
   if (!lampLook.head) {
     lampLook.head = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(0.55, 0.57, 0.60), toneMapped: false, fog: true });
     lampLook.pool = new THREE.MeshBasicMaterial({ vertexColors: true, map: softTexture("pool"), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
-      opacity: 0, toneMapped: false, side: THREE.DoubleSide });
+      opacity: 0, toneMapped: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    // Two faults in one line: this is light ADDED to the road, and ordinary fog mixed the haze's colour into it, so far pools turned into
+    // pale squares; it fades out into the haze instead. And where game/nextgen.js lights the nearest lamps for real (lampLook.near under 1)
+    // only the pools inside its reach hand over; it used to dim every pool in the city and the street past 75 m went black.
+    lampLook.pool.onBeforeCompile = sh => {
+      sh.uniforms.uPoolNear = lampLook.near;
+      // (light lies on whatever is there: its depth is taken half a metre nearer the eye, so a levelled pavement or a kerb is lit and not cut out)
+      sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n{ vec4 pp = projectionMatrix * vec4( mvPosition.xyz * ( 1.0 - 0.5 / max( length( mvPosition.xyz ), 3.0 ) ), 1.0 ); gl_Position.z = pp.z / pp.w * gl_Position.w; }");
+      sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nuniform float uPoolNear;")
+        .replace("#include <fog_fragment>", "#ifdef USE_FOG\n  gl_FragColor.rgb *= ( 1.0 - smoothstep( fogNear, fogFar, fogDepth ) ) * mix( uPoolNear, 1.0, smoothstep( 48.0, 74.0, fogDepth ) );\n#endif");
+    };
+    lampLook.pool.customProgramCacheKey = () => "konto-lamp-pool";
   }
+  if (!lampLook.geo) lampLook.geo = [0, 1].map(k => [lampGeometry(k, false), lampGeometry(k, true)]);
+  const bodyMat = furnitureMaterial(), M4 = new THREE.Matrix4(), UP = new THREE.Vector3(0, 1, 0), Q = new THREE.Quaternion(), P3 = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   Object.keys(cells).forEach(k => {
     const c = cells[k]; if (!c.n) return;
-    const bodyMesh = new THREE.Mesh(c.body.geometry(), furnitureMaterial());
-    const headMesh = new THREE.Mesh(c.head.geometry(), lampLook.head);
+    // one lamp, drawn many times. Each square's copies share the lamp's own buffers and carry the square's bounds, so squares behind you are skipped
+    const ball = new THREE.Sphere(new THREE.Vector3((c.minx + c.maxx) / 2, (c.miny + c.maxy) / 2, (c.minz + c.maxz) / 2), Math.hypot(c.maxx - c.minx, c.maxz - c.minz, c.maxy - c.miny) / 2 + 4);
+    const bounded = g => { const b = new THREE.BufferGeometry(); Object.keys(g.attributes).forEach(n => b.setAttribute(n, g.attributes[n])); b.boundingSphere = ball.clone(); return b; };
+    const lampMeshes = [];
+    c.at.forEach((list, kind) => {
+      if (!list.length) return;
+      const G = lampLook.geo[kind];
+      ["body", "head"].forEach(part => {
+        const lod = [bounded(G[0][part]), bounded(G[1][part])], im = new THREE.InstancedMesh(lod[1], part === "body" ? bodyMat : lampLook.head, list.length);
+        list.forEach((q, i) => im.setMatrixAt(i, M4.compose(P3.set(q[0], q[1], q[2]), Q.setFromAxisAngle(UP, q[3]), ONE)));
+        im.userData.lod = lod; im.userData.casts = part === "body"; lampMeshes.push(im);
+      });
+    });
     const pg = new THREE.BufferGeometry();
     pg.setAttribute("position", new THREE.Float32BufferAttribute(c.pool.pos, 3));
     pg.setAttribute("color", new THREE.Float32BufferAttribute(c.pool.col, 3));
     pg.setAttribute("uv", new THREE.Float32BufferAttribute(c.pool.uv, 2));
     const poolMesh = new THREE.Mesh(pg, lampLook.pool);
     poolMesh.renderOrder = 3; poolMesh.visible = false;
-    [bodyMesh, headMesh, poolMesh].forEach(m => { m.castShadow = false; m.receiveShadow = false; m.geometry.computeBoundingSphere(); root.add(m); });
-    lampCells.push({ meshes: [bodyMesh, headMesh], pool: poolMesh,
+    poolMesh.geometry.computeBoundingSphere(); root.add(poolMesh);
+    lampMeshes.forEach(m => { m.castShadow = false; m.receiveShadow = m.userData.casts; root.add(m); });
+    lampCells.push({ meshes: lampMeshes, pool: poolMesh,
       x: (c.minx + c.maxx) / 2, z: (c.minz + c.maxz) / 2, r: Math.hypot(c.maxx - c.minx, c.maxz - c.minz) / 2 + 14 });
   });
 }
@@ -12775,7 +12839,7 @@ function waterMaterial(level, deep, shallow, opacity, opts) {
       Object.assign(sh.uniforms,U);
       sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vLowWaterPos;')
         .replace('#include <project_vertex>','#include <project_vertex>\nvLowWaterPos=(modelMatrix*vec4(transformed,1.0)).xyz;');
-      sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLowWaterPos; uniform sampler2D lowWaterHeight; uniform float lowWaterSea,lowWaterCell,lowWaterInner,lowWaterLevel; uniform sampler2D lowWaterHeightF; uniform vec2 lowWaterGrid; uniform vec4 lowWaterRing;')
+      sh.fragmentShader='#define CLAY_OFF\n'+sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vLowWaterPos; uniform sampler2D lowWaterHeight; uniform float lowWaterSea,lowWaterCell,lowWaterInner,lowWaterLevel; uniform sampler2D lowWaterHeightF; uniform vec2 lowWaterGrid; uniform vec4 lowWaterRing;')
         .replace('#include <color_fragment>',`#include <color_fragment>
           vec2 lowUV=(vLowWaterPos.xz/lowWaterCell+0.5)/lowWaterGrid;
           if(lowWaterSea>0.5 && lowUV.x>0.0 && lowUV.y>0.0 && lowUV.x<1.0 && lowUV.y<1.0 && texture2D(lowWaterHeight,lowUV).g<0.5)discard;
@@ -12810,7 +12874,7 @@ function waterMaterial(level, deep, shallow, opacity, opts) {
         "  }"].join("\n"))
       .replace("#include <begin_vertex>", "vec3 transformed = vec3(position) + gOff;")
       .replace("#include <worldpos_vertex>", "#include <worldpos_vertex>\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;");
-    sh.fragmentShader = sh.fragmentShader
+    sh.fragmentShader = "#define CLAY_OFF\n" + sh.fragmentShader
       .replace("#include <common>", "#include <common>\nvarying vec3 vWP;\nvarying float vCrest;\nuniform sampler2D tWaterN, tHeight, tHeightF; uniform float wTime, wLevel, seaOnly, wAmp; uniform vec3 cDeep, cShallow, wHole; uniform vec4 wRing; uniform float wInner; uniform vec2 gridK, gridN;\nfloat wDepth;\nvec2 wN;")
       .replace("#include <color_fragment>", [
         "#include <color_fragment>",
@@ -14735,13 +14799,14 @@ function streamFrame() {
 // parapet and plant on the roof, balconies with railings and air-conditioning units on flats, an awning over a shop, a canopy and glass doors on an
 // office lobby. It is built when you come within range, one or two buildings a tick, and thrown away when you leave.
 const DETAIL = { cells: new Map(), active: new Map(), mats: null, t: 0, built: 0, rush: 0 };
+// (walls are the average colour of the same style's facade picture, so a building keeps its colour when its close-up model takes over)
 const DET_STYLE = {
-  office:  { floor: 3.9, bay: 3.6, ww: 0.74, wh: 0.56, wall: [0.60, 0.61, 0.63], frame: [0.17, 0.19, 0.22], trim: [0.74, 0.75, 0.76], lobby: true, pil: 0.30 },
+  office:  { floor: 3.9, bay: 3.6, ww: 0.74, wh: 0.56, wall: [0.68, 0.645, 0.635], frame: [0.17, 0.19, 0.22], trim: [0.74, 0.75, 0.76], lobby: true, pil: 0.30 },
   flats:   { floor: 3.0, bay: 3.2, ww: 0.56, wh: 0.64, wall: [0.80, 0.77, 0.70], frame: [0.84, 0.84, 0.82], trim: [0.68, 0.64, 0.58], balcony: true, pil: 0.0 },
-  shop:    { floor: 3.5, bay: 3.8, ww: 0.62, wh: 0.52, wall: [0.74, 0.70, 0.64], frame: [0.22, 0.22, 0.24], trim: [0.55, 0.50, 0.45], awning: true, pil: 0.18 },
+  shop:    { floor: 3.5, bay: 3.8, ww: 0.62, wh: 0.52, wall: [0.66, 0.44, 0.36], frame: [0.22, 0.20, 0.20], trim: [0.72, 0.62, 0.52], awning: true, pil: 0.18 },
   civic:   { floor: 4.4, bay: 4.4, ww: 0.46, wh: 0.70, wall: [0.74, 0.72, 0.66], frame: [0.26, 0.24, 0.22], trim: [0.82, 0.80, 0.74], lobby: true, pil: 0.5 },
   houses:  { floor: 3.0, bay: 2.8, ww: 0.50, wh: 0.52, wall: [0.84, 0.81, 0.73], frame: [0.30, 0.27, 0.24], trim: [0.52, 0.46, 0.40], pil: 0.0, houses: true },
-  shed:    { floor: 6.0, bay: 6.0, ww: 0.30, wh: 0.22, wall: [0.62, 0.64, 0.64], frame: [0.30, 0.32, 0.34], trim: [0.5, 0.52, 0.52], pil: 0.25, shed: true },
+  shed:    { floor: 6.0, bay: 6.0, ww: 0.30, wh: 0.22, wall: [0.70, 0.59, 0.36], frame: [0.32, 0.28, 0.20], trim: [0.56, 0.47, 0.30], pil: 0.25, shed: true },
   machiya: { floor: 3.0, bay: 2.4, ww: 0.58, wh: 0.46, wall: [0.74, 0.67, 0.54], frame: [0.20, 0.15, 0.11], trim: [0.20, 0.15, 0.11], pil: 0.22, timber: true, skirt: true },
   kura:    { floor: 3.4, bay: 4.5, ww: 0.18, wh: 0.22, wall: [0.86, 0.84, 0.78], frame: [0.15, 0.12, 0.10], trim: [0.15, 0.12, 0.10], pil: 0.0, timber: true },
   coast:   { floor: 3.0, bay: 2.6, ww: 0.50, wh: 0.44, wall: [0.62, 0.60, 0.54], frame: [0.24, 0.20, 0.17], trim: [0.30, 0.26, 0.22], pil: 0.15, timber: true, skirt: true }
@@ -14820,7 +14885,7 @@ function dbInstanced(m) {
       .replace("void main() {", "void main() {\n  vec3 dbPos = position * iSize + iOff;")
       .split("vec4(position, 1.0)").join("vec4(dbPos, 1.0)")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n  transformed = dbPos;")
-      .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\n  vColor.xyz = iCol;\n#endif");
+      .replace("#include <color_vertex>", "#include <color_vertex>\n#ifdef USE_COLOR\n  vColor.xyz = pow(iCol, vec3(2.2));   // (the palette is written in screen colours; taken as light, every wall near you was bleached white)\n#endif");
   };
   m.customProgramCacheKey = function () { return (prevKey ? prevKey.call(this) : "") + "|db-instanced"; };
   m.needsUpdate = true;
@@ -16907,6 +16972,16 @@ function solidMesh(collide) {
       col.push(c[0], c[1], c[2]); mr.push(m, r);
     });
   }
+  // four corners in order with a normal each, wound to face the way the normals point
+  function smooth(P, N) {
+    const a = P[0], b = P[1], d = P[2], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2];
+    const n = N[0], out = (uy * vz - uz * vy) * n[0] + (uz * vx - ux * vz) * n[1] + (ux * vy - uy * vx) * n[2];
+    (out >= 0 ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]).forEach(i => {
+      const q = xf(P[i]), m0 = N[i];
+      pos.push(q[0], q[1], q[2]); nrm.push(m0[0] * F.c + m0[2] * F.s, m0[1], -m0[0] * F.s + m0[2] * F.c);
+      col.push(c[0], c[1], c[2]); mr.push(m, r);
+    });
+  }
   return {
     frame(x, y, z, yaw) { F.x = x; F.y = y; F.z = z; F.c = Math.cos(yaw); F.s = Math.sin(yaw); return this; },
     colour(v) {
@@ -16984,6 +17059,52 @@ function solidMesh(collide) {
       }
       quad([cx - r, cy + h, cz - r], [cx + r, cy + h, cz - r],
            [cx + r, cy + h, cz + r], [cx - r, cy + h, cz + r]);
+      return this;
+    },
+    // A round pole, smooth-shaded, from a profile of [radius, height] pairs: a street lamp's stepped column, a signal post. Solid like box().
+    pole(cx, cz, prof, sides) {
+      const S = sides || 12, top = prof[prof.length - 1][1];
+      if (hits) { const q = xf([cx, 0, cz]), d = Math.max(0.3, prof[0][0] * 2); solids.push({ c: [q[0], q[2]], size: [d, d], yaw: 0, y: F.y, h: top, furniture: true }); }
+      const ring = (k, i) => { const a = i / S * 6.2831853; return [cx + Math.cos(a) * prof[k][0], prof[k][1], cz + Math.sin(a) * prof[k][0]]; };
+      for (let k = 0; k < prof.length - 1; k++) {
+        const slope = (prof[k][0] - prof[k + 1][0]) / Math.max(1e-4, Math.hypot(prof[k + 1][1] - prof[k][1], prof[k][0] - prof[k + 1][0])), flat = Math.sqrt(Math.max(0, 1 - slope * slope));
+        for (let i = 0; i < S; i++) {
+          const n = j => { const a = j / S * 6.2831853; return [Math.cos(a) * flat, slope, Math.sin(a) * flat]; };
+          smooth([ring(k, i), ring(k + 1, i), ring(k + 1, i + 1), ring(k, i + 1)], [n(i), n(i), n(i + 1), n(i + 1)]);
+        }
+      }
+      return this;
+    },
+    // A round tube along a path of points (an arm, a bent pipe), r0 thick at the start and r1 at the end.
+    pipe(path, r0, r1, sides) {
+      const S = sides || 8, N = path.length, rings = [];
+      for (let k = 0; k < N; k++) {
+        const a = path[Math.max(0, k - 1)], b = path[Math.min(N - 1, k + 1)];
+        const t = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]).normalize();
+        const u = new THREE.Vector3(1, 0, 0); if (Math.abs(t.x) > 0.9) u.set(0, 0, 1);
+        const v = new THREE.Vector3().crossVectors(t, u).normalize(); u.crossVectors(v, t).normalize();
+        const r = r0 + (r1 - r0) * k / (N - 1), R = [];
+        for (let i = 0; i <= S; i++) { const g = i / S * 6.2831853, c1 = Math.cos(g), s1 = Math.sin(g), n = [u.x * c1 + v.x * s1, u.y * c1 + v.y * s1, u.z * c1 + v.z * s1]; R.push([[path[k][0] + n[0] * r, path[k][1] + n[1] * r, path[k][2] + n[2] * r], n]); }
+        rings.push(R);
+      }
+      for (let k = 0; k < N - 1; k++) for (let i = 0; i < S; i++) { const a = rings[k][i], b = rings[k][i + 1], c2 = rings[k + 1][i + 1], d = rings[k + 1][i]; smooth([a[0], b[0], c2[0], d[0]], [a[1], b[1], c2[1], d[1]]); }
+      return this;
+    },
+    // A box with its edges taken off and its shading run round them: a lamp housing, a signal head.
+    pebble(cx, cy, cz, sx, sy, sz, r) {
+      const h = [sx / 2, sy / 2, sz / 2], b = Math.min(r, h[0], h[1], h[2]), c0 = [cx, cy, cz];
+      // each face is a grid whose outer cells curl over the edge: a point on the inner box plus a unit direction times the bevel
+      const at = (ax, sg, p, q) => {
+        const d = [0, 0, 0], u = (ax + 1) % 3, w = (ax + 2) % 3; d[ax] = sg; d[u] = p; d[w] = q;
+        const l = Math.hypot(d[0], d[1], d[2]), n = [d[0] / l, d[1] / l, d[2] / l];
+        return [[0, 1, 2].map(k => c0[k] + (k === ax ? sg : Math.sign(d[k])) * (h[k] - b) + n[k] * b), n];
+      };
+      const st = [-1, -0.5, -1e-6, 1e-6, 0.5, 1];
+      for (let ax = 0; ax < 3; ax++) for (const sg of [-1, 1]) for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) {
+        const q = [at(ax, sg, st[i], st[j]), at(ax, sg, st[i + 1], st[j]), at(ax, sg, st[i + 1], st[j + 1]), at(ax, sg, st[i], st[j + 1])];
+        if (sg < 0) q.reverse();
+        smooth(q.map(x => x[0]), q.map(x => x[1]));
+      }
       return this;
     },
     count() { return pos.length / 3; },
@@ -19789,8 +19910,8 @@ function buildCrossingMeshes(root) {
       // (beside the end of the zebra, on the side away from the junction, so it never stands where people step off the kerb)
       const px = X.cx + X.ux * e * (X.half + 0.55) + X.dx * (X.w + 0.5), pz = X.cz + X.uz * e * (X.half + 0.55) + X.dz * (X.w + 0.5), gy = xingSurfY(px, pz), yaw = Math.atan2(-X.ux * e, -X.uz * e);
       const S = c.solid.frame(px, gy, pz, yaw);
-      S.colour(POLE).box(0, 1.75, 0, 0.14, 3.5, 0.14);
-      S.colour(HEAD).box(0, 2.55, 0.16, 0.36, 0.78, 0.2);
+      S.colour(POLE).pole(0, 0, [[0.12, 0], [0.12, 0.05], [0.075, 0.09], [0.065, 3.46], [0.001, 3.5]], 10);
+      S.colour(HEAD).pebble(0, 2.55, 0.16, 0.36, 0.78, 0.2, 0.05);
       c.badges.frame(px, gy, pz, yaw).panel(0, 2.55, 0.27, 0.3, 0.7, "F", badgeUV("pedSignal"), false);
       heads.push({ X: X, x: px - X.ux * e * 0.3, y: gy + 2.55, z: pz - X.uz * e * 0.3, yaw: yaw, e: e });
       if (e === 1) c.badges.frame(px, gy, pz, yaw).back(0, 3.25, 0, 0.6, 0.6, badgeUV("pedSign"), false);
@@ -19800,9 +19921,10 @@ function buildCrossingMeshes(root) {
         if ((X.ux * e) * lx + (X.uz * e) * lz < 0) return;
         const fy = Math.atan2(X.dx, X.dz), reach = Math.min(X.half * 0.7, 6.5);
         const F = c.solid.frame(px, gy, pz, Math.atan2(-X.ux * e, -X.uz * e));
-        F.colour(POLE).box(0, 3.1, 0, 0.18, 6.2, 0.18).box(0, 5.6, reach / 2, 0.12, 0.12, reach);
+        F.colour(POLE).pole(0, 0, [[0.19, 0], [0.19, 0.06], [0.12, 0.10], [0.11, 1.2], [0.085, 6.14], [0.001, 6.2]], 12).pipe([[0, 5.6, 0], [0, 5.66, reach * 0.5], [0, 5.6, reach]], 0.065, 0.045, 8);
         const ax = px - X.ux * e * reach, az = pz - X.uz * e * reach;
-        c.solid.frame(ax, gy, az, fy).colour(HEAD).box(0, 5.35, 0, 1.25, 0.42, 0.3);
+        const sh = c.solid.frame(ax, gy, az, fy).colour(HEAD).pebble(0, 5.35, 0, 1.28, 0.44, 0.26, 0.09);
+        [-0.4, 0, 0.4].forEach(o => { const v = []; for (let i = 0; i <= 6; i++) { const a = Math.PI * i / 6; v.push([o + Math.cos(a) * 0.17, 5.35 + Math.sin(a) * 0.17, 0.2]); } sh.pipe(v, 0.022, 0.022, 5); });   // the hoods
         c.badges.frame(ax, gy, az, fy).panel(0, 5.35, 0.16, 1.2, 0.38, "F", badgeUV("carSignal"), false);
         lights.push({ X: X, x: ax + X.dx * 0.17, y: gy + 5.35, z: az + X.dz * 0.17, yaw: fy, rx: Math.cos(fy), rz: -Math.sin(fy) });
       }

@@ -23,6 +23,7 @@ const ctx = await browser.newContext({ viewport: { width: +(process.env.VW || 96
 if (process.env.TIER) await ctx.addInitScript(t => { try { localStorage.setItem("konto.tier", t); localStorage.setItem("konto.tierPicked", "1"); } catch (e) {} }, process.env.TIER);
 const page = await ctx.newPage();
 page.on("pageerror", e => console.log("[pageerror]", String(e).slice(0, 200)));
+page.on("console", m => { const t = m.text(); if (/shader|WebGLProgram|\[Clay\]|\[NextGen\]/i.test(t)) console.log("[console]", t.slice(0, 900)); });
 await page.route("**/three.min.js", r => r.fulfill({ path: path.join(VENDOR, "three.min.js"), contentType: "text/javascript" }));
 await page.route("**/GLTFLoader.js", r => r.fulfill({ path: path.join(VENDOR, "GLTFLoader.js"), contentType: "text/javascript" }));
 await page.route("**/RGBELoader.js", r => r.fulfill({ path: path.join(VENDOR, "RGBELoader.js"), contentType: "text/javascript" }));
