@@ -26,28 +26,27 @@ const srv = http.createServer((q, r) => {
     p.on("pageerror", e => errors.push(String(e))); p.on("response", r => { if (r.status() >= 400) missing.push(r.url()); });
     await p.goto("http://localhost:" + srv.address().port + "/", { waitUntil: "load" });
     const r = await p.evaluate(async () => {
-      const wait = ms => new Promise(f => setTimeout(f, ms)), $ = s => document.querySelector(s), x = () => $(".mline").getBoundingClientRect().left, out = { line: [], sky: [], clear: [] };
+      const wait = ms => new Promise(f => setTimeout(f, ms)), $ = s => document.querySelector(s), out = { clear: [] };
       for (let i = 1; i < PAUSE_TABS.length; i++) {
         setPauseTab(i, true); await wait(60);
-        out.line.push(Math.round(x())); out.sky.push(Array.from(document.querySelectorAll(".msky.on")).map(s => s.dataset.sky).join());
-        // nothing of the page's own list under the bar, and the object never on top of the words
+        // nothing of the page's own list under the bar and nothing wider than the window
         const pg = document.querySelector('.ppage[data-page="' + PAUSE_TABS[i] + '"]'), h = pg.querySelector("h2").getBoundingClientRect(); const bar = $("#pausetablist").getBoundingClientRect().bottom; out.clear.push(h.top > bar && pg.scrollWidth <= innerWidth ? "ok" : [h.top, bar, pg.scrollWidth].map(Math.round).join("/"));
       }
-      const right = $(".mline").getBoundingClientRect().right; out.covers = right >= innerWidth - 1;
+      const bg = getComputedStyle($("#pause")); out.see = /rgba\(/.test(bg.backgroundImage) && bg.backgroundColor === "rgba(0, 0, 0, 0)"; out.drawn = Array.from($("#pause").querySelectorAll("img")).map(i => i.id || i.src);
       setPauseTab(1, true); out.game = $("#pgamelive").textContent; out.gameSafe = !$("#pgamelive .mtile b b, #pgamelive .mdo b");
       setPauseTab(4, true); out.items = document.querySelectorAll(".mitem").length; out.safe = !$("#pinv img") && $(".mitem b").textContent === "<img src=x>"; out.count = $(".mitem em").textContent;
       oldFills.length = 0; setPauseTab(5, true); out.fallback = oldFills.join();          // the phone page's numbers are missing here: the old page is written instead
-      setPauseTab(0, true); out.mapHidden = getComputedStyle($("#mback")).visibility;
+      setPauseTab(0, true);
       out.ids = ["mresume", "mupdate", "mtitle", "psettings", "pradio", "tnew", "tcontinue", "tsettings", "tspotify"].filter(i => !document.getElementById(i));
-      out.names = Array.from(document.querySelectorAll(".ptab")).map(t => t.textContent.trim()).join(); out.broken = Array.from(document.images).filter(i => i.src.includes("/menu/") && !i.naturalWidth).map(i => i.src);
+      out.names = Array.from(document.querySelectorAll(".ptab")).map(t => t.textContent.trim()).join();
       return out;
     });
-    assert.deepEqual(errors, []); assert.deepEqual(missing, [], "every picture is there"); assert.deepEqual(r.broken, []); assert.deepEqual(r.ids, [], "the rows keep their ids");
+    assert.deepEqual(errors, []); assert.deepEqual(missing, [], "every picture is there"); assert.deepEqual(r.ids, [], "the rows keep their ids");
     assert.equal(r.names, "Map,Game,Info,Stats,Items,Phone,Radio,Settings");
-    assert.ok(r.line.every((v, i) => !i || v < r.line[i - 1]), "the skyline moves on with every page: " + r.line); assert.ok(r.covers, "and never runs out");
-    assert.deepEqual(r.sky, ["game", "info", "stats", "items", "phone", "radio", "settings"]); assert.ok(r.clear.every(c => c === "ok"), "pages start under the bar: " + r.clear);
+    assert.ok(r.see, "the game shows through behind the pages"); assert.deepEqual(r.drawn, ["pausesign"], "no drawn scenery in the menu, only the logo");
+    assert.ok(r.clear.every(c => c === "ok"), "pages start under the bar: " + r.clear);
     assert.match(r.game, /Mission 3 of 50The Complaint LineGet to SOTI/); assert.ok(r.gameSafe && r.safe, "names are text, not HTML"); assert.equal(r.items, 1, "bare hands are not an item"); assert.equal(r.count, "3");
-    assert.equal(r.fallback, "phone", "a page that fails falls back to the plain one"); assert.equal(r.mapHidden, "hidden", "the map has its page to itself");
+    assert.equal(r.fallback, "phone", "a page that fails falls back to the plain one");
     console.log("menus: ok");
   } catch (e) { console.error(e); process.exitCode = 1; }
   await b.close(); srv.close();
