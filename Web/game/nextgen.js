@@ -11,6 +11,10 @@
 //                  and lite light shafts where towers and trees cut the sun out of the sky.
 //   street lamps   the lamp heads nearest the camera become real lights after dark: warm pools on road, walls, cars and coats, and a
 //                  glow in the air round each, thicker in rain. Done in this pass from depth, so no material pays for them.
+//                  The light falls off with the square of the distance from a shade with a real lamp's spread, and the nearest lamps cast
+//                  shadows (people, cars, trees, the lamp post itself), marched through the depth buffer.
+//   pressed edges  with the clay look (game/clay.js): outer edges catch light and inner corners gather shade over a hand's breadth, so
+//                  hard-modelled boxes read as shapes pressed by hand.
 //   eye adaptation the average brightness of the frame is measured on the graphics card every frame (two 1x1 targets, no read-back)
 //                  and the exposure follows it slowly, as an eye or a camera does: interiors, tunnels and night streets open up, a
 //                  sunlit plaza after a dark station comes in bright and settles.
@@ -28,18 +32,18 @@
   try { saved = localStorage.getItem("konto.nextgen"); } catch (e) { /* none */ }
 
   const NG = window.NEXTGEN = {
-    version: "1.0.0",
+    version: "1.1.0",
     on: saved !== "0", forced: /[?&]nextgen=1\b/.test(QS),
     level: 0, why: "",
     k: {
-      dry: 0.10,         // sheen on dry ground at a grazing angle (times the Fresnel term)
+      dry: 0.045,        // sheen on dry ground at a grazing angle (times the Fresnel term)
       wet: 1.0,          // how far rain takes it
       puddleScale: 0.09, // puddle size in world space (bigger number = smaller puddles)
       shafts: 0.85, mie: 0.55, horizon: 0.32,
       adaptKey: 0.20,    // the frame average the eye settles on
       adaptMin: 0.78, adaptMax: 1.75, adaptRate: 1.6, adaptPow: 0.5,
       blur: 1.0,
-      overcast: 0.96, lamp: 16, lampAir: 0.004, night: 0.10
+      overcast: 0.96, lamp: 11, lampAir: 0.004, night: 0.10, edge: 0.34, lampShadow: 0.68
     },
     checked: false, frames: 0, pass: null, blurPass: null, blurOn: false
   };
@@ -55,6 +59,7 @@ uniform sampler2D tDiffuse, tDepth, tAdapt;
 uniform mat4 uProj, uProjInv, uViewInv;
 uniform vec2 uRes, uSun;
 uniform vec3 uSunCol, uHaze, uSunDirW;
+uniform float uEdge, uShN, uShK;
 uniform float uSteps, uDry, uWet, uPuddles, uPScale, uShafts, uShaftN, uMie, uHorizon, uDay, uTime, uAdaptOn, uAdaptKey, uAdaptMin, uAdaptMax, uAdaptPow, uFar, uCloud, uKnee, uLampK, uLampAir;
 uniform vec4 uL[LAMPS];
 uniform int uLN;
@@ -140,6 +145,20 @@ vec4 trace(vec3 P, vec3 R, float jit, float rough) {
   // a miss that ends on a wall still knows roughly what is there; answering "nothing" left dark dots in far reflections
   return vec4(smear(last, max(rough, 0.12), 40.0, jit), 0.55);
 }
+// how much of a lamp reaches P: a short walk towards it through the depth buffer, stopping at anything solid in between
+float lampSeen(vec3 P, vec3 N, vec3 l, float dl, float jit) {
+  float len = min(dl * 0.94, 7.0);
+  vec3 O = P + N * (0.03 + 0.004 * -P.z);
+  for (int i = 0; i < 14; i++) {
+    float f = (float(i) + jit) / 14.0; f = f * f;                       // closer together at the foot, where the eye checks
+    vec3 q = O + l * (0.04 + len * f);
+    vec4 c = uProj * vec4(q, 1.0); vec2 s = c.xy / c.w * 0.5 + 0.5;
+    if (c.w <= 0.0 || s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) return 1.0;
+    float gap = viewZ(s) - q.z;                                         // over 0: something stands nearer the eye than the ray
+    if (gap > 0.22 + 0.006 * -q.z && gap < 0.7) return smoothstep(0.75, 1.0, f);
+  }
+  return 1.0;
+}
 vec3 shafts(vec2 uv) {
   if (uShafts <= 0.001) return vec3(0.0);
   vec2 d = (uSun - uv) / uShaftN * 0.9;
@@ -181,13 +200,29 @@ void main() {
       for (int i = 0; i < LAMPS; i++) {
         if (i >= uLN) break;
         vec3 l = uL[i].xyz - P; float d2 = dot(l, l), dl = sqrt(d2); l /= dl;
-        // a lamp's shade throws it downwards (w > 0); a shopfront and its sign light the street all round (w < 0)
-        float cone = uL[i].w > 0.0 ? smoothstep(0.12, 0.72, dot(-l, uDownV)) : 0.55;
+        // a lamp's shade throws it downwards and a little outwards (w > 0); a shopfront and its sign light the street all round (w < 0)
+        float lamp = step(0.0, uL[i].w), ca = dot(-l, uDownV), cone = mix(0.55, smoothstep(0.06, 0.50, ca) * mix(1.45, 1.0, ca), lamp);
         float win = clamp(1.0 - d2 * d2 / 2.6e6, 0.0, 1.0);
-        g += (uL[i].w > 0.0 ? uLampCol : vec3(1.0, 0.80, 0.60)) * (abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.85 + 0.15, 0.0) / (1.0 + d2 * 0.018));
+        // the square law, scaled to 1 straight under a 7 m lamp; a shopfront is a wide window, so it eases off near the glass
+        float fall = mix(1.0 / (1.0 + d2 * 0.018), min(49.0 / (d2 + 6.0), 2.5), lamp);
+        float e = abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.9 + 0.1, 0.0) * fall;
+        if (e > 0.02 && float(i) < uShN && Nw.y > 0.8) e *= 1.0 - uShK * (1.0 - lampSeen(P, N, l, dl, hash(uv * uRes + float(i) * 3.7)));
+        g += (lamp > 0.5 ? uLampCol : vec3(1.0, 0.80, 0.60)) * e;
       }
       // the picture stands in for the surface's own colour; what already glows (signs, windows) is not lit a second time
       c += (c * exp(-lum(c) * 7.0) + 0.0035) * g * uLampK;
+    }
+    // ----- pressed edges: how far the surface either side falls away from (or rises above) this point's own plane
+    if (uEdge > 0.0 && dist < 90.0) {
+      float w = 0.08 + dist * 0.0026;                                  // metres; never under a pixel or two
+      vec2 o = clamp(vec2(uProj[0][0], uProj[1][1]) * 0.5 * w / dist, 1.3 / uRes, vec2(0.02));
+      vec3 a0 = viewPos(uv + vec2(o.x, 0.0), texture2D(tDepth, uv + vec2(o.x, 0.0)).x) - P, a1 = viewPos(uv - vec2(o.x, 0.0), texture2D(tDepth, uv - vec2(o.x, 0.0)).x) - P;
+      vec3 b0 = viewPos(uv + vec2(0.0, o.y), texture2D(tDepth, uv + vec2(0.0, o.y)).x) - P, b1 = viewPos(uv - vec2(0.0, o.y), texture2D(tDepth, uv - vec2(0.0, o.y)).x) - P;
+      // a step in depth is another object, not this one's edge
+      float lim = w * 5.0, ka = step(length(a0), lim) * step(length(a1), lim), kb = step(length(b0), lim) * step(length(b1), lim);
+      float bend = (dot(N, a0 + a1) * ka + dot(N, b0 + b1) * kb) / w;   // under 0: an outer edge; over 0: an inner corner
+      bend = sign(bend) * smoothstep(0.10, 0.9, abs(bend));
+      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(55.0, 90.0, dist));
     }
     // ----- reflections on what faces up
     float up = smoothstep(0.86, 0.97, Nw.y);
@@ -195,7 +230,7 @@ void main() {
       float pud = smoothstep(0.42, 0.68, vnoise(W.xz * uPScale) * 0.65 + vnoise(W.xz * uPScale * 3.1) * 0.35) * uPuddles;
       float wet = uWet;
       // the rough part of a wet road scatters its reflection; puddles are glass
-      float rough = mix(mix(0.22, 0.07, wet), 0.0, pud);
+      float rough = mix(mix(0.40, 0.09, wet), 0.0, pud);
       // the ground is flat: its own up is steadier than the depth buffer's normal, and keeps the reflection still
       vec3 R = reflect(V, normalize(mix(N, -uDownV, smoothstep(0.93, 0.985, Nw.y))));
       float ndv = clamp(dot(-V, N), 0.0, 1.0);
@@ -313,10 +348,10 @@ void main() {
         uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uViewInv: { value: new THREE.Matrix4() },
         uRes: { value: new THREE.Vector2(2, 2) }, uSun: { value: new THREE.Vector2(0.5, 0.5) },
         uSunCol: { value: new THREE.Color(1, 0.9, 0.8) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
-        uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 },
+        uEdge: { value: 0 }, uShN: { value: 0 }, uShK: { value: 0 }, uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 },
         uShafts: { value: 0 }, uShaftN: { value: 12 }, uMie: { value: 0 }, uHorizon: { value: 0 }, uDay: { value: 1 }, uTime: { value: 0 },
         uAdaptOn: { value: 0 }, uAdaptKey: { value: 0.3 }, uAdaptMin: { value: 0.8 }, uAdaptMax: { value: 1.7 }, uAdaptPow: { value: 0.5 }, uFar: { value: 1000 },
-        uCloud: { value: 0 }, uKnee: { value: 1.6 }, uLampK: { value: 0 }, uLampAir: { value: 0 }, uLN: { value: 0 }, uLampCol: { value: new THREE.Color(1.0, 0.72, 0.42) }, uDownV: { value: new THREE.Vector3(0, -1, 0) },
+        uCloud: { value: 0 }, uKnee: { value: 1.6 }, uLampK: { value: 0 }, uLampAir: { value: 0 }, uLN: { value: 0 }, uLampCol: { value: new THREE.Color(1.0, 0.76, 0.48) }, uDownV: { value: new THREE.Vector3(0, -1, 0) },
         uL: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4()) }
       },
       vertexShader: VERT, fragmentShader: FRAG
@@ -405,7 +440,7 @@ void main() {
     try { const w = shigoto.engine.weather; wet = clamp01(w.wetness || 0); pud = clamp01(w.puddles || 0); } catch (e) { /* no weather engine */ }
     if (indoor) { wet = 0; pud = 0; }
     u.uSteps.value = STEPS[L];
-    u.uDry.value = K.dry * (indoor ? 1.6 : 1);           // polished indoor floors get more of it
+    u.uDry.value = K.dry * (indoor ? 2.5 : 1);           // polished indoor floors get more of it
     u.uWet.value = wet * K.wet; u.uPuddles.value = Math.max(pud, wet * 0.6); u.uPScale.value = K.puddleScale;
     // the sun
     let on = 0, day = 0;
@@ -434,7 +469,9 @@ void main() {
     u.uKnee.value = 2.2 - 1.3 * lit;
     u.uLampK.value = K.lamp; u.uLampAir.value = K.lampAir * (1 + 2.5 * wet);
     // the painted pool under each lamp hands over to the real light
-    if (typeof lampLook === "object" && lampLook.pool) lampLook.pool.opacity = lit * (u.uLN.value ? 0.22 : 0.95);
+    if (typeof lampLook === "object" && lampLook.near) lampLook.near.value = u.uLN.value ? 0.10 : 1;
+    u.uShN.value = [0, 1, 3, 5][L]; u.uShK.value = K.lampShadow;
+    u.uEdge.value = window.KONTO_CLAY && KONTO_CLAY.on ? K.edge : 0;
     // the eye
     const adapt = L >= 2 || NG.forced;
     u.uAdaptOn.value = adapt ? 1 : 0;
@@ -475,7 +512,7 @@ void main() {
     if (!pass) return;
     pass.enabled = NG.level > 0;
     if (NG.level > 0) { camera.updateMatrixWorld(); feed(pass, dt); feedBlur(NG.blurPass); }
-    else { NG.blurPass.enabled = false; NG.blurOn = false; havePrev = false; }
+    else { if (typeof lampLook === "object" && lampLook.near) lampLook.near.value = 1; NG.blurPass.enabled = false; NG.blurOn = false; havePrev = false; }
     // a graphics driver that cannot build these shaders would show black: step aside instead
     if (NG.level > 0 && !NG.checked && NG.frames > 2) {
       NG.checked = true;
