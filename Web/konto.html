@@ -1081,6 +1081,7 @@
 
 <link rel="stylesheet" href="art/interface.css">
 <link rel="stylesheet" href="art/ui.css">
+<link rel="stylesheet" href="art/map3d.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -14537,7 +14538,7 @@ function tick(dt) {
     spotify.tick = (spotify.tick || 0) + dt;
     if (spotify.tick > 2) { spotify.tick = 0; spotifyPoll(); }
   }
-  if (nav.mapOpen) { updatePhone(); present(); return; }
+  if (nav.mapOpen) { updatePhone(); if (!(window.KMAP && KMAP.cover())) present(); return; }   // the 3D map fills the page (game/map3d.js)
   if (paused) { updatePhone(); present(); return; }
   // a cutscene owns the frame; otherwise the story checks its objectives and moves its people
   if (cut.active) { cutTick(dt); return; }
@@ -23615,7 +23616,7 @@ function initMap() {
   search.addEventListener("keyup",e=>e.stopPropagation());
   search.addEventListener("input",()=>{
     results.replaceChildren();const norm=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=norm(search.value.trim());if(q.length<2||!nav.ready)return;
-    const places=mapPois(1500).concat(world.cities.map(c=>({name:c.name,kind:"City",x:(c.bounds.x0+c.bounds.x1)/2,z:(c.bounds.z0+c.bounds.z1)/2}))),found=places.filter(p=>norm(p.name).includes(q)).slice(0,6);
+    const places=mapPois(1500).concat(world.cities.map(c=>({name:c.name,kind:"City",x:(c.bounds.x0+c.bounds.x1)/2,z:(c.bounds.z0+c.bounds.z1)/2}))),found=places.filter(p=>norm(p.name).includes(q)||norm((p.kind||"")+" "+(p.tags||"")).includes(q)).sort((a,b)=>norm(b.name).startsWith(q)-norm(a.name).startsWith(q)||Math.hypot(a.x-nav.mapCx,a.z-nav.mapCz)-Math.hypot(b.x-nav.mapCx,b.z-nav.mapCz)).slice(0,6);
     if(!found.length){results.textContent="No places found. Try a station, shop or city.";return;}
     for(const p of found){const b=document.createElement("button");b.type="button";const title=document.createElement("b"),kind=document.createElement("small");title.textContent=p.name;kind.textContent=p.kind;b.append(title,kind);b.addEventListener("click",()=>{nav.mapCx=p.x;nav.mapCz=p.z;setMapZoom(p.kind==="City"?8:11);nav.waypoint={x:p.x,z:p.z};nav.route=null;search.value=p.name;results.replaceChildren();drawBigMap();});results.appendChild(b);}
   });
@@ -47009,5 +47010,8 @@ radioLoadMusic();
 <script src="game/title-reel.js"></script>
 <script src="game/tm-look.js"></script>
 <script src="game/nextgen.js"></script>
+<script src="game/map3d-data.js"></script>
+<script src="game/map3d-models.js"></script>
+<script src="game/map3d.js"></script>
 </body>
 </html>
