@@ -13992,6 +13992,7 @@ function present() {
   if (paused && !wantFrame() && !frameGrab.want) return;
   post.time += 0.016;
   applyCameraFull(1 / 60);
+  streamLook();
   if (world && veg.group) {
     const at = drive.car ? drive.car.pos : (player.placed && player.mode === "walk" ? player.pos : camera.position);
     vegUpdate(at.x, at.z, gfx.cinematic ? 1 : 2);
@@ -14573,7 +14574,7 @@ function applyTier(name, opts) {
 // never rebuilt. PERSIST.detail/trees/grass are its resident sets (SHIGOTO.ResidentSet); they only let go of something past the memory budget.
 const PERSIST = { keep: false, detail: null, trees: null, grass: null, engine: null };
 const STREAM_CH = 512;
-const STREAM = { low: 2400, tower: 9000, road: 2600, detail: 340, on: true, fog: { low: { n: { value: 1200 }, f: { value: 2300 } }, road: { n: { value: 1300 }, f: { value: 2500 } } }, reg: [], frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), shown: 0, hidden: 0 };
+const STREAM = { low: 2400, tower: 9000, road: 2600, detail: 340, on: true, fog: { low: { n: { value: 1200 }, f: { value: 2300 } }, road: { n: { value: 1300 }, f: { value: 2500 } } }, reg: [], frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), now: new THREE.Matrix4(), shown: 0, hidden: 0 };
 // Beyond the bubble the buildings and streets are not simply cut off: they sink into the haze first, with a fog of their own that closes in just inside
 // the distance they stop being drawn. The sea, the terrain and the glass towers keep the long fog, so the mountains and the skyline stay.
 // (three r128 calls the varying fogDepth; vFogDepth is the later name, and with it every building's wall and roof failed to compile)
@@ -14597,6 +14598,20 @@ function streamAdd(obj, bb, far) {
 function streamReach() { if (title && title.on && typeof GFX_SAFE !== "undefined" && GFX_SAFE.level) return 1.2; return (title && title.on) || player.mode !== "walk" || tour || flight.active || chute.active ? 3.2 : (drive.car ? 1.8 : 1); }
 function streamFrame() {
   if (!camera || !STREAM.reg.length) return;
+  streamView();
+  STREAM.tick = (STREAM.tick || 0) + 1;
+  if (STREAM.tick % 30 === 0) realCarLotTick();
+  if (STREAM.tick % 2 === 0) detailTick();
+}
+// What this camera can see. The frame's work runs before the camera is put in place, so present() asks again once it is: judged by last frame's
+// view, a quick turn or a cut left the buildings coming into view undrawn while the plant on their roofs, which is always drawn, hung in the sky.
+function streamLook() {
+  if (!camera || !STREAM.reg.length) return;
+  camera.updateMatrixWorld();
+  const a = STREAM.pv.elements, b = STREAM.now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) { streamView(); return; }
+}
+function streamView() {
   STREAM.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   STREAM.frustum.setFromProjectionMatrix(STREAM.pv);
   const k = STREAM.on ? streamReach() : 100, c = camera.position;
@@ -14609,9 +14624,6 @@ function streamFrame() {
     if (vis) shown++;
   }
   STREAM.shown = shown; STREAM.hidden = STREAM.reg.length - shown;
-  STREAM.tick = (STREAM.tick || 0) + 1;
-  if (STREAM.tick % 30 === 0) realCarLotTick();
-  if (STREAM.tick % 2 === 0) detailTick();
 }
 
 // ---- buildings, close up ---------------------------------------------------------------------------------------------------------------
