@@ -18,6 +18,7 @@ test('trains stop with the middle of the set aligned to the platform, on both lo
 });
 test('cars climb a ramp on a long frame while preserving collisions and bridge level',()=>{
  const steps=[],world={walkY(x,z,ref){steps.push(z);return 10+z*.3;},bridgeY(x,z,ref){const h=10+z*.3;return h<=ref+1.6?h:null;},sampleHeight(){return 1;}};
+ world.rideY=world.walkY;                 // (off the pavement a car rides at walkY)
  const c={world,Math,insideBuilding:()=>false,treeBlocks:()=>false,WORLD_X:30000,WORLD_Z:30000};vm.createContext(c);vm.runInContext(part('function moveCarGrounded(','function updateDrive('),c);
  const car={yaw:0,speed:80,pos:new T.Vector3(100,40.04,100),vel:new T.Vector2(0,80),onWalk:false};c.moveCarGrounded(car,{W:1.8,L:4.5},.1);
  assert.ok(Math.abs(car.pos.z-108)<1e-6);assert.ok(Math.abs(car.pos.y-(10+108*.3+.04))<1e-6);assert.ok(steps.length>10,'A long frame must not skip straight across the ramp');
