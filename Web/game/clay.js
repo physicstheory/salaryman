@@ -111,6 +111,10 @@
   // ------------------------------------------------------------------ colour
   swap("map_fragment", "texelColor = mapTexelToLinear( texelColor );", `#ifdef CLAY_ON
     texelColor = clayMelt( map, vUv, texelColor, 0.0 );
+    #if defined( STANDARD ) && ! defined( USE_METALNESSMAP ) && __VERSION__ >= 300
+      // bare metal becomes painted clay below, and the scratches in its photograph, hidden by the shine until now, read as peeling paint
+      if ( metalness > 0.6 ) texelColor.rgb = mix( textureLod( map, vUv, 7.0 ).rgb, texelColor.rgb, 0.12 );
+    #endif
   #endif
   texelColor = mapTexelToLinear( texelColor );`);
   after("alphatest_fragment", `#ifdef CLAY_ON
@@ -150,7 +154,7 @@
         vec3 o = ( vec3( fpB, fract( fpB * 7.3 ), fract( fpB * 13.7 ) ) - 0.5 ) * 0.16;
         highp vec3 v = q - o; float r = max( length( v ), 1e-4 );
         float press = smoothstep( 0.17, 0.06, r );
-        slope += v / r * sin( r * 190.0 + 2.0 * clayNoise( vClay * 9.0 ).x ) * 0.16 * press * fade * ${f(K.print)};
+        slope += v / r * sin( r * 190.0 + 2.0 * clayNoise( vClay * 9.0 ).x ) * 0.16 * press * fade * ${f(K.print)} * ( 1.0 - 0.7 * clayBody );   // (faint on people: a whole ring on a cheek read as a scar)
       }
     }
     slope *= mix( 1.0, 0.10, clayBody );   // a person's vClay runs seven times as fast as metres, so a slope in it is seven times as steep; cloth and skin want it gentler still

@@ -51,8 +51,8 @@
   const VERT = "varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }";
 
   // ------------------------------------------------------------------ the main pass
-  const LAMPS = 10;
-  const FRAG = `#define LAMPS 10
+  const LAMPS = 14;
+  const FRAG = `#define LAMPS 14
 precision highp float;
 varying vec2 vUv;
 uniform sampler2D tDiffuse, tDepth, tAdapt;
@@ -200,11 +200,11 @@ void main() {
       for (int i = 0; i < LAMPS; i++) {
         if (i >= uLN) break;
         vec3 l = uL[i].xyz - P; float d2 = dot(l, l), dl = sqrt(d2); l /= dl;
-        // a lamp's shade throws it downwards and a little outwards (w > 0); a shopfront and its sign light the street all round (w < 0)
-        float lamp = step(0.0, uL[i].w), ca = dot(-l, uDownV), cone = mix(0.55, smoothstep(0.06, 0.50, ca) * mix(1.45, 1.0, ca), lamp);
+        // a lamp's shade throws it downwards and a little outwards (w > 0); a shop window lights the pavement and the road before it, and little of the wall above (w < 0)
+        float lamp = step(0.0, uL[i].w), ca = dot(-l, uDownV), cone = mix(mix(0.05, 0.50, smoothstep(-0.25, 0.55, ca)), smoothstep(0.06, 0.50, ca) * mix(1.45, 1.0, ca), lamp);
         float win = clamp(1.0 - d2 * d2 / 2.6e6, 0.0, 1.0);
         // the square law, scaled to 1 straight under a 7 m lamp; a shopfront is a wide window, so it eases off near the glass
-        float fall = mix(1.0 / (1.0 + d2 * 0.018), min(49.0 / (d2 + 6.0), 2.5), lamp);
+        float fall = mix(1.0 / (1.0 + d2 * 0.065), min(49.0 / (d2 + 6.0), 2.5), lamp);
         float e = abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.9 + 0.1, 0.0) * fall;
         if (e > 0.02 && float(i) < uShN && Nw.y > 0.8) e *= 1.0 - uShK * (1.0 - lampSeen(P, N, l, dl, hash(uv * uRes + float(i) * 3.7)));
         g += (lamp > 0.5 ? uLampCol : vec3(1.0, 0.80, 0.60)) * e;
@@ -397,7 +397,7 @@ void main() {
   function clamp01(x) { return x < 0 ? 0 : x > 1 ? 1 : x; }
   // the lamp heads nearest the camera, from a 60 m grid over the list buildStreetLights leaves in lampLook.list
   let grid = null, gridRev = -1;
-  const near = [];
+  const near = [], glow = [];
   function lamps(out, lit) {
     const list = typeof lampLook === "object" && lampLook.list;
     if (!list || !list.length) return 0;
@@ -413,14 +413,20 @@ void main() {
       const a = grid.get(i + "," + j); if (!a) continue;
       for (let n = 0; n < a.length; n++) { const p = a[n], d = Math.hypot(p[0] - cx, p[2] - cz); if (d < 75 && Math.abs(p[1] - cy) < 60) near.push([d, p]); }
     }
-    // shopfronts with their lights on
-    if (typeof shops === "object" && shops.list) for (let n = 0; n < shops.list.length; n++) {
-      const s = shops.list[n]; if (!s.door || s.vend) continue;
-      const d = Math.hypot(s.door[0] - cx, s.door[1] - cz);
-      if (d < 60) near.push([d, [s.door[0] + Math.sin(s.yaw || 0) * 2.2, (s.groundY || 0) + 3.1, s.door[1] + Math.cos(s.yaw || 0) * 2.2], -0.8]);
-    }
     near.sort((a, b) => a[0] - b[0]);
-    const n = Math.min(near.length, LAMPS);
+    // shopfronts with their lights on: the built fronts (game/shop-life.js) know where they glow; without them, the shops with a door
+    const cap = NG.level > 1 ? LAMPS : 8; glow.length = 0;
+    const add = (x, y, z, k) => { const d = Math.hypot(x - cx, z - cz); if (d < 60) glow.push([d, [x, y, z], -k]); };
+    if (window.ShopLife && ShopLife.lights) ShopLife.lights(cx, cz, 60, add);
+    else if (typeof shops === "object" && shops.list) for (let n = 0; n < shops.list.length; n++) {
+      const s = shops.list[n]; if (!s.door || s.vend) continue;
+      add(s.door[0] + Math.sin(s.yaw || 0) * 2.2, (s.groundY || 0) + 3.1, s.door[1] + Math.cos(s.yaw || 0) * 2.2, 0.8);
+    }
+    glow.sort((a, b) => a[0] - b[0]);
+    // street lamps first (the first few cast shadows), but a shopping street keeps most of the places for its windows
+    near.length = Math.min(near.length, Math.max(cap - glow.length, 5), cap);
+    for (let i = 0; i < glow.length && near.length < cap; i++) near.push(glow[i]);
+    const n = near.length;
     for (let i = 0; i < n; i++) {
       const p = near[i][1];
       v3.set(p[0], p[1], p[2]).applyMatrix4(camera.matrixWorldInverse);

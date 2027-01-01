@@ -75,12 +75,41 @@
       try {
         const sw = o.userData.propSwap, g = B.instanceProps(sw.type, sw.items);
         (o.parent || scene).add(g);
+        if (sw.items.length > 400 && o.isInstancedMesh && o.count === sw.items.length && !sw.items[0].colour && !sw.also) { ringProps(o, g, sw.items); o.userData.propSwapped = g; n += sw.items.length; continue; }
         o.visible = false; (sw.also || []).forEach(m => { m.visible = false; });
         o.userData.propSwapped = g; n += sw.items.length;
       } catch (e) { console.warn("[Shigoto] could not swap in detailed " + (o.userData.propSwap || {}).type + " props", e); }
     }
     if (n) console.log("[Shigoto] " + n + " street props drawn with the engine's detailed models");
   }
+  // A city has tens of thousands of these (46,000 aircon units in Tōkonto) and every one was drawn in full, every frame, twice with shadows:
+  // some sixty million triangles. Now the detailed ones are the ones near the camera, the plain boxes carry on from there, and past
+  // where a unit is a pixel or two there is nothing. Both are refilled when the camera has moved far enough to matter.
+  const rings = [], NEAR_M = 80, FAR_M = 650, STEP_M = 12;
+  function ringProps(box, g, items) {
+    const n = items.length, src = m => m.instanceMatrix.array.slice(0, n * 16);
+    const X = new Float32Array(n), Z = new Float32Array(n); items.forEach((it, i) => { X[i] = it.x; Z[i] = it.z; });
+    // (all parts of a unit share the one matrix)
+    rings.push({ box, parts: g.children.slice(), X, Z, n, boxM: src(box), partM: src(g.children[0]), at: null, scene });
+    ringTick(true);
+  }
+  function ringTick(force) {
+    if (!rings.length || typeof camera === "undefined" || !camera) return;
+    const cx = camera.position.x, cz = camera.position.z;
+    for (let k = rings.length - 1; k >= 0; k--) {
+      const R = rings[k]; if (R.scene !== scene) { rings.splice(k, 1); continue; }
+      if (!force && R.at && (cx - R.at[0]) ** 2 + (cz - R.at[1]) ** 2 < STEP_M * STEP_M) continue;
+      R.at = [cx, cz]; const N2 = NEAR_M * NEAR_M, F2 = FAR_M * FAR_M, near = []; let nb = 0; const ba = R.box.instanceMatrix.array;
+      for (let i = 0; i < R.n; i++) {
+        const d2 = (R.X[i] - cx) ** 2 + (R.Z[i] - cz) ** 2; if (d2 > F2) continue;
+        if (d2 < N2) near.push(i); else { const o = i * 16; for (let q = 0; q < 16; q++) ba[nb * 16 + q] = R.boxM[o + q]; nb++; }
+      }
+      const put = (im, c) => { im.count = c; im.visible = c > 0; const a = im.instanceMatrix; a.updateRange.offset = 0; a.updateRange.count = Math.max(16, c * 16); a.needsUpdate = true; };
+      put(R.box, nb);
+      for (const im of R.parts) { const a = im.instanceMatrix.array; near.forEach((i, j) => { const o = i * 16; for (let q = 0; q < 16; q++) a[j * 16 + q] = R.partM[o + q]; }); put(im, near.length); }
+    }
+  }
+  S.propRings = () => rings.map(R => ({ all: R.n, near: R.parts[0].count, far: R.box.count }));
   S.dressProps = () => S.engine && dressProps(S.engine);
   function savedWeather() { try { return localStorage.getItem("shigoto.weather"); } catch (e) { return null; } }
 
@@ -129,6 +158,7 @@
     gameTick(dt);
     if (typeof scene === "undefined" || !scene || !world || S.failed) return;
     if (scene !== S.scene && !S.starting) { start(); return; }
+    ringTick();
     const e = S.engine;
     if (!e || title.on) return;
     if (drive.car) _focus.copy(drive.car.pos); else if (player.placed) _focus.copy(player.pos); else _focus.copy(camera.position);

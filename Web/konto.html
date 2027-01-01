@@ -14810,6 +14810,7 @@ function streamFrame() {
   }
   STREAM.shown = shown; STREAM.hidden = STREAM.reg.length - shown;
   STREAM.tick = (STREAM.tick || 0) + 1;
+  if (STREAM.tick % 30 === 0) realCarLotTick();
   if (STREAM.tick % 2 === 0) detailTick();
 }
 
@@ -15370,7 +15371,10 @@ function applyPbrKit(m, kind, opts) {
 // Parked-car lots drawn as one InstancedMesh of boxes become real cars: a low-detail car model is loaded once and
 // each of its parts is instanced at every box's matrix (the box's own colour goes on the paint). The boxes stay
 // only until the model arrives, and stay hidden afterwards.
-const REAL_LOT = { p: null, url: "cars/low/hatch.glb" };
+const REAL_LOT = { p: null, url: "cars/low/hatch.glb", list: [] };
+function realCarLotTick() {
+  for (const l of REAL_LOT.list) { const c = camera.position, near = (c.x - l.x) ** 2 + (c.y - l.y) ** 2 + (c.z - l.z) ** 2 < 520 * 520; if (near === l.near) continue; l.near = near; l.boxes.visible = !near; l.parts.forEach(m => { m.visible = near; }); }
+}
 function realCarLot(boxes, groundY) {
   if (!boxes || !boxes.isInstancedMesh || typeof THREE.GLTFLoader !== "function") return;
   if (!REAL_LOT.p) REAL_LOT.p = new Promise(res => new THREE.GLTFLoader().load(REAL_LOT.url, res, undefined, () => res(null)));
@@ -15382,6 +15386,7 @@ function realCarLot(boxes, groundY) {
     const fit = new THREE.Matrix4().makeRotationY(turn).multiply(new THREE.Matrix4().makeScale(k, k, k))
       .multiply(new THREE.Matrix4().makeTranslation(-(box.min.x + box.max.x) / 2, -box.min.y, -(box.min.z + box.max.z) / 2));
     const n = boxes.count, M = new THREE.Matrix4(), part = new THREE.Matrix4(), c = new THREE.Color(), lift = new THREE.Matrix4().makeTranslation(0, -(groundY || 0.8), 0);
+    const parts = [];
     sc.traverse(o => {
       if (!o.isMesh) return;
       const mats = [].concat(o.material).map(m => {
@@ -15396,10 +15401,12 @@ function realCarLot(boxes, groundY) {
         boxes.getMatrixAt(i, M); M.multiply(lift).multiply(part); im.setMatrixAt(i, M);
         if (boxes.instanceColor) { boxes.getColorAt(i, c); im.setColorAt(i, [].concat(o.material).some(m => /^paint/.test(m.name || "")) ? c : c.setRGB(1, 1, 1)); }
       }
-      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true;
-      boxes.parent.add(im);
+      im.frustumCulled = false; im.castShadow = false; im.receiveShadow = true; im.visible = false;
+      boxes.parent.add(im); parts.push(im);
     });
-    boxes.visible = false;
+    // (an airport's whole car park, 420 cars in full, used to be drawn from the far side of the city; past half a kilometre it is boxes again)
+    boxes.updateWorldMatrix(true, false); boxes.getMatrixAt(n >> 1, M); M.premultiply(boxes.matrixWorld);
+    REAL_LOT.list = REAL_LOT.list.filter(l => l.scene === scene); REAL_LOT.list.push({ scene: scene, boxes: boxes, parts: parts, x: M.elements[12], y: M.elements[13], z: M.elements[14], near: null }); realCarLotTick();
   });
 }
 

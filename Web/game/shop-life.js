@@ -221,12 +221,14 @@
   }
 
   // ---- blocks: built near you, taken down behind you ---------------------------------------------------------------------------------------------
-  const plans = new Map(); let planned = false;
+  const plans = new Map(), shines = new Map(); let planned = false;
   function planAll() {
     if (planned || !world || !world.cities) return; planned = true;
     const put = q => { const k = Math.floor(q.x / CELL) + "," + Math.floor(q.z / CELL); (plans.get(k) || plans.set(k, []).get(k)).push(q); };
-    const cnt = {}; shops.list.forEach(s => { if (!M.hasFront(s)) return; const k = cnt[s.brand] = (cnt[s.brand] === undefined ? -1 : cnt[s.brand]) + 1; try { const q = brandPlan(s, k); if (q) put(q); } catch (e) { M.errors.push("brand " + e); } });
-    M.total = 0; world.cities.forEach(c => (c.shopFaces || c.retailWindows || []).forEach(q => { if (q.type !== 0 || q.h < 2.6) return; plan(q).forEach(put); })); plans.forEach(l => { M.total += l.length; });
+    // where the windows throw their light: one place for every ten metres of shops along a wall, two metres out over the pavement (game/nextgen.js)
+    const shine = (q, w) => { const n = Math.max(1, Math.round(w / 10)), sx = Math.sin(q.ry), sz = Math.cos(q.ry); for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * w / n, x = q.x + sz * u + sx * 2.2, z = q.z - sx * u + sz * 2.2, k = Math.floor(x / CELL) + "," + Math.floor(z / CELL); (shines.get(k) || shines.set(k, []).get(k)).push([x, q.y + 3.0, z, Math.min(0.8, 0.36 + 0.038 * w / n)]); } };
+    const cnt = {}; shops.list.forEach(s => { if (!M.hasFront(s)) return; const k = cnt[s.brand] = (cnt[s.brand] === undefined ? -1 : cnt[s.brand]) + 1; try { const q = brandPlan(s, k); if (q) { put(q); shine(q, q.w); } } catch (e) { M.errors.push("brand " + e); } });
+    M.total = 0; world.cities.forEach(c => (c.shopFaces || c.retailWindows || []).forEach(q => { if (q.type !== 0 || q.h < 2.6) return; const l = plan(q); l.forEach(put); if (l.length) shine({ x: q.x, y: l[0].y, z: q.z, ry: q.ry }, q.fw || q.w); })); plans.forEach(l => { M.total += l.length; });
   }
   // the materials only the street side needs: clear shop glass, lamplit paper, and lit goods and signs that come up as the light goes
   const own = {}, glow = [];
@@ -237,6 +239,7 @@
     if (m === "paper" || m === "backlit") { if (m === "backlit") q.emissive = new T.Color(1, 0.86, 0.66); const was = q.onBeforeCompile; q.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance *= vColor.rgb;\n#endif"); }; q.customProgramCacheKey = () => "shoplife-glow" + (was ? was.toString().length : 0); }
     return q;
   }
+  M.lights = (x, z, R, add) => { planAll(); for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) { const l = shines.get(i + "," + j); if (l) for (const s of l) add(s[0], s[1], s[2], s[3]); } };
   const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
   const night = () => { const h = typeof gameMinutes === "function" ? gameMinutes() / 60 : 12; return Math.max(0, Math.min(1, h < 12 ? (6.8 - h) / 1.2 : (h - 16.6) / 1.6)); };
   // a block in two parts: the fronts themselves, and (close to) what is in the windows and out on the pavement

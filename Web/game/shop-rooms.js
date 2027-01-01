@@ -683,7 +683,7 @@
     for (let i = 0; i < walkers; i++) {
       const w = { f: someone(false), x: 0, z: 0, yaw: 0, sp: 0.95 + Math.random() * 0.35, path: null, t: 1 + Math.random() * 9, seen: 0 };
       if (i < Math.min(R.queue.length, Math.ceil(walkers * 0.25))) { const q = R.queue[i]; Object.assign(w, { x: q.x, z: q.z, yaw: q.yaw, mode: "queue" }); R.line.push(w); put(R, w); pedPlay(w.f, "idle", 0); continue; }
-      const free = posts.filter(p => !p.by); if (free.length) { const p = free[Math.floor(Math.random() * free.length)]; p.by = w; w.post = p; w.x = p.x; w.z = p.z; w.yaw = p.yaw; w.mode = "look"; } else { w.x = (Math.random() - 0.5) * 2; w.z = R.D / 2 - 2.5; w.mode = "look"; }
+      const free = posts.filter(p => !p.by); if (free.length) { const p = free[Math.floor(Math.random() * free.length)]; p.by = w; w.post = p; w.x = p.x; w.z = p.z; w.yaw = p.yaw; w.mode = "look"; } else { w.x = (i % 2 ? 1 : -1) * (1.1 + 0.6 * Math.floor(i / 2)); w.z = R.D / 2 - 2.5; w.mode = "look"; if (!R.noExit) { w.away = 2 + i * 5 + Math.random() * 5; w.f.holder.visible = false; } }          // (nowhere to stand: still on their way, not in a heap inside the door you come in by)
       put(R, w); pedPlay(w.f, pose(w), 0);
     }
   }
@@ -707,7 +707,9 @@
       w.f.mixer.update(step);
       if (w.staff || w.sit) { w.t -= step; if (w.t <= 0) { w.t = 3 + Math.random() * 7; pedPlay(w.f, has(w.f, w.act[Math.floor(Math.random() * w.act.length)]), 0.6); } continue; }
       if (w.path && w.path.length) {
-        const q = w.path[0], dx = q[0] - w.x, dz = q[1] - w.z, d = Math.hypot(dx, dz), mv = Math.min(d, w.sp * step), nx = d > 1e-4 ? w.x + dx / d * mv : w.x, nz = d > 1e-4 ? w.z + dz / d * mv : w.z;
+        const q = w.path[0], dx = q[0] - w.x, dz = q[1] - w.z, d = Math.hypot(dx, dz), mv = Math.min(d, w.sp * step); let nx = d > 1e-4 ? w.x + dx / d * mv : w.x, nz = d > 1e-4 ? w.z + dz / d * mv : w.z;
+        // they step round each other (not at the very end of a walk: the place they are going to is theirs)
+        if (d > 0.7) for (const o of R.folk) { if (o === w || o.sit || o.away > 0 || o.x === undefined) continue; const ex = nx - o.x, ez = nz - o.z, e = Math.hypot(ex, ez); if (e > 0.56 || e < 1e-3) continue; const k = (0.56 - e) * Math.min(1, step * 7) / e, sx = nx + ex * k - ez * k * 0.8, sz = nz + ez * k + ex * k * 0.8; if (!inBlocked(R, sx, sz, 0.24)) { nx = sx; nz = sz; } }
         if (Math.hypot(nx - px, nz - pz) < 0.62 && Math.hypot(nx - px, nz - pz) < Math.hypot(w.x - px, w.z - pz)) { w.held = (w.held || 0) + step; if (w.f.clip !== "idle") pedPlay(w.f, "idle", 0.2); if (w.held > 2.5) { w.held = 0; if (w.mode === "queue") R.line = R.line.filter(o => o !== w); w.path = null; w.mode = "look"; w.t = 0.5; } continue; }
         if (w.f.clip !== "walk") pedPlay(w.f, "walk", 0.2, w.sp / 1.4); w.held = 0; w.x = nx; w.z = nz; if (d > 0.02) { let a = Math.atan2(dx, dz) - w.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); w.yaw += a * Math.min(1, step * 9); }
         if (d - mv < 0.06) w.path.shift();
