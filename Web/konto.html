@@ -7830,6 +7830,14 @@ function cullAsChunk(mesh, bb, pad) {
   mesh.frustumCulled = true;
   return mesh;
 }
+function facadeRoofMaterial(kind) {
+  const roof = gfx.high
+    ? new THREE.MeshStandardMaterial({ map: roofTexture(kind), roughness: 0.86, metalness: 0.06, envMap: gfx.env || null, envMapIntensity: 0.3 })
+    : new THREE.MeshLambertMaterial({ map: roofTexture(kind) });
+  roof.map.repeat.set(2, 2);
+  addRelief(roof, 2.4);
+  return roof;
+}
 function facadeMaterials(style) {
   if (facadeCache[style]) return facadeCache[style];
   if(style==='deck'||style==='highway'){
@@ -7873,12 +7881,7 @@ function facadeMaterials(style) {
   if (!glassy) addRelief(side, style === "machiya" || style === "coast" ? 2.6 : 1.9);
   facadePhoto(side, style, spec);
   if(!gameSet.drawnFacades && window.SalaryRealism) SalaryRealism.facade(side,style,spec);
-  const roof = gfx.high
-    ? new THREE.MeshStandardMaterial({ map: roofTexture(spec.roof), roughness: 0.86, metalness: 0.06,
-                                       envMap: gfx.env || null, envMapIntensity: 0.3 })
-    : new THREE.MeshLambertMaterial({ map: roofTexture(spec.roof) });
-  roof.map.repeat.set(2, 2);
-  addRelief(roof, 2.4);
+  const roof = facadeRoofMaterial(spec.roof);
   const base = gfx.high
     ? pbrMat("metal", 0x5d5a55, { roughness: 0.9, metalness: 0.0 })
     : pbrMat("paint", 0x5d5a55);
@@ -10432,7 +10435,7 @@ function buildScene(w) {
           boxes.push({
             c: p.centre, size: [size[0] * lerp(0.55, 0.78, r2), size[1] * lerp(0.55, 0.78, r2)],
             yaw: p.yaw, y: p.groundY + top, h: top * lerp(0.18, 0.42, r),
-            style: facadeStyleFor(p.kind, region), landmark: p.kind === "landmark"
+            style: facadeStyleFor(p.kind, region), landmark: p.kind === "landmark", tier: 2
           });
         }
       }
@@ -10536,13 +10539,15 @@ function buildScene(w) {
     clearOverlaps(city, boxes);
     groundBoxes(w, boxes);
     finishShops(boxes);
+    const EX = window.EXTERIORS && EXTERIORS.on ? EXTERIORS : null;      // designed walls (game/exteriors.js) for the city styles
+    if (EX) EX.prepare(boxes);
     detailRegister(boxes);
     if (boxes.length) {
       // Group by facade so each style can carry its own texture, and keep the
       // footprints for the character to bump into.
       const byStyle = {};
       boxes.forEach(b => {
-        const st = b.style || "office";
+        const st = EX && EX.covers(b) ? "exterior" : b.style || "office";
         (byStyle[st] || (byStyle[st] = [])).push(b);
         if (!b.deck || b.pier) solids.push(b);
       });
@@ -10550,7 +10555,7 @@ function buildScene(w) {
       // One instanced mesh per style per 512 m square (and the tall towers apart from the rest), instead of one for the whole city, so the streamer
       // can switch off what is too far away to matter and the camera can skip what is behind it.
       Object.keys(byStyle).forEach(style => {
-        const set = facadeMaterials(style);
+        const ex = style === "exterior", set = ex ? EX.materials() : facadeMaterials(style);
         const buckets = {};
         byStyle[style].forEach(b => {
           const tower = !b.deck && b.h >= 60;
@@ -10576,6 +10581,7 @@ function buildScene(w) {
           inst.setMatrixAt(i, m);
           const reach = Math.hypot(b.size[0], b.size[1]) * 0.5;
           bb.x0 = Math.min(bb.x0, b.c[0] - reach); bb.x1 = Math.max(bb.x1, b.c[0] + reach); bb.z0 = Math.min(bb.z0, b.c[1] - reach); bb.z1 = Math.max(bb.z1, b.c[1] + reach); bb.y1 = Math.max(bb.y1, b.y + b.h); bb.y0 = Math.min(bb.y0, b.y);
+          if (ex) return;                                   // (its bays, storeys and colours travel in attributes of their own)
           // Whole bays only: a window sliced in half at a corner reads as a bug.
           tiles[i * 3] = Math.max(1, Math.round(b.size[0] / set.spec.cell[0]));
           tiles[i * 3 + 1] = Math.max(1, Math.round(b.size[1] / set.spec.cell[0]));
@@ -10587,7 +10593,7 @@ function buildScene(w) {
           }
           inst.setColorAt(i, col);
         });
-        geo.setAttribute("aTile", new THREE.InstancedBufferAttribute(tiles, 3));
+        if (ex) EX.attributes(geo, list); else geo.setAttribute("aTile", new THREE.InstancedBufferAttribute(tiles, 3));
         inst.instanceMatrix.needsUpdate = true;
         if (inst.instanceColor) inst.instanceColor.needsUpdate = true;
         // The chunk's own bounds, in world space (the mesh sits at the origin), so the camera AND the sun's shadow camera skip it when it is
@@ -10596,7 +10602,7 @@ function buildScene(w) {
         inst.castShadow = true;
         inst.receiveShadow = true;
         root.add(inst);
-        streamAdd(inst, bb, buckets[key].tower && style === "glass" ? STREAM.tower : STREAM.low);
+        streamAdd(inst, bb, buckets[key].tower && (ex || style === "glass") ? STREAM.tower : STREAM.low);
         });
       });
       addGableRoofs(root, boxes);
@@ -14939,6 +14945,7 @@ function dbMesh(B, mat) {
 function hash2(a, b) { let h = (a * 374761393 + b * 668265263) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return (h ^ (h >>> 16)) >>> 0; }
 function buildingDetail(b) {
   if (b.house && window.KONTO_HOUSES && KONTO_HOUSES.on) return KONTO_HOUSES.build(b, { hi: gfx.high, env: gfx.env || null, night: nightMats, nightLit: nightState.lit });
+  if (window.EXTERIORS && EXTERIORS.covers(b)) return EXTERIORS.build(b);
   const st = DET_STYLE[b.style] || DET_STYLE.office, hi = hash2(Math.round(b.c[0]), Math.round(b.c[1]));
   const W = b.size[0], D = b.size[1], H = b.h, S = dbNew(), G = dbNew(), L = dbNew();
   const tone = 0.93 + (hi % 100) / 100 * 0.14, wall = st.wall.map(v => clamp01(v * tone)), shade = (c, k) => c.map(v => v * k);
@@ -15048,8 +15055,9 @@ function detailRegister(boxes) {
       return;
     }
     if (b.house) delete b.house;
-    if (b.deck || b.shopRef || b.shoulder || b.plantFor || b.landmark || b.h < 4 || b.h > 70 || Math.min(b.size[0], b.size[1]) < 5 || b.pitch) return;
-    if (b.style === "glass" || b.style === "deck") return;
+    const ex = window.EXTERIORS && EXTERIORS.covers(b);
+    if (b.deck || b.shopRef || b.shoulder || b.plantFor || b.landmark || b.h < 4 || (b.h > 70 && !ex) || Math.min(b.size[0], b.size[1]) < 5 || b.pitch) return;
+    if ((b.style === "glass" && !ex) || b.style === "deck") return;
     const k = Math.floor(b.c[0] / 128) + "," + Math.floor(b.c[1] / 128);
     let c = DETAIL.cells.get(k); if (!c) DETAIL.cells.set(k, c = []);
     c.push(b);
@@ -15065,6 +15073,7 @@ function detailRoof(b, show) {
 function detailTick() {
   const cam = camera.position, reach = STREAM.on ? ((title && title.on) || player.mode !== "walk" || flight.active || (chute.active && chute.state === "fall") ? 0 : (drive.car ? 0.8 : 1)) : 0, R = STREAM.detail * reach;
   const keep = PERSIST.keep && PERSIST.detail;
+  if (window.EXTERIORS) EXTERIORS.tick(R);
   // Out of range: with the persistence engine on, the building is only hidden and stays built (back in range it is shown again, nothing is
   // rebuilt); without it, it is taken apart as before.
   DETAIL.active.forEach((g, b) => { if (!R || Math.hypot(b.c[0] - cam.x, b.c[1] - cam.z) > R * 1.3 + Math.max(b.size[0], b.size[1])) { if (keep && keep.has(b)) g.visible = false; else { scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); } DETAIL.active.delete(b); detailRoof(b, true); } });
@@ -21124,7 +21133,9 @@ function buildFacadeDressing(city, root, boxes) {
     const st = b.style, r = k => rnd(Math.round(b.c[0] * 3) + bi, Math.round(b.c[1] * 3), 7700 + k);
     if (st !== "office" && st !== "shop" && st !== "flats" && st !== "civic" && st !== "glass") return;
     const faces = openFaces(b); if (!faces.length) return;
-    const f = faces[Math.floor(r(1) * faces.length)];
+    const X = window.EXTERIORS && EXTERIORS.on ? b.ex : null;        // the building's design, if it has one: signs and units line up with its floors
+    let f = faces[Math.floor(r(1) * faces.length)];
+    if (X) { const g = [[0, 1], [0, -1], [1, 0], [-1, 0]][X.front]; if (faces.some(q => q[0] === g[0] && q[1] === g[1])) f = g; }
     const W = f[0] ? b.size[1] : b.size[0], half = (f[0] ? b.size[0] : b.size[1]) / 2;     // along the face, and out to it
     const L = (u, v) => f[0] ? fromRectLocal(f[0] * v, u, b.c[0], b.c[1], b.yaw) : fromRectLocal(u, f[1] * v, b.c[0], b.c[1], b.yaw);
     const ryFace = yr(b) + (f[0] ? (f[0] > 0 ? Math.PI / 2 : -Math.PI / 2) : (f[1] > 0 ? 0 : Math.PI));   // a plane facing out of this face
@@ -21136,8 +21147,8 @@ function buildFacadeDressing(city, root, boxes) {
       const type=st==='shop'?0:st==='flats'?2:1;
       // every open side of a shop building is a row of shops (built close to you by game/shop-life.js)
       if(type===0)faces.forEach(g=>{const gw=g[0]?b.size[1]:b.size[0],gh=(g[0]?b.size[0]:b.size[1])/2;if(gw<5)return;const p=g[0]?fromRectLocal(g[0]*(gh+.09),0,b.c[0],b.c[1],b.yaw):fromRectLocal(0,g[1]*(gh+.09),b.c[0],b.c[1],b.yaw);shopFaces.push({x:p[0],y:b.y+1.85,z:p[1],ry:yr(b)+(g[0]?(g[0]>0?Math.PI/2:-Math.PI/2):(g[1]>0?0:Math.PI)),w:Math.min(6.6,gw-2),fw:gw,h:2.7,type:0});});
-      retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),fw:W,h:2.7,theme:Math.floor(r(91)*6),type});
-      if(!lean&&b.h>10&&st!=='shop')retailWindows.push({x:q[0],y:b.y+5.1,z:q[1],ry:ryFace,w:Math.min(5.4,W-2),h:2.4,theme:4,type});
+      if(!X||type===0)retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),fw:W,h:2.7,theme:Math.floor(r(91)*6),type});
+      if(!X&&!lean&&b.h>10&&st!=='shop')retailWindows.push({x:q[0],y:b.y+5.1,z:q[1],ry:ryFace,w:Math.min(5.4,W-2),h:2.4,theme:4,type});
     }
     // a vertical signboard at a corner of the face, standing out from it
     if ((st === "office" || st === "shop" || st === "flats") && b.h >= 11 && b.h <= 70 && W > 7 && r(2) < (lean ? 0.36 : 0.8)) {
@@ -21146,7 +21157,7 @@ function buildFacadeDressing(city, root, boxes) {
       if (faces.length > 1 && r(5) < 0.35 && W > 14) { const q2 = L(-u, half + 0.75); signs.push({ v: Math.floor(r(6) * NSIGN), x: q2[0], y: b.y + 3.6 + hS * 0.4, z: q2[1], ry: ryFace, h: hS * 0.8 }); }
     }
     // balconies on the apartment blocks, on the open face
-    if (st === "flats" && !lean && W > 6) {
+    if (st === "flats" && !X && !lean && W > 6) {       // (a designed block has its own)
       const floors = Math.floor((b.h - 1.5) / 2.9);
       for (let fl = 1; fl < floors; fl++) {
         const y = b.y + fl * 2.9, q = L(0, half + 0.55), qr = L(0, half + 1.08);
@@ -21162,18 +21173,19 @@ function buildFacadeDressing(city, root, boxes) {
     }
     // the outdoor units of a Kanda office wall: one bolted under a window here and there on every floor, and a drain pipe down the side
     if ((st === "office" || st === "shop") && b.h >= 9 && b.h <= 80 && W > 6) {
-      const floors = Math.floor((b.h - 4) / 3.6), bays = Math.max(1, Math.floor(W / 3.4)), share = lean ? 0.08 : 0.2;
+      const floors = X ? (X.kind ? 0 : X.n) : Math.floor((b.h - 4) / 3.6), bays = X ? 0 : Math.max(1, Math.floor(W / 3.4)), share = lean ? 0.08 : X ? 0.1 : 0.2;
       for (const fc of faces) {
         const Wf = fc[0] ? b.size[1] : b.size[0], hf = (fc[0] ? b.size[0] : b.size[1]) / 2;
         const Lf = (u, v) => fc[0] ? fromRectLocal(fc[0] * v, u, b.c[0], b.c[1], b.yaw) : fromRectLocal(u, fc[1] * v, b.c[0], b.c[1], b.yaw);
         const ryF = yr(b) + (fc[0] ? (fc[0] > 0 ? Math.PI / 2 : -Math.PI / 2) : (fc[1] > 0 ? 0 : Math.PI));
         const fk = (fc[0] + 2) * 5 + fc[1] + 2;
-        for (let fl = 1; fl <= floors; fl++) for (let k = 0; k < bays; k++) {
+        const side = fc[0] ? (fc[0] > 0 ? 2 : 3) : fc[1] > 0 ? 0 : 1, nb = X ? (X.open[side] === 1 ? (fc[0] ? X.nD : X.nW) : 0) : bays;
+        for (let fl = 1; fl <= floors; fl++) for (let k = 0; k < nb; k++) {
           if (r(100 + fk * 997 + fl * 31 + k) > share) continue;
-          const uu = (k + 0.5) / bays * Wf - Wf / 2 + 0.6, qa = Lf(uu, hf + 0.2);
-          acs.push({ x: qa[0], y: b.y + 4 + (fl - 1) * 3.6 + 0.2, z: qa[1], ry: ryF });
+          const uu = (k + 0.5) / nb * Wf - Wf / 2 + (X ? 0 : 0.6), qa = Lf(uu, hf + (X ? X.proud + 0.17 : 0.2));
+          acs.push({ x: qa[0], y: X ? b.y + X.gh + (fl - 1 + X.sill) * X.fh - 0.4 : b.y + 4 + (fl - 1) * 3.6 + 0.2, z: qa[1], ry: ryF });
         }
-        if (r(90 + fk) < 0.5) { const qp = Lf((r(91 + fk) < 0.5 ? -1 : 1) * (Wf / 2 - 0.25), hf + 0.08); pipes.push({ x: qp[0], y: b.y + b.h / 2, z: qp[1], ry: ryF, h: b.h }); }
+        if (r(90 + fk) < 0.5) { const qp = Lf((r(91 + fk) < 0.5 ? -1 : 1) * (Wf / 2 - 0.25), hf + (X ? X.proud + 0.06 : 0.08)); pipes.push({ x: qp[0], y: b.y + b.h / 2, z: qp[1], ry: ryF, h: b.h }); }
       }
     }
     // on the roof: a water tank, now and then a billboard
@@ -46995,6 +47007,7 @@ radioLoadMusic();
 <script src="game/lib/meshopt_decoder.js"></script>
 <script src="game/foundry-hook.js"></script>
 <script src="game/interiors-hook.js"></script>
+<script src="game/exteriors.js"></script>
 <script src="game/station-mall.js"></script>
 <script src="game/shop-rooms.js"></script>
 <script src="game/shop-life.js"></script>
