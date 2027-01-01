@@ -26,7 +26,7 @@
     k: {
       smooth: 6.4,      // texels (as a power of two) left across a colour map once it is smoothed: 2^6.4 = 84
       keepLo: 0.05, keepHi: 0.24, grain: 0.18,   // differences under keepLo are grain (this much is left), over keepHi are drawing (all kept)
-      pigment: 1.28, floor: 0.014, marble: 0.14,
+      pigment: 1.28, floor: 0.014, marble: 0.09,
       dent: 1.5, print: 1.0, photoRelief: 0.5,
       matte: 0.84, matteK: 0.72, metal: 0.25,
       wrap: 0.16, rim: 0.30
@@ -145,6 +145,8 @@
     fade = 1.0 - smoothstep( 0.03, 0.12, foot );
     if ( fade > 0.0 ) slope += clayNoise( vClay * 5.5 + 31.7 ).yzw * 0.034 * fade;  // thumbs
     slope *= ${f(K.dent)};
+    // streets, pavements and floors were rolled, not thumbed: seen at a low angle the dents ran together into streaks like drifting smoke
+    slope *= mix( 1.0, 0.3, smoothstep( 0.90, 0.98, dot( normal, normalize( ( viewMatrix * vec4( 0.0, 1.0, 0.0, 0.0 ) ).xyz ) ) ) );
     fade = 1.0 - smoothstep( 0.0035, 0.011, foot );
     if ( fade > 0.0 ) {
       // a fingerprint here and there: rings about a point inside a cell, pressed into a soft oval
@@ -174,6 +176,7 @@
   {
     // under 0.2 is glass, a puddle or a wet road: glazed, and left nearly alone
     float glaze = 1.0 - smoothstep( 0.14, 0.30, roughnessFactor );
+    glaze *= 1.0 - smoothstep( 0.5, 0.7, metalnessFactor );   // (not polished metal: its roughness map straddles the line, and window frames came out half mirror, half paint, like peeling)
     roughnessFactor = mix( mix( roughnessFactor, ${f(K.matte)}, ${f(K.matteK)} ), max( roughnessFactor, 0.07 ), glaze );
     metalnessFactor *= mix( ${f(K.metal)}, 1.0, glaze * 0.5 );
   }

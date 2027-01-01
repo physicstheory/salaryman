@@ -5,9 +5,17 @@ const T=THREE,loads=new Map(),state={loaded:[],failed:[]};
 function tier(){return typeof gfx==='undefined'?'high':gfx.tier;}
 function size(){return tier()==='low'?512:tier()==='ultra'?2048:1024;}
 function image(name){if(!loads.has(name))loads.set(name,new Promise(resolve=>{const im=new Image();im.onload=()=>{state.loaded.push(name);resolve(im);};im.onerror=()=>{state.failed.push(name);resolve(null);};im.src='art/realism/'+name+(tier()==='low'?'-low':'')+'.jpg';}));return loads.get(name);}
-function canvasMap(im,spec,srgb,base){const n=size(),c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');
+// A photograph of concrete is lighter here and darker there; laid again every few metres along an expressway those patches became a plaid.
+// This evens them out (each spot is measured against its own surroundings) and keeps the grain and the board marks.
+function even(im){if(im._even)return im._even;try{const n=512,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');g.drawImage(im,0,0,n,n);
+  const q=9,lc=document.createElement('canvas');lc.width=lc.height=q;const d=g.getImageData(0,0,n,n),a=d.data,B=n/q,sum=new Float32Array(q*q),cnt=new Float32Array(q*q);let mean=0;
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const i=(y*n+x)*4,l=(a[i]+a[i+1]+a[i+2])/3,k=Math.floor(y/B)*q+Math.floor(x/B);sum[k]+=l;cnt[k]++;mean+=l;}mean/=n*n;for(let k=0;k<q*q;k++)sum[k]/=cnt[k];
+  const at=(i,j)=>sum[((j+q)%q)*q+(i+q)%q];
+  for(let y=0;y<n;y++)for(let x=0;x<n;x++){const u=x/B-.5,v=y/B-.5,i=Math.floor(u),j=Math.floor(v),f=u-i,h=v-j,l=(at(i,j)*(1-f)+at(i+1,j)*f)*(1-h)+(at(i,j+1)*(1-f)+at(i+1,j+1)*f)*h,k=Math.min(2,mean/Math.max(l,8)),o=(y*n+x)*4;a[o]=Math.min(255,a[o]*k);a[o+1]=Math.min(255,a[o+1]*k);a[o+2]=Math.min(255,a[o+2]*k);}
+  g.putImageData(d,0,0);return im._even=c;}catch(e){return im;}}
+function canvasMap(im,spec,srgb,base){const ph=srgb&&kindOf(im)==='concrete'?even(im):im,n=size(),c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d');
   const nx=Math.max(1,Math.round(spec.cell[0]/4)),ny=Math.max(1,Math.round(spec.cell[1]/4));
-  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)g.drawImage(im,x*n/nx,y*n/ny,n/nx+1,n/ny+1);
+  for(let y=0;y<ny;y++)for(let x=0;x<nx;x++)g.drawImage(ph,x*n/nx,y*n/ny,n/nx+1,n/ny+1);
   if(base){g.globalCompositeOperation='multiply';g.globalAlpha=.90;g.drawImage(base,0,0,n,n);}
   if(srgb&&TARGET[kindOf(im)])level(g,n,TARGET[kindOf(im)]);
   const t=new T.CanvasTexture(c);t.encoding=srgb?T.sRGBEncoding:T.LinearEncoding;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=tier()==='low'?2:4;return t;
