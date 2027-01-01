@@ -30,7 +30,7 @@
   const sys = new SHIGOTO.RagdollSystem({
     THREE: THREE,
     ground: (x, z, refY) => {
-      try { return world.walkY ? world.walkY(x, z, refY) : world.surfaceY(x, z); } catch (e) { return 0; }
+      try { return world.footY(x, z, refY); } catch (e) { return 0; }
     },
     blocked: (x, z, r, y) => { try { return insideBuilding(x, z, r, y); } catch (e) { return false; } },
     // tarmac and paving grip clothes harder than grass and dirt do
@@ -106,7 +106,7 @@
       player.obj.position.set(o.pos.x, o.pos.y - 0.9, o.pos.z);
       const hp = hipsOf(player.obj);
       if (hp) player.obj.position.add(new V3(o.pos.x - hp.x, o.pos.y - hp.y, o.pos.z - hp.z));
-      player.pos.set(o.pos.x, world.walkY(o.pos.x, o.pos.z, o.pos.y), o.pos.z);
+      player.pos.set(o.pos.x, world.footY(o.pos.x, o.pos.z, o.pos.y), o.pos.z);
     }
     player.obj.updateMatrixWorld(true);
     const rd = sys.spawn(player.obj, {
@@ -147,7 +147,7 @@
     if (!S.seiko) return origKnockdown(dt);
     player.down = 999;
     sys.pelvis(S.seiko.rd, _p);
-    player.pos.set(_p.x, world.walkY(_p.x, _p.z, _p.y + 0.4), _p.z);
+    player.pos.set(_p.x, world.footY(_p.x, _p.z, _p.y + 0.4), _p.z);
     const head = _p.clone(); head.y += 0.35;
     const dir = new V3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     const want = head.clone().sub(dir.multiplyScalar(5.4));

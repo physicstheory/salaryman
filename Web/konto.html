@@ -3899,6 +3899,62 @@ function makeWorld(seed, report) {
     }
     return world.surfaceY(px, pz, refY);
   };
+  // The streets are drawn over that ground: the tarmac six centimetres up, the footway twenty, and more where a road is levelled across a
+  // slope. Anyone who stood on surfaceY was in the pavement to the shins. So the builder hands over every piece it lays (paveAdd) and
+  // footY answers with what is drawn under a pair of shoes. Pieces are kept as their four corners, filed in eight-metre squares.
+  world.pave = [];
+  world.paveAdd = pos => {
+    const n = (pos.length / 18) | 0; if (!n) return;
+    const q = new Float32Array(n * 12);
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (let i = 0; i < n; i++) [0, 1, 2, 5].forEach((v, k) => {              // (a quad is laid as corners 0 1 2, 0 2 3)
+      const s = i * 18 + v * 3, x = pos[s], z = pos[s + 2];
+      q[i * 12 + k * 3] = x; q[i * 12 + k * 3 + 1] = pos[s + 1]; q[i * 12 + k * 3 + 2] = z;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (z < z0) z0 = z; if (z > z1) z1 = z;
+    });
+    const C = 8, w = Math.floor((x1 - x0) / C) + 1, h = Math.floor((z1 - z0) / C) + 1, start = new Int32Array(w * h + 1);
+    const cells = (i, f) => {
+      const o = i * 12, ax = Math.min(q[o], q[o + 3], q[o + 6], q[o + 9]), bx = Math.max(q[o], q[o + 3], q[o + 6], q[o + 9]), az = Math.min(q[o + 2], q[o + 5], q[o + 8], q[o + 11]), bz = Math.max(q[o + 2], q[o + 5], q[o + 8], q[o + 11]);
+      for (let cz = Math.floor((az - z0) / C); cz <= Math.floor((bz - z0) / C); cz++) for (let cx = Math.floor((ax - x0) / C); cx <= Math.floor((bx - x0) / C); cx++) f(cz * w + cx);
+    };
+    for (let i = 0; i < n; i++) cells(i, c => { start[c + 1]++; });
+    for (let c = 0; c < w * h; c++) start[c + 1] += start[c];
+    const ids = new Int32Array(start[w * h]), at = start.slice();
+    for (let i = 0; i < n; i++) cells(i, c => { ids[at[c]++] = i; });
+    world.pave.push({ q: q, x0: x0, z0: z0, x1: x1, z1: z1, w: w, C: C, start: start, ids: ids });
+  };
+  world.paveY = (px, pz) => {
+    let best = null;
+    for (const P of world.pave) {
+      if (px < P.x0 || px > P.x1 || pz < P.z0 || pz > P.z1) continue;
+      const c = Math.floor((pz - P.z0) / P.C) * P.w + Math.floor((px - P.x0) / P.C), q = P.q;
+      for (let k = P.start[c]; k < P.start[c + 1]; k++) for (let t = 0; t < 2; t++) {
+        const o = P.ids[k] * 12, a = o, b = o + (t ? 6 : 3), d = o + (t ? 9 : 6);
+        const ux = q[b] - q[a], uz = q[b + 2] - q[a + 2], vx = q[d] - q[a], vz = q[d + 2] - q[a + 2], den = ux * vz - vx * uz;
+        if (Math.abs(den) < 1e-9) continue;
+        const wx = px - q[a], wz = pz - q[a + 2], s = (wx * vz - vx * wz) / den, r = (ux * wz - wx * uz) / den;
+        if (s < -1e-4 || r < -1e-4 || s + r > 1.0001) continue;
+        const y = q[a + 1] + s * (q[b + 1] - q[a + 1]) + r * (q[d + 1] - q[a + 1]);
+        if (best === null || y > best) best = y;
+      }
+    }
+    return best;
+  };
+  // Where a person's feet go: a platform or a deck if they are on one, else the top of whatever is drawn on the ground.
+  world.footY = (px, pz, refY) => {
+    const y = refY === undefined ? world.surfaceY(px, pz) : world.walkY(px, pz, refY);
+    if (refY !== undefined && world.walkOn) return y;
+    const p = world.paveY(px, pz);
+    return p !== null && p > y ? p : y;
+  };
+  // The same for the vehicle he is driving. Its physics wants a ground without kerbs in it, so the height of the street over the soil is one
+  // number for the whole machine, eased from frame to frame (rideTick), and added to whatever walkY says under each wheel.
+  world.rideLift = 0;
+  world.rideTick = (px, pz, refY, dt) => {
+    const y = world.walkY(px, pz, refY), p = world.walkOn ? null : world.paveY(px, pz);
+    world.rideLift += ((p !== null && p > y ? p - y : 0) - world.rideLift) * (1 - Math.exp(-10 * dt));
+  };
+  world.rideY = (px, pz, refY) => { const y = world.walkY(px, pz, refY); return world.walkOn ? y : y + world.rideLift; };
   world.surfaceY = (px, pz, refY) => {
     const deck = world.bridgeY(px, pz, refY);
     if (deck !== null) return deck;
@@ -10942,7 +10998,7 @@ function placeSeiko(pos) {
   if (!player.obj) return;
   DETAIL.rush = 40;
   player.pos.copy(pos);
-  player.pos.y = world.surfaceY(player.pos.x, player.pos.z);
+  player.pos.y = world.footY(player.pos.x, player.pos.z);
   player.obj.position.copy(player.pos);
   player.speed = 0;
 }
@@ -11039,7 +11095,11 @@ function updateWalk(dt) {
     if (!tryStep(dx, dz, 0.45)) { if (!tryStep(dx, 0, 0.45)) tryStep(0, dz, 0.45); }
   }
   // (a room with floors - a station building - keeps the height of the floor, stair or escalator you are on: game/station-mall.js)
-  player.pos.y = interior.active ? interior.floorY + ((interior.room && interior.room.curY) || 0) : world.walkY(player.pos.x, player.pos.z, player.pos.y);
+  if (interior.active) player.pos.y = interior.floorY + ((interior.room && interior.room.curY) || 0);
+  else {
+    const fy = world.footY(player.pos.x, player.pos.z, player.pos.y), dy = fy - player.pos.y;
+    player.pos.y = Math.abs(dy) < 0.45 ? player.pos.y + dy * (1 - Math.exp(-16 * dt)) : fy;      // a kerb is a step up, not a jump
+  }
   player.onWalk = interior.active ? false : world.walkOn;
 
   // Turn toward where he is going, by the shorter way round.
@@ -13375,7 +13435,7 @@ function updateParking(dt) {
     const ki = CAR_KINDS.findIndex(k => k.name === name);
     if (ki < 0) continue;
     const kind = CAR_KINDS[ki], pal = PAINT[kind.palette || "common"] || PAINT.common;
-    const rec = { kind: ki, pos: new THREE.Vector3(b.x, b.y !== undefined ? b.y : world.surfaceY(b.x, b.z) + 0.04, b.z), yaw: b.yaw,
+    const rec = { kind: ki, pos: new THREE.Vector3(b.x, b.y !== undefined ? b.y : world.footY(b.x, b.z) + 0.04, b.z), yaw: b.yaw,
                   colour: (kind.colour || pal[Math.floor(b.kind * 997) % pal.length]).slice(), uv: [0, 0], scenery: true, bay: b, garage: b.garage || null };
     b.spawned = rec; drive.parked.push(rec); live++;
   }
@@ -16200,6 +16260,7 @@ function buildRoadSurfaces(w, city, root) {
     });
   }
 
+  world.paveAdd(road.pos); world.paveAdd(walk.pos);
   mesh(road, asphaltTexture(), 13.0, 0.9);
   mesh(walk, pavingTexture(), 4.2, 0.86);
   if (kerb.pos.length) {
@@ -18551,7 +18612,7 @@ function sampleLane(lane, s) {
   let py = a[1] + (b[1] - a[1]) * t;
   // A road lane that ends on a steep cut can sit well above the ground it
   // meets; a car there would drive along in mid air. Never let one float.
-  if (lane.road !== undefined && !lane.elevated) py = world.surfaceY(px, pz) + 0.06;
+  if (lane.road !== undefined && !lane.elevated) py = Math.max(world.surfaceY(px, pz) + 0.06, world.footY(px, pz) + 0.02);   // on the tarmac as it is drawn
   return {
     x: px, y: py, z: pz,
     yaw: Math.atan2(b[0] - a[0], b[2] - a[2]),
@@ -36855,7 +36916,7 @@ function emergencyDispatch(svc) {
     const st = dispatchFreeStart();
     if (!st) return { ok: false, msg: "We cannot find a way to you from here. Get to a road or a town, then call again. 道路に出てから、もう一度お電話ください。" };
     u.free = true; u.colour = kind.colour.slice();
-    u.pos = new THREE.Vector3(st.x, world.surfaceY(st.x, st.z) + 0.04, st.z);
+    u.pos = new THREE.Vector3(st.x, world.footY(st.x, st.z) + 0.04, st.z);
     u.yaw = Math.atan2(player.pos.x - st.x, player.pos.z - st.z); u.v = 0;
     eta = Math.hypot(player.pos.x - st.x, player.pos.z - st.z) / (u.vmax * 0.7);
   }
@@ -36953,7 +37014,7 @@ function updateDispatch(dt) {
         u.v = Math.min(14, u.v + 3 * dt);
         u.pos.x -= Math.sin(u.yaw) * u.v * dt; u.pos.z -= Math.cos(u.yaw) * u.v * dt;
       }
-      u.pos.y = world.surfaceY(u.pos.x, u.pos.z) + 0.04;
+      u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04;
       if (u.state === "leaving") { u.t2 = (u.t2 || 0) + dt; if (u.t2 > 22) { dispatch.units.splice(i, 1); continue; } }
     } else {
       const car = u.car;
@@ -37161,7 +37222,7 @@ function updateChase(dt) {
     const u = police.units[i];
     if (u.leaving) {
       u.v = Math.min(16, u.v + 4 * dt); u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt; u.t = (u.t || 0) + dt;
-      u.pos.y = world.surfaceY(u.pos.x, u.pos.z) + 0.04; if (u.t > 14) { u.live = false; police.units.splice(i, 1); }
+      u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04; if (u.t > 14) { u.live = false; police.units.splice(i, 1); }
       continue;
     }
     const d = Math.hypot(tx - u.pos.x, tz - u.pos.z);
@@ -37170,7 +37231,7 @@ function updateChase(dt) {
     const ox = u.pos.x, oz = u.pos.z;
     u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt;
     if (insideBuilding(u.pos.x, u.pos.z, 1.3)) { u.pos.x = ox; u.pos.z = oz; u.v *= 0.3; u.stuck += dt; } else u.stuck = Math.max(0, u.stuck - dt * 0.5);
-    u.pos.y = world.surfaceY(u.pos.x, u.pos.z) + 0.04; u.yawNow = u.yaw;
+    u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04; u.yawNow = u.yaw;
     if (u.stuck > 3.5 || d > 520) { const p = policeSpawnPoint(); if (p) { u.pos.set(p.x, p.y + 0.04, p.z); u.yaw = p.yaw; u.v = 6; u.stuck = 0; } }
     // a patrol car is not polite: it rams
     if (car && d < 3.8) {
@@ -37196,7 +37257,7 @@ function updateChase(dt) {
     if (insideBuilding(nx, nz, 0.5)) { if (!insideBuilding(nx, o.z, 0.5)) nz = o.z; else if (!insideBuilding(o.x, nz, 0.5)) nx = o.x; else { nx = o.x; nz = o.z; } }
     o.x = nx; o.z = nz; o.step += dt * sp * 1.8;
     const ofig = o.mesh.userData.fig; if (ofig) ofig.mixer.update(dt * sp / 4.3);
-    o.mesh.position.set(o.x, world.surfaceY(o.x, o.z) + (ofig ? 0 : Math.abs(Math.sin(o.step)) * 0.05), o.z); o.mesh.rotation.y = Math.atan2(dx, dz);
+    o.mesh.position.set(o.x, world.footY(o.x, o.z) + (ofig ? 0 : Math.abs(Math.sin(o.step)) * 0.05), o.z); o.mesh.rotation.y = Math.atan2(dx, dz);
     // an officer is a pursuer in the sense wanted.cops understands
     if (d < 1.5) { wanted.busting = (wanted.busting || 0) + dt * 3; if (wanted.busting > 1.2) { arrest(); return; } }
     if (d > 140) { scene.remove(o.mesh); if (o.car) o.car.officer = null; police.officers.splice(i, 1); }
@@ -38014,7 +38075,7 @@ function leaveCar() {
     out = q; found = true; break;
   }
   if (!found && insideBuilding(out.x, out.z, 0.45)) out = c.pos.clone().addScaledVector(side, -(kind.W * 0.5 + 0.7));
-  player.pos.set(out.x, world.walkY(out.x, out.z, c.pos.y), out.z);
+  player.pos.set(out.x, world.footY(out.x, out.z, c.pos.y), out.z);
   player.onWalk = world.walkOn;
   player.yaw = player.targetYaw = c.yaw;
   player.speed = 0;
@@ -38091,9 +38152,9 @@ function updateBikeStep(dt, c, kind, inp) {
   if (c.air === undefined) { c.air = false; c.vy = 0; c.theta = 0; c.omega = 0; c.roll = 0; c.gy = world.surfaceY(c.pos.x, c.pos.z,c.pos.y); c.vyG = 0; c.slip = 0; c.downT = 0; }
   // ---- the ground under each wheel, and under the middle
   const refY = c.air ? c.pos.y : c.gy + 0.5;
-  const gC = world.walkY(c.pos.x, c.pos.z, refY), onF = world.walkOn;
-  const gR = world.walkY(c.pos.x - sy * L * 0.5, c.pos.z - cy * L * 0.5, refY);
-  const gF = world.walkY(c.pos.x + sy * L * 0.5, c.pos.z + cy * L * 0.5, refY);
+  const gC = world.rideY(c.pos.x, c.pos.z, refY), onF = world.walkOn;
+  const gR = world.rideY(c.pos.x - sy * L * 0.5, c.pos.z - cy * L * 0.5, refY);
+  const gF = world.rideY(c.pos.x + sy * L * 0.5, c.pos.z + cy * L * 0.5, refY);
   const gp = Math.atan2(gF - gR, L);                       // + : the front is higher
   const mu = bikeGrip(kind, c.pos.x, c.pos.z);
   // ---- down: the rider has gone over
@@ -38167,7 +38228,7 @@ function updateBikeStep(dt, c, kind, inp) {
   const step = c.speed * dt;
   const nx = c.pos.x + sy * step, nz = c.pos.z + cy * step;
   const onDeck = world.bridgeY(nx, nz,c.pos.y) !== null;
-  const gN = world.walkY(nx, nz, c.air ? c.pos.y : c.gy + 0.5);
+  const gN = world.rideY(nx, nz, c.air ? c.pos.y : c.gy + 0.5);
   const blocked = nx < 50 || nz < 50 || nx > WORLD_X - 50 || nz > WORLD_Z - 50
     || (!onDeck && world.sampleHeight(nx, nz) < 0.4)
     || insideBuilding(nx, nz, kind.W * 0.45,gN)
@@ -38181,7 +38242,7 @@ function updateBikeStep(dt, c, kind, inp) {
   } else if (!blocked) { c.pos.x = nx; c.pos.z = nz; }
   if (c.crashCool > 0) c.crashCool -= dt;
   // ---- up and down
-  const gy = c.air ? world.walkY(c.pos.x, c.pos.z, c.pos.y) : gN;
+  const gy = c.air ? world.rideY(c.pos.x, c.pos.z, c.pos.y) : gN;
   if (!c.air) {
     // how fast the ground under the wheels is rising: the slope between the wheels
     // times the speed, so a step onto a deck is not mistaken for a launch
@@ -38221,11 +38282,11 @@ function moveCarGrounded(c,kind,dt) {
     const steps=Math.max(1,Math.min(24,Math.ceil(c.vel.length()*dt/.65)));
     for(let step=0;step<steps;step++){
     const nx = c.pos.x + c.vel.x * dt/steps, nz = c.pos.z + c.vel.y * dt/steps;
-    const nextY=world.walkY(nx,nz,c.pos.y+.25)+.04;
+    const nextY=world.rideY(nx,nz,c.pos.y+.25)+.04;
     const sgn = Math.sign(vf || 1);
     const deckNext = world.bridgeY(nx, nz, c.pos.y), onDeck = deckNext !== null;
     // on a car park deck or ramp, its edge is a drop, not a way off
-    const offEdge = c.onWalk && world.walkY(nx, nz, c.pos.y) < c.pos.y - 0.75;
+    const offEdge = c.onWalk && world.rideY(nx, nz, c.pos.y) < c.pos.y - 0.75;
     // and so is the edge of a viaduct, a bridge or a ramp: its parapet is a wall
     const deckNow = world.bridgeY(c.pos.x, c.pos.z, c.pos.y);
     const offDeck = deckNow !== null && deckNow > world.sampleHeight(c.pos.x, c.pos.z) + 2.2 && (deckNext === null || deckNext < c.pos.y - 0.9);
@@ -38262,6 +38323,7 @@ function vehicleRecover(c) {
 }
 function updateDrive(dt) {
   const c = drive.car;vehicleRecover(c);dt=Number.isFinite(dt)?clamp(dt,0,.1):0;
+  world.rideTick(c.pos.x,c.pos.z,c.pos.y+.5,dt);
   const kind = CAR_KINDS[c.kind];
   const w = wish();
   // Pedals. A trigger is analogue, the keyboard is not, and both end up here.
@@ -38301,11 +38363,11 @@ function updateDrive(dt) {
     });
     if(c.squeal>.35&&Math.abs(c.speed)>5)skidMark(c,kind);
     moveCarGrounded(c,kind,dt);carSmoke(c,kind,dt);driveCollisions(c,kind,dt);
-    c.pos.y=world.walkY(c.pos.x,c.pos.z,c.pos.y)+.06;c.onWalk=world.walkOn;
+    c.pos.y=world.rideY(c.pos.x,c.pos.z,c.pos.y)+.06;c.onWalk=world.walkOn;
     const fx=Math.sin(c.yaw),fz=Math.cos(c.yaw),hl=kind.L*.4,hw=kind.W*.35;
-    const gf=world.walkY(c.pos.x+fx*hl,c.pos.z+fz*hl,c.pos.y),gr=world.walkY(c.pos.x-fx*hl,c.pos.z-fz*hl,c.pos.y);
+    const gf=world.rideY(c.pos.x+fx*hl,c.pos.z+fz*hl,c.pos.y),gr=world.rideY(c.pos.x-fx*hl,c.pos.z-fz*hl,c.pos.y);
     c.slope=lerp(c.slope||0,Math.atan2(gf-gr,2*hl),1-Math.exp(-dt*8));
-    const left=world.walkY(c.pos.x-fz*hw,c.pos.z+fx*hw,c.pos.y),right=world.walkY(c.pos.x+fz*hw,c.pos.z-fx*hw,c.pos.y);
+    const left=world.rideY(c.pos.x-fz*hw,c.pos.z+fx*hw,c.pos.y),right=world.rideY(c.pos.x+fz*hw,c.pos.z-fx*hw,c.pos.y);
     c.roadRoll=Math.atan2(right-left,hw*2);c.lastSpeed=c.speed;
   }
 
@@ -38430,7 +38492,7 @@ function updateKnockdown(dt) {
     tryStep(step.x, step.z, 0.4);
     k.multiplyScalar(Math.pow(0.02, dt));
   }
-  player.pos.y = world.surfaceY(player.pos.x, player.pos.z);
+  player.pos.y = world.footY(player.pos.x, player.pos.z);
   // Face down, then get up over the last half second.
   const t = clamp01(player.down / 2.1);
   const lie = t > 0.24 ? 1 : t / 0.24;
@@ -42014,7 +42076,7 @@ function pedSpawn() {
     if (peds.list.some(q => Math.hypot(q.x - tmp.x, q.z - tmp.z) < 3)) continue;
     const shirt = (Math.random() * PED_SHIRTS.length) | 0, h = 0.9 + Math.random() * 0.14, f = pedFigure(shirt, h);
     if (!f) return false;
-    Object.assign(p, f, { x: tmp.x, z: tmp.z, y: world.surfaceY(tmp.x, tmp.z), yaw: tmp.yaw, sp: 1.15 + Math.random() * 0.5, state: "walk", t: 0, hp: 100, idleIn: 12 + Math.random() * 30, h: h, said: 0 });
+    Object.assign(p, f, { x: tmp.x, z: tmp.z, y: world.footY(tmp.x, tmp.z), yaw: tmp.yaw, sp: 1.15 + Math.random() * 0.5, state: "walk", t: 0, hp: 100, idleIn: 12 + Math.random() * 30, h: h, said: 0 });
     if (Math.random() < 0.35 && p.hand) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.1), pbrMat("plastic", Math.random() < 0.5 ? 0x2a1e16 : 0x18191c, { roughness: 0.6 })); p.holder.updateMatrixWorld(true); bc.scale.setScalar(1 / (p.hand.getWorldScale(new THREE.Vector3()).x || 1)); p.hand.add(bc); }
     p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
     scene.add(p.holder); pedPlay(p, "walk", 0, p.sp / WALK_SPEED);
@@ -42202,7 +42264,7 @@ function commutePlace(p) {
   p.crossing = p.nu > 0 ? pedNetEdgeX(p.na, p.nb) : null;
   const X = pedNet.x, Z = pedNet.z, L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01, ux = (X[p.nb] - X[p.na]) / L, uz = (Z[p.nb] - Z[p.na]) / L;
   p.x = X[p.na] + (X[p.nb] - X[p.na]) * p.nu - uz * p.lat; p.z = Z[p.na] + (Z[p.nb] - Z[p.na]) * p.nu + ux * p.lat;
-  p.y = world.surfaceY(p.x, p.z); p.yaw = Math.atan2(ux, uz);
+  p.y = world.footY(p.x, p.z); p.yaw = Math.atan2(ux, uz);
 }
 // walk on; at a crossing, wait for the green man. True once they are there.
 function commuteStep(p, dt) {
@@ -42314,7 +42376,7 @@ function pedsTick(dt) {
     }
     // place and animate (far away people are animated less often)
     if (p.state !== "dead" && p.state !== "down") {
-      p.y = world.surfaceY(p.x, p.z);
+      p.y = world.footY(p.x, p.z);
       p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
       p.skip = ((p.skip || 0) + 1) % (d < 45 ? 1 : d < 80 ? 2 : 4);
       if (!p.skip) p.mixer.update(dt * (d < 45 ? 1 : d < 80 ? 2 : 4));
@@ -45368,7 +45430,7 @@ function actorAdd(o) {
   const f = e ? pplFigure(e, o.h || 1) : pedFigure(o.shirt || 0, o.h || 1);
   if (!f) return { holder: new THREE.Group(), mixer: new THREE.AnimationMixer(new THREE.Group()), acts: {}, x: o.x, y: o.y || 0, z: o.z, yaw: 0, pose: "idle", missing: true };
   const a = Object.assign(f, { x: o.x, y: o.y, z: o.z, yaw: o.yaw || 0, pose: o.pose || "idle", path: o.path || null, pi: 0, sp: o.sp || 1.35, tag: o.tag || "", want: o.look || null, fixedY: o.y !== undefined, wait: o.wait || 0, vanish: !!o.vanish });
-  if (a.y === undefined) a.y = o.tag==="commute"?world.walkY(a.x,a.z,player.pos.y):world.surfaceY(a.x, a.z);
+  if (a.y === undefined) a.y = world.footY(a.x, a.z, o.tag === "commute" ? player.pos.y : undefined);
   a.holder.position.set(a.x, a.y, a.z); a.holder.rotation.y = a.yaw;
   scene.add(a.holder); pedPlay(a, a.pose, 0);
   actors.list.push(a);
@@ -45389,7 +45451,7 @@ function actorsTick(dt) {
       else {
         const s = Math.min(d, a.sp * dt); a.x += dx / d * s; a.z += dz / d * s;
         let dy = Math.atan2(dx, dz) - a.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); a.yaw += dy * Math.min(1, dt * 8);
-        if (!a.fixedY) a.y = a.tag==="commute"?world.walkY(a.x,a.z,a.y):world.surfaceY(a.x, a.z);
+        if (!a.fixedY) a.y = world.footY(a.x, a.z, a.tag === "commute" ? a.y : undefined);
       }
       pedPlay(a, "walk", 0.25, a.sp / WALK_SPEED);
       if (a.pi >= a.path.length && a.vanish) { a.gone = true; }
@@ -46201,7 +46263,7 @@ function storyOpening() {
       to: () => ({ pos: [out[0] + Math.sin(homeYaw) * 7.0 + Math.cos(homeYaw) * 2.4, out[1] + 2.4, out[2] + Math.cos(homeYaw) * 7.0 - Math.sin(homeYaw) * 2.4], look: [player.pos.x, player.pos.y + 1.3, player.pos.z] }),
       near: 0.05, overlay: "glow", timeScale: 4,
       enter: () => { placeSeiko(new THREE.Vector3(hd[0], hd[1], hd[2])); player.yaw = player.targetYaw = homeYaw; player.obj.rotation.y = homeYaw; player.obj.visible = true; player.forceClip = walkClip(); },
-      tick: dt => { player.pos.x += Math.sin(homeYaw) * 1.3 * dt; player.pos.z += Math.cos(homeYaw) * 1.3 * dt; player.pos.y = world.surfaceY(player.pos.x, player.pos.z); player.obj.position.copy(player.pos); },
+      tick: dt => { player.pos.x += Math.sin(homeYaw) * 1.3 * dt; player.pos.z += Math.cos(homeYaw) * 1.3 * dt; player.pos.y = world.footY(player.pos.x, player.pos.z); player.obj.position.copy(player.pos); },
       always: () => toPlatform(),
       lines: [[0.6, "Seiko", "Today's the day."], [2.5, "Mother", "Seiko! The train won't wait!"]] },
     // 4. the halt: the family, wide, the sun behind them
