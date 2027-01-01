@@ -27,4 +27,5 @@ let heavy = 0; for (const kind of Object.keys(K.M)) { const g = K.build(kind, {}
 // the page loads them in order, and the old map stays as the way back
 const at = f => html.indexOf(`<script src="game/${f}.js">`); assert.ok(at("map3d-data") > 0 && at("map3d-data") < at("map3d-models") && at("map3d-models") < at("map3d"), "map scripts are missing or out of order");
 assert.ok(html.includes("art/map3d.css") && map.includes("oldMini.apply") && map.includes("oldBig.apply"), "the old map is no longer the fallback");
+assert.ok(/SHUT = \{/.test(map) && /OPEN = \{/.test(map) && map.includes("openDoors()"), "buildings no longer show which ones can be entered");
 console.log(`PASS ${brands.length} chains and ${trades.length} small trades described, ${Object.keys(D.icons).length} icons, ${Object.keys(K.M).length} landmark models, heaviest ${heavy} triangles`);

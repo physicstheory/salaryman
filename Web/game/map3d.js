@@ -90,7 +90,7 @@
             vec2 t = normalize(vec2(-n.z, n.x)); float u = dot(vW.xz, t), v = vUp; vec2 cell = vK < 1.5 ? vec2(3.4, 4.0) : vK < 2.5 ? vec2(4.2, 3.1) : vK < 3.5 ? vec2(4.6, 3.8) : vec2(3.2, 3.0);
             vec2 q = vec2(u, v) / cell, f = fract(q), e = fwidth(q) + 0.02, half2 = vK < 1.5 ? vec2(0.42, 0.28) : vec2(0.27, 0.27);
             float win = smoothstep(half2.x + e.x, half2.x - e.x, abs(f.x - 0.5)) * smoothstep(half2.y + e.y, half2.y - e.y, abs(f.y - 0.5)); win *= step(1.2, v) * clamp(1.5 - max(e.x, e.y) * 2.2, 0.0, 1.0) * uDetail;
-            float on = step(0.52, h21(floor(q) + floor(t * 7.0))); c = mix(c, mix(c * 0.72 + vec3(0.02, 0.06, 0.16), vec3(1.0, 0.92, 0.74), 0.10), win * 0.8); glow = win * on;
+            float on = step(0.52, h21(floor(q) + floor(t * 7.0))); c = mix(c, c.r < 0.25 ? vec3(0.62, 0.80, 1.0) : c * 0.72 + vec3(0.06, 0.10, 0.20), win * (c.r < 0.25 ? 0.62 : 0.8)); glow = win * on;
           }
           vec3 o = clayLit(c * (0.97 + 0.06 * vn(vW.xz * 0.11 + vW.y * 0.09)), n, normalize(vV), ao); o = mix(o, vec3(1.0, 0.80, 0.46), glow * uNight * 0.85);
           gl_FragColor = vec4(far(o, vW), 1.0);
@@ -101,13 +101,13 @@
     // a landmark: plain clay until it has been visited, then its colours run up it from the ground and the fine parts come out
     const MV = `attribute vec4 tint; attribute float spin; uniform float uBias; varying vec3 vC; varying float vD; varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vV; ${NEARER}`;
     M.mark = (col) => mat({
-      uniforms: { uBias: { value: 6 }, uPaint: { value: 0 }, uTall: { value: 10 }, uGlow: { value: 0 } }, side: T.DoubleSide,
+      uniforms: { uBias: { value: 6 }, uPaint: { value: 0 }, uTall: { value: 10 }, uGlow: { value: 0 }, uPlain: { value: new T.Color(0.70, 0.86, 0.98) } }, side: T.DoubleSide,
       vertexShader: MV + `void main(){ vC = tint.rgb; vD = tint.a; vP = position; vN = normalize(mat3(modelMatrix) * normal); vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vV = cameraPosition - w.xyz; gl_Position = projectionMatrix * nearer(viewMatrix * w, uBias); }`,
-      fragmentShader: LIGHT + `uniform float uPaint, uTall, uGlow; varying vec3 vC; varying float vD; varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vV;
+      fragmentShader: LIGHT + `uniform float uPaint, uTall, uGlow; uniform vec3 uPlain; varying vec3 vC; varying float vD; varying vec3 vP; varying vec3 vN; varying vec3 vW; varying vec3 vV;
         void main(){
           float line = uPaint * (uTall * 1.25 + 6.0) - 3.0 - (vn(vP.xz * 0.35 + vP.y * 0.1) - 0.5) * uTall * 0.16, on = smoothstep(-0.4, 0.4, line - vP.y); if (vD > 0.5 && on < 0.5) discard;
           vec3 n = normalize(vN), v = normalize(vV); if (dot(n, v) < 0.0) n = -n; float ao = mix(0.78, 1.0, smoothstep(-1.0, uTall * 0.16 + 2.0, vP.y));
-          vec3 plain = vec3(0.93, 0.905, 0.90) * (0.95 + 0.09 * vn(vP.xz * 0.8 + vP.y * 0.7)), c = mix(plain, vC, on); float edge = on * (1.0 - smoothstep(0.0, uTall * 0.07 + 0.6, line - vP.y)) * step(uPaint, 0.999);
+          vec3 plain = uPlain * (0.95 + 0.09 * vn(vP.xz * 0.8 + vP.y * 0.7)), c = mix(plain, vC, on); float edge = on * (1.0 - smoothstep(0.0, uTall * 0.07 + 0.6, line - vP.y)) * step(uPaint, 0.999);
           vec3 o = clayLit(c, n, v, ao); o = mix(o, c * 0.86, uNight * on * 0.62); o += vec3(1.0, 0.72, 0.40) * edge * 0.55 + c * uGlow * 0.16; gl_FragColor = vec4(far(o, vW), 1.0);
         }`
     });
@@ -213,11 +213,16 @@
   }
 
   // ================================================================ the buildings =============================================================
-  const PAL = {
-    office: ["#9dbcf7", "#b3acf5", "#8fd0ec", "#c3cdfa", "#a5dbe0", "#8fa8f0"], glass: ["#8fd6f5", "#a9c4ff"], shop: ["#ffab96", "#ffc27d", "#ffd684", "#f9a9bd", "#8fd9c4"], flats: ["#ffcda6", "#fbbdae", "#ffe0a8", "#eec1da", "#bfdcb0"],
-    civic: ["#ffe48f", "#f6d5a0"], shed: ["#aed0c0", "#c4c6de"], houses: ["#fff0da", "#fbe3cc", "#f3ecdc"], machiya: ["#ffe2bd", "#f7cfa4", "#fff0d8"], coast: ["#eaf3f0", "#fdeee0"], other: ["#e4dcf0", "#f4e2cf"]
-  };
-  const ROOF = { houses: ["#ee8468", "#d9708a", "#7d9de6", "#6cbcb0", "#eda45a", "#a58be0"], machiya: ["#6f86d8", "#8a78cc", "#5fa0c8", "#d9796c"], coast: ["#4fb0c0", "#5f8fd8", "#ee8a6a"] }, KIND = { office: 1, glass: 1, flats: 2, civic: 2, shop: 3, houses: 4, machiya: 4, coast: 4 };
+  // Duncan's key: dark blue is a building you can walk into, light blue is one you cannot
+  const SHUT = { wall: ["#a8d3f8", "#b9ddfb", "#9ccaf4", "#c6e4fc", "#b0d9f4"], home: ["#dceefc", "#cfe7fb", "#e4f2fd"], roof: ["#93c5f0", "#a5d1f5", "#84b9ea"] }, OPEN = { wall: ["#1f4fb4", "#2559c4", "#1a46a3"], roof: ["#163a8a"] };
+  const ROOFED = { houses: 1, machiya: 1, coast: 1 }, KIND = { office: 1, glass: 1, flats: 2, civic: 2, shop: 3, houses: 4, machiya: 4, coast: 4 };
+  // every door in the game that leads to a room, as the rectangle of its building
+  function openDoors() {
+    const out = []; for (const q of shops.list || []) if (!q.vend && !q.parent && q.door && q.at) out.push({ q, x: q.at[0], z: q.at[1], yaw: q.yaw || 0, hw: q.size ? q.size[0] / 2 : 5, hd: q.size ? q.size[1] / 2 : 5, door: q.door, n: 0 });
+    return out;
+  }
+  const holds = (s, x, z, pad) => { const a = (s.yaw || 0) * D2R, dx = x - s.c[0], dz = z - s.c[1], c = Math.cos(a), n = Math.sin(a); return Math.abs(dx * c - dz * n) < s.size[0] / 2 + pad && Math.abs(dx * n + dz * c) < s.size[1] / 2 + pad; };
+  const opens = (d, s) => { if (Math.abs(d.x - s.c[0]) > 120 || Math.abs(d.z - s.c[1]) > 120) return false; const c = Math.cos(d.yaw), n = Math.sin(d.yaw), dx = s.c[0] - d.x, dz = s.c[1] - d.z; if (Math.abs(dx * c - dz * n) < d.hw && Math.abs(dx * n + dz * c) < d.hd) return true; return holds(s, d.door[0] - n * 3, d.door[1] - c * 3, 0.5); };
   const CH = 560;
   class Blocks {
     constructor() { this.p = []; this.n = []; this.c = []; this.b = []; this.i = []; }
@@ -243,16 +248,23 @@
       if (!lean()) { const s = new T.Mesh(g, K.mat.blockShadow); s.matrixAutoUpdate = false; s.renderOrder = 8; K.scene.add(s); out.s = s; } return out;
     }
   }
+  // the flat Akio finds him comes later in the story, so its building turns dark blue then
+  let flatAt = ""; function flatOpen() {
+    const f = typeof story === "object" && story && story.career && story.career.flat, k = f && f.door ? f.door.join() : ""; if (k === flatAt) return; flatAt = k; if (K.flatMesh) { const m = K.flatMesh; K.scene.remove(m.m); if (m.s) K.scene.remove(m.s); m.m.geometry.dispose(); K.chunks = K.chunks.filter(c => c !== m); K.flatMesh = null; } if (!k) return;
+    const yw = f.yaw || 0, d = { x: f.door[0], z: f.door[1], yaw: yw, hw: 0, hd: 0, door: f.door }, b = new Blocks(); for (const s of solids) if (!s.furniture && !s.pier && !s.deck && s.size && s.h >= 2.6 && opens(d, s)) b.block({ c: s.c, size: [s.size[0] + 1.6, s.size[1] + 1.6], yaw: s.yaw || 0, y: s.y, h: Math.max(s.h, 30) + 1.2 }, rgb(OPEN.wall[0]), 2); if (b.b.length) K.chunks.push(K.flatMesh = b.mesh());
+  }
   const LEAF = ["#6cc873", "#58b868", "#86d070", "#4aa868", "#9ad86a"].map(rgb), BLOOM = ["#ffb3cb", "#ff9fbe", "#ffd07a"].map(rgb);
   function* makeBuildings(w) {
-    const cells = new Map(), put = (x, z, f) => { const k = Math.floor(x / CH) + "," + Math.floor(z / CH); (cells.get(k) || cells.set(k, []).get(k)).push(f); }, pals = {}; for (const k in PAL) pals[k] = PAL[k].map(rgb); const roofs = {}; for (const k in ROOF) roofs[k] = ROOF[k].map(rgb);
+    const cells = new Map(), put = (x, z, f) => { const k = Math.floor(x / CH) + "," + Math.floor(z / CH); (cells.get(k) || cells.set(k, []).get(k)).push(f); }, shut = {}, open = {}, doors = K.doors = openDoors(); for (const k in SHUT) shut[k] = SHUT[k].map(rgb); for (const k in OPEN) open[k] = OPEN[k].map(rgb); const pick = (l, r) => l[Math.floor(r * l.length)];
     const clear = K.marks.filter(m => m.clear), inMark = (x, z) => clear.some(m => { const dx = x - m.x, dz = z - m.z; if (Math.abs(dx) > 220 || Math.abs(dz) > 220) return false; const c = Math.cos(m.yaw), s = Math.sin(m.yaw); return Math.abs(dx * c - dz * s) < m.clear[0] && Math.abs(dx * s + dz * c) < m.clear[1]; });
     let n = 0;
     for (const s of solids) {
       if (s.furniture || s.pier || s.deck || !s.size || s.h < 2.6 || Math.min(s.size[0], s.size[1]) < 2.2 || inMark(s.c[0], s.c[1])) continue;
-      const st = PAL[s.style] ? s.style : "other", r = hash(s.c[0], s.c[1]), r2 = hash(s.c[1], s.c[0]), col = pals[st][Math.floor(r * pals[st].length)], q = { c: s.c, size: s.size, yaw: s.yaw || 0, y: s.y, h: s.h };
-      if (ROOF[st] && s.h < 16) { const rc = roofs[st][Math.floor(r2 * roofs[st].length)]; put(s.c[0], s.c[1], b => b.house(q, col, rc)); } else put(s.c[0], s.c[1], b => b.block(q, col, KIND[st] || 0)); if (++n % 4000 === 0) yield;
+      const st = s.style, r = hash(s.c[0], s.c[1]), r2 = hash(s.c[1], s.c[0]), q = { c: s.c, size: s.size, yaw: s.yaw || 0, y: s.y, h: s.h }; let go = false; for (const d of doors) if (opens(d, s)) { d.n++; go = true; } if (go) q.h = Math.max(q.h, 30);      // a low shop still shows between its tall neighbours
+      if (ROOFED[st] && s.h < 16) { const wall = pick(go ? open.wall : shut.home, r), rc = pick(go ? open.roof : shut.roof, r2); put(s.c[0], s.c[1], b => b.house(q, wall, rc)); } else { const wall = pick(go ? open.wall : shut.wall, r); put(s.c[0], s.c[1], b => b.block(q, wall, KIND[st] || 0)); } if (++n % 4000 === 0) yield;
     }
+    // a shop whose building is not among the solids still gets one
+    for (const d of doors) if (!d.n && d.q.size && d.q.groundY !== undefined && !inMark(d.x, d.z)) { d.n = -1; const q = { c: [d.x, d.z], size: d.q.size, yaw: d.yaw / D2R, y: d.q.groundY, h: d.q.height || 6 }; put(d.x, d.z, b => b.block(q, open.wall[0], 3)); }
     K.blocksN = n;
     // trees: in every park and shrine, and over the hills
     const thin = lean() ? 0.4 : 1, tree = (x, z, r, c) => { const y = H(x, z); put(x, z, b => { if (r < 8 && !lean()) b.round(x, y + r * 0.85, z, r, c, y); else b.ball(x, y + r * 0.85, z, r, c, y); if (r > 4.5) b.ball(x + r * 0.7, y + r * 0.55, z + r * 0.35, r * 0.66, c, y); }); };
@@ -300,7 +312,7 @@
     for (const m of K.marks) {
       try {
         const b = MODELS.build(m.model, m.opt), g = b.geometry(); g.computeBoundingBox(); const bb = g.boundingBox; m.tall = bb.max.y; m.size = Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z); m.span = Math.max(m.size * 0.8, m.tall * 0.62);
-        const mt = K.mat.mark(); mt.uniforms.uTall.value = m.tall; m.u = mt.uniforms; m.mesh = new T.Mesh(g, mt); m.mesh.rotation.y = m.yaw; m.mesh.renderOrder = 12; K.scene.add(m.mesh); m.paint = m.to = K.seen[m.id] ? 1 : 0; m.u.uPaint.value = m.paint;
+        const mt = K.mat.mark(); mt.uniforms.uTall.value = m.tall; m.open = !!(m.door || m.id === "home" || m.id === "soti" || m.icon === "station" && (shops.list || []).some(q => q.station && Math.hypot(q.at[0] - m.x, q.at[1] - m.z) < 6)); if (m.open) mt.uniforms.uPlain.value = new T.Color(0.13, 0.32, 0.72); m.u = mt.uniforms; m.mesh = new T.Mesh(g, mt); m.mesh.rotation.y = m.yaw; m.mesh.renderOrder = 12; K.scene.add(m.mesh); m.paint = m.to = K.seen[m.id] ? 1 : 0; m.u.uPaint.value = m.paint;
         if (!lean()) { const s = K.mat.markShadow.clone(); s.uniforms = Object.assign({}, U, { uBias: { value: 8 }, uFoot: { value: 0 } }); m.sh = new T.Mesh(g, s); m.sh.rotation.y = m.yaw; m.sh.renderOrder = 9; K.scene.add(m.sh); }
       } catch (e) { fail("landmark " + m.id, e); }
       yield;
@@ -367,7 +379,7 @@
     const out = []; K.marks.forEach(m => out.push(m)); K.marks.forEach(m => { m.cat = m.icon === "station" ? "trains" : m.id === "home" ? "yours" : m.icon === "plaza" ? "shops" : "sights"; m.mark = true; m.prio = (m.big ? 100 : 60) + m.px * 0.1; });
     for (const s of shops.list || []) {
       if (s.station || s.airport || s.plaza || s.vend || s.parent || !DATA.chains[s.brand]) continue; const C = DATA.chains[s.brand], h = hash(s.at[0], s.at[1]);
-      out.push({ shop: s, x: s.at[0], z: s.at[1], y: s.groundY, lift: Math.min(s.height || 8, 26), name: s.name, icon: s.brand, cat: DATA.foodChains[s.brand] ? "food" : "shops", prio: s.mall ? 52 : s.police ? 46 : 40 + h * 4, upto: s.mall ? 5200 : s.police ? 4200 : 3000, sort: C[0], sells: C[1], text: C[2], own: C[3][Math.floor(h * C[3].length)], door: s.door });
+      out.push({ shop: s, x: s.at[0], z: s.at[1], y: s.groundY, lift: 16 + (Math.max(s.height || 8, 30) - 16) * 0.5, name: s.name, icon: s.brand, cat: DATA.foodChains[s.brand] ? "food" : "shops", prio: s.mall ? 52 : s.police ? 46 : 40 + h * 4, upto: s.mall ? 5200 : s.police ? 4200 : 3000, sort: C[0], sells: C[1], text: C[2], own: C[3][Math.floor(h * C[3].length)], door: s.door });
     }
     if (window.ShopLife && ShopLife.fronts) try { for (const q of ShopLife.fronts()) { const C = DATA.trades[q.trade]; if (C) out.push({ x: q.x, z: q.z, y: q.y, lift: 3.4, name: q.name, jp: q.jp, icon: "t_" + q.trade, cat: DATA.foodTrades[q.trade] ? "food" : "shops", prio: 10 + hash(q.x, q.z) * 8, upto: 620, sort: C[0], sells: C[1], text: C[2], door: [q.x + Math.sin(q.ry) * 2.5, q.z + Math.cos(q.ry) * 2.5], small: true }); } } catch (e) { fail("shopfronts", e); }
     (carparks.list || []).forEach(c => out.push({ x: c.c[0], z: c.c[1], name: "Car park", icon: "parking", cat: "shops", prio: 6, upto: 1500, sort: "Parking", text: "Rows of cars and nobody watching them." }));
@@ -389,7 +401,7 @@
     else if (window.UIKIT && UIKIT.toast && !(typeof cut === "object" && cut.active)) try { UIKIT.toast({ app: "Maps", title: m.name, body: "Now in colour on your map", secs: 5 }); } catch (e) { /* the map still knows */ } return true;
   };
   function been() {
-    if (!player || !player.placed || typeof title === "object" && title.on) return; const inside = interior.active, s = inside && interior.shop, R = inside && interior.room, p = inside ? interior.ret || player.pos : drive.car ? drive.car.pos : player.pos, rk = R && R.key ? String(R.key) : "";
+    if (!player || !player.placed || typeof title === "object" && title.on) return; flatOpen(); const inside = interior.active, s = inside && interior.shop, R = inside && interior.room, p = inside ? interior.ret || player.pos : drive.car ? drive.car.pos : player.pos, rk = R && R.key ? String(R.key) : "";
     // the story opens with him leaving Mizuho, so home and its station are his from the start
     if (typeof story === "object" && story) { K.visit("home", true); const halt = K.marks.find(m => m.name === "Mizuho Station"); if (halt) K.visit(halt.id, true); if (story.flags && story.flags.hired) K.visit("soti", !inside); }
     if (/^soti/.test(rk) || s && (s.soti || s.brand === "soti")) K.visit("soti"); if (s && s.home) K.visit("home");
@@ -461,7 +473,7 @@
   // ---------------------------------------------------------------- the minimap ----------------------------------------------------------------
   const mini = { across: 300, pitch: 0, t: 0, x: 0, z: 0, yaw: 0, ready: false };
   function drawMini(dt) {
-    const cv = document.getElementById("minimap"); if (!cv) return; const W = cv.clientWidth || 292, HH = cv.clientHeight || 174, zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k-zoom")) || 1, dpr = clampN((window.devicePixelRatio || 1) * zoom, 1, lean() ? 1.25 : 2), ink = clampN((window.devicePixelRatio || 1) * zoom, 2, 3);
+    const cv = document.getElementById("minimap"); if (!cv) return; const W = cv.clientWidth || 292, HH = cv.clientHeight || 174, zoom = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k-zoom")) || 1, dpr = clampN((window.devicePixelRatio || 1) * zoom, 2, lean() ? 2 : 3), ink = clampN((window.devicePixelRatio || 1) * zoom, 2, 3);
     if (cv.width !== Math.round(W * ink)) { cv.width = Math.round(W * ink); cv.height = Math.round(HH * ink); }
     const inside = interior.active && interior.ret, at = inside ? interior.ret : flight.active ? flight.pos : drive.car ? drive.car.pos : player.pos, spd = drive.car ? Math.abs(drive.car.speed || 0) : 0, flat = 1 - rise(mini.across), ease = 1 - Math.pow(0.02, dt);
     U.uFlat.value = 1 - flat * 0.97; U.uRise.value = 1 - flat * 0.97; U.uNight.value = hourNight(); U.uDetail.value = lean() ? 0 : 1; const want = flight.active ? 2600 : drive.car ? mixN(330, 640, clampN((spd - 6) / 30, 0, 1)) : 290; mini.across = mini.ready ? mixN(mini.across, want, ease) : want; mini.ready = true; U.uTall.value.set(9, 0.13);
@@ -479,21 +491,23 @@
   }
 
   // ---------------------------------------------------------------- the full map ---------------------------------------------------------------
-  const hover = { f: null, at: 0, pin: null }; let last = 0, raf = 0, still = 0, hits = [], mouse = null, wantLook = true;
+  const hover = { f: null, at: 0, pin: null }; let last = 0, raf = 0, still = 0, seenAt = "", hits = [], mouse = null, wantLook = true;
   const zoomK = () => parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--k-zoom")) || 1, pitchFor = a => mixN(0.015, clampN(mixN(0.98, 0.62, clampN((Math.log(a) - Math.log(500)) / (Math.log(12000) - Math.log(500)), 0, 1)) + big.tilt, 0.05, 1.12), rise(a));
   function frameBig(now) {
     raf = 0; if (!nav.mapOpen || !K.ready) { hover.f = null; card(null); return; } raf = requestAnimationFrame(frameBig); const gap = legacy ? 62 : still > 90 ? 30 : 0; if (now - last < gap) return; const dt = Math.min(0.08, (now - last) / 1000 || 0.016); last = now; try { paintBig(dt); } catch (e) { fail("map frame", e); if (K.errors.length > 8) { K.dead = true; K.ready = false; document.body.classList.remove("map3d"); } }
   }
+  // drawn at twice the screen or finer, within a budget of pixels; slower computers get there the moment the map stops moving
+  const sharp = (W, HH) => { const d = window.devicePixelRatio || 1, full = Math.min(clampN(d, 2, 3), Math.sqrt((lean() ? 5.2e6 : 9.5e6) / (W * HH))), slow = lean() || typeof gfx === "object" && gfx.tier === "medium"; return Math.max(1, slow && still < 5 ? Math.min(full, 1.25) : full); };
   function paintBig(dt) {
     const host = document.getElementById("mapscreen"); place(); const W = host.clientWidth || innerWidth, HH = host.clientHeight || innerHeight; if (W < 10) return; insets(host); pad(dt);
     const across = mapAcross(); if (!big.init) { big.init = true; big.x = nav.mapCx; big.z = nav.mapCz; big.across = across * 1.5; big.yaw = big.toYaw; big.pitch = pitchFor(across); big.flat = mixN(0.03, 1, rise(across)); }
     const e = 1 - Math.pow(0.00003, dt), e2 = 1 - Math.pow(0.002, dt), was = [big.x, big.z, big.across, big.yaw, big.pitch, big.flat].join(); if (!drag) { big.x = mixN(big.x, nav.mapCx, e); big.z = mixN(big.z, nav.mapCz, e); } else { big.x = nav.mapCx; big.z = nav.mapCz; }
-    big.across = Math.exp(mixN(Math.log(big.across), Math.log(across), e)); big.yaw = mixN(big.yaw, big.toYaw, e); big.pitch = mixN(big.pitch, pitchFor(big.across), e2); big.flat = mixN(big.flat, mixN(0.03, 1, rise(big.across)), e2); const r6 = v => Math.round(v * 1e4); still = Math.abs(big.across - across) < across * 0.001 && Math.abs(big.yaw - big.toYaw) < 0.001 && Math.abs(big.x - nav.mapCx) < 0.2 ? still + 1 : 0;
-    U.uFlat.value = U.uRise.value = big.flat; U.uTall.value.set(16, 0.5); U.uNight.value = 0; U.uDetail.value = lean() ? 0 : 1; U.uTime.value += dt; look(W, HH, big.x, big.z, big.across, big.yaw, big.pitch, 30, 0); const wpp = big.across / W; sizeMarks(wpp, dt, false); draw(W, HH, clampN(window.devicePixelRatio || 1, 1, legacy ? 1 : typeof gfx === "object" && gfx.tier === "medium" ? 1.5 : 2)); paintOver(W, HH, dt);
+    big.across = Math.exp(mixN(Math.log(big.across), Math.log(across), e)); big.yaw = mixN(big.yaw, big.toYaw, e); big.pitch = mixN(big.pitch, pitchFor(big.across), e2); big.flat = mixN(big.flat, mixN(0.03, 1, rise(big.across)), e2); const r6 = v => Math.round(v * 1e4); const key = [r6(big.x / across), r6(big.z / across), r6(Math.log(big.across)) >> 3, r6(big.yaw) >> 2, r6(big.pitch) >> 2, r6(big.flat) >> 3, W, HH].join(); still = key === seenAt ? still + 1 : 0; seenAt = key;
+    U.uFlat.value = U.uRise.value = big.flat; U.uTall.value.set(16, 0.5); U.uNight.value = 0; U.uDetail.value = 1; U.uTime.value += dt; look(W, HH, big.x, big.z, big.across, big.yaw, big.pitch, 30, 0); const wpp = big.across / W; sizeMarks(wpp, dt, false); draw(W, HH, sharp(W, HH)); paintOver(W, HH, dt);
   }
   const LABEL = f => f.mark ? (secret(f) ? "" : f.name) : f.name;
   function paintOver(W, HH, dt) {
-    const dpr = clampN(window.devicePixelRatio || 1, 1, 2); if (overlay.width !== Math.round(W * dpr) || overlay.height !== Math.round(HH * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(HH * dpr); } const g = ctxO, zk = clampN(zoomK(), 0.85, 1.5), A = view.across, t = performance.now() / 1000; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, HH); g.textBaseline = "middle";
+    const dpr = clampN(window.devicePixelRatio || 1, lean() ? 1.5 : 2, lean() ? 2 : 3); if (overlay.width !== Math.round(W * dpr) || overlay.height !== Math.round(HH * dpr)) { overlay.width = Math.round(W * dpr); overlay.height = Math.round(HH * dpr); } const g = ctxO, zk = clampN(zoomK(), 0.85, 1.5), A = view.across, t = performance.now() / 1000; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, HH); g.textBaseline = "middle";
     // the towns and wards, set into the page under everything else
     world.cities.forEach((c, i) => { if (A > 2600 && !(i && A > 15000)) { const b = c.bounds, p = i ? onMap((b.x0 + b.x1) / 2, b.z1 + 40) : onMap((b.x0 + b.x1) / 2 - 500, b.z1 - (b.z1 - b.z0) * 0.10); if (A > 5200 || i) words(g, c.name, p[0], p[1] + (i ? 16 * zk : 0), (i ? 16 : 34) * zk, { w: 800, ink: i ? "#33305f" : "#3b2f7a" }); } if (A < 6500) c.wards.forEach(w => { const p = onMap(w.centre[0], w.centre[1]); if (p[0] > -60 && p[0] < W + 60 && p[1] > 0 && p[1] < HH) { g.globalAlpha = clampN((6500 - A) / 900, 0, 1) * clampN((A - 500) / 500, 0.0, 0.9); words(g, w.name, p[0], p[1], 16 * zk, { w: 800, ink: "#5a4b9e", halo: "rgba(255,250,240,.7)" }); g.globalAlpha = 1; } }); });
     if (A < 2000) { const got = []; world.cities.forEach(c => { const b = c.bounds; if (view.x < b.x0 - 900 || view.x > b.x1 + 900 || view.z < b.z0 - 900 || view.z > b.z1 + 900) return; c.roads.forEach(r => { if (!r.name || r.cls !== "arterial") return; let best = null, bd = (A * 0.42) ** 2; for (let i = 1; i < r.pts.length; i++) { const q = r.pts[i], d = (q[0] - view.x) ** 2 + (q[2] - view.z) ** 2; if (d < bd) { bd = d; best = q; } } if (best) { const p = onMap(best[0], best[2]); if (!got.some(q => Math.hypot(q[0] - p[0], q[1] - p[1]) < 90)) { got.push(p); words(g, r.name, p[0], p[1], 12.5 * zk, { ink: "#b0643a" }); } } }); }); }
@@ -515,13 +529,13 @@
   // ---- the card that says what a place is
   let cardEl = null, cardFor = null; const far1 = d => d >= 1000 ? (d / 1000).toFixed(1) + " km" : Math.round(d / 10) * 10 + " m";
   function describe(f) {
-    const hid = secret(f), seen = !f.mark || K.seen[f.id], st = !f.mark && nearestStation(f.x, f.z), at = player.placed ? (interior.active && interior.ret || player.pos) : null, o = { icon: hid ? "unknown" : f.icon, name: hid ? "Undiscovered" : f.name, sort: hid ? "Somewhere worth finding" : f.sort, jp: f.jp || "", sells: hid ? "" : f.sells || "", text: hid ? "Nobody has told you about this place yet. " + f.how : f.text || "", own: f.own || "", where: f.where || wardOf(f.x, f.z), dist: at ? far1(Math.hypot(at.x - f.x, at.z - f.z)) : "", near: st && st[1] < 420 ? Math.max(1, Math.round(st[1] / 78)) + " min walk from " + st[0].name : "", todo: f.mark && !seen && !hid ? "Not visited yet. " + f.how : "", done: !!(f.mark && seen) };
+    const hid = secret(f), seen = !f.mark || K.seen[f.id], st = !f.mark && nearestStation(f.x, f.z), at = player.placed ? (interior.active && interior.ret || player.pos) : null, o = { icon: hid ? "unknown" : f.icon, name: hid ? "Undiscovered" : f.name, sort: hid ? "Somewhere worth finding" : f.sort, jp: f.jp || "", sells: hid ? "" : f.sells || "", text: hid ? "Nobody has told you about this place yet. " + f.how : f.text || "", own: f.own || "", where: f.where || wardOf(f.x, f.z), dist: at ? far1(Math.hypot(at.x - f.x, at.z - f.z)) : "", near: st && st[1] < 420 ? Math.max(1, Math.round(st[1] / 78)) + " min walk from " + st[0].name : "", todo: f.mark && !seen && !hid ? "Not visited yet. " + f.how : "", done: !!(f.mark && seen), go: hid ? "" : f.open || f.shop ? "in" : f.small ? "out" : "" };
     if (f.shop && f.shop.brand !== "police" && f.shop.brand !== "capsule" && f.own) o.text = f.text; return o;
   }
   K.describe = describe;
   function card(f, W, HH) {
     if (!cardEl) return; if (!f) { if (cardFor) { cardFor = null; cardEl.classList.remove("on"); } return; }
-    if (cardFor !== f) { cardFor = f; const d = describe(f), q = (c, t) => { const e = cardEl.querySelector(c); e.textContent = t; e.hidden = !t; }; const ic = cardEl.querySelector(".mc-i"); const cv = ic.firstChild, g = cv.getContext("2d"); g.clearRect(0, 0, N, N); g.drawImage(K.icon(d.icon), 0, 0); cardEl.style.setProperty("--mc", DATA.icons[d.icon].body); q(".mc-n", d.name); q(".mc-k", d.sort + (d.jp ? " · " + d.jp : "")); q(".mc-s", d.sells); q(".mc-t", d.text); q(".mc-o", d.own); q(".mc-w", [d.where, d.near].filter(Boolean).join(" · ")); q(".mc-d", d.dist); q(".mc-v", d.todo || (d.done ? "Visited" : "")); cardEl.classList.toggle("todo", !!d.todo); cardEl.classList.add("on"); }
+    if (cardFor !== f) { cardFor = f; const d = describe(f), q = (c, t) => { const e = cardEl.querySelector(c); e.textContent = t; e.hidden = !t; }; const ic = cardEl.querySelector(".mc-i"); const cv = ic.firstChild, g = cv.getContext("2d"); g.clearRect(0, 0, N, N); g.drawImage(K.icon(d.icon), 0, 0); cardEl.style.setProperty("--mc", DATA.icons[d.icon].body); q(".mc-n", d.name); q(".mc-k", d.sort + (d.jp ? " · " + d.jp : "")); q(".mc-s", d.sells); q(".mc-t", d.text); q(".mc-o", d.own); q(".mc-w", [d.where, d.near].filter(Boolean).join(" · ")); q(".mc-d", d.dist); const go = cardEl.querySelector(".mc-g"); go.hidden = !d.go; go.dataset.go = d.go; go.lastChild.textContent = d.go === "in" ? "You can go inside" : "Street front only"; q(".mc-v", d.todo || (d.done ? "Visited" : "")); cardEl.classList.toggle("todo", !!d.todo); cardEl.classList.add("on"); }
     const h = hover.hit; if (!h) return; const z = zoomK(), w = cardEl.offsetWidth * z, hh = cardEl.offsetHeight * z, top = room.top; let x = h.x + h.w / 2 + 14, y = clampN(h.y - hh * 0.4, top, Math.max(top, HH - hh - room.bot)); if (x + w > W - 16) x = h.x - h.w / 2 - 14 - w; cardEl.style.transform = "translate(" + Math.round(x / z) + "px," + Math.round(y / z) + "px)";
   }
 
@@ -529,13 +543,13 @@
   let ui = null;
   function dom() {
     const scr = document.getElementById("mapscreen"); overlay = document.createElement("canvas"); overlay.id = "map3dover"; ctxO = overlay.getContext("2d"); scr.insertBefore(overlay, scr.firstChild);
-    cardEl = document.createElement("div"); cardEl.id = "mapcard"; cardEl.innerHTML = "<div class='mc-h'><i class='mc-i'><canvas width='" + N + "' height='" + N + "'></canvas></i><div><b class='mc-n'></b><span class='mc-k'></span></div></div><p class='mc-s'></p><p class='mc-t'></p><p class='mc-o'></p><div class='mc-f'><span class='mc-w'></span><span class='mc-d'></span></div><div class='mc-v'></div>"; scr.appendChild(cardEl);
+    cardEl = document.createElement("div"); cardEl.id = "mapcard"; cardEl.innerHTML = "<div class='mc-h'><i class='mc-i'><canvas width='" + N + "' height='" + N + "'></canvas></i><div><b class='mc-n'></b><span class='mc-k'></span></div></div><p class='mc-s'></p><p class='mc-t'></p><p class='mc-o'></p><div class='mc-g'><i></i><span></span></div><div class='mc-f'><span class='mc-w'></span><span class='mc-d'></span></div><div class='mc-v'></div>"; scr.appendChild(cardEl);
     const tools = document.getElementById("maptools"); ui = { mode: document.createElement("div"), north: document.createElement("button"), chips: document.createElement("div"), count: document.createElement("div") };
     ui.mode.id = "mapmode"; ui.mode.setAttribute("role", "group"); ui.mode.setAttribute("aria-label", "Map style"); ui.mode.innerHTML = Object.keys(MODES).map(k => "<button type='button' data-m='" + k + "'>" + MODES[k] + "</button>").join(""); ui.mode.title = "Auto is flat from far out and stands up as you zoom in"; ui.mode.addEventListener("click", e => { const b = e.target.closest("button"); if (b) K.setMode(b.dataset.m); });
     ui.north.type = "button"; ui.north.id = "mapnorth"; ui.north.title = "Turn north up"; ui.north.setAttribute("aria-label", "Turn north up"); ui.north.innerHTML = "<svg viewBox='0 0 24 24' width='26' height='26' aria-hidden='true'><path d='M12 2.5 16.4 12H7.6z' fill='#ff5d73'/><path d='M12 21.5 7.6 12h8.8z' fill='currentColor' opacity='.55'/></svg>"; ui.north.addEventListener("click", () => { big.toYaw = Math.round(big.toYaw / (2 * PI)) * 2 * PI; big.tilt = 0; });
     if (tools) { tools.insertBefore(ui.north, tools.firstChild); tools.insertBefore(ui.mode, tools.firstChild); }
     ui.chips.id = "mapchips"; ui.chips.setAttribute("role", "group"); ui.chips.setAttribute("aria-label", "Show on the map"); for (const k in CATS) { const b = document.createElement("button"); b.type = "button"; b.dataset.k = k; b.textContent = CATS[k]; ui.chips.appendChild(b); } ui.chips.addEventListener("click", e => { const b = e.target.closest("button"); if (b) { K.filter = b.dataset.k; sync(); } });
-    const menu = document.getElementById("mapmenu"); if (menu) menu.parentNode.insertBefore(ui.chips, menu); ui.count.id = "mapcount"; ui.count.innerHTML = "<div><b></b><span>landmarks in colour</span></div><i><u></u></i>"; if (menu) menu.parentNode.appendChild(ui.count); sync(); input();
+    const menu = document.getElementById("mapmenu"); if (menu) menu.parentNode.insertBefore(ui.chips, menu); ui.count.id = "mapcount"; ui.count.innerHTML = "<div><b></b><span>landmarks in colour</span></div><i><u></u></i><p class='mapkey'><s class='in'></s>Go inside<s></s>Outside only</p>"; if (menu) menu.parentNode.appendChild(ui.count); sync(); input();
   }
   function sync() { if (!ui) return; ui.mode.querySelectorAll("button").forEach(b => { const on = b.dataset.m === K.mode; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); ui.chips.querySelectorAll("button").forEach(b => { const on = b.dataset.k === K.filter; b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); }); }
   K.modeName = () => MODES[K.mode]; K.setMode = m => { if (!MODES[m]) { const k = Object.keys(MODES); m = k[(k.indexOf(K.mode) + 1) % k.length]; } K.mode = m; still = 0; try { localStorage.setItem("konto.mapmode", m); } catch (e) { /* for this visit */ } sync(); };
