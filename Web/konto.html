@@ -21050,9 +21050,18 @@ function shopDoorCreate() {
   const back=handle.clone();back.position.z=-.1;hinge.add(back);
   return {group,hinge,open:0};
 }
+// the built shopfronts (game/shop-life.js) have automatic doors: two glass leaves that slide behind the fixed panes, set in the front itself
+function shopDoorSlide() {
+  const {metal,glass,paneGeo,edgeGeo}=(shopDoorCreate.shared||(shopDoorCreate(),shopDoorCreate.shared)),group=new THREE.Group(),leaves=[];
+  for(const k of [-1,1]){const g=new THREE.Group(),p=new THREE.Mesh(paneGeo,glass);p.scale.set(.53/1.78,2.3/2.65,.4);p.position.set(0,1.2,0);g.add(p);
+    for(const e of [-.25,.25]){const m=new THREE.Mesh(edgeGeo,metal);m.scale.set(.8,2.34/2.7,.6);m.position.set(e,1.2,0);g.add(m);}
+    g.position.x=k*.275;group.add(g);leaves.push(g);}
+  return {group,hinge:new THREE.Group(),leaves,open:0};
+}
 function shopDoorAnimate(d,near,dt) {
   if(!near&&d.open<.001)return;
   d.open=lerp(d.open,near?1:0,1-Math.exp(-16*Math.min(dt,.1)));d.hinge.rotation.y=-Math.PI*.52*d.open;
+  if(d.leaves)d.leaves.forEach((g,i)=>{g.position.x=(i?1:-1)*(.275+.53*d.open);});
 }
 function interiorDoorAdd(room,x,z,ry,sx,sy) {
   room.doors=room.doors||[];
@@ -21072,10 +21081,11 @@ function shopDoorBuild(root) {
   try{stationShop();for(const city of world.cities)for(const st of city.stations||[])stationShop(st,city);}catch(e){/* no stations */}
   for(const s of shops.list){
     if(!s.door||!interiorSupports(s)||s.parent||s.vend||s.soti)continue;
-    const d=shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
-    group.position.set(s.door[0],s.groundY||world.surfaceY(...s.door),s.door[1]);group.rotation.y=s.yaw||0;
+    const built=window.SHOP_LIFE_ON&&window.ShopLife&&ShopLife.hasFront(s),d=built?shopDoorSlide():shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
+    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.surfaceY(...s.door):s.groundY||world.surfaceY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;
     root.add(group);shopDoors.list.push(Object.assign(d,{shop:s}));
     streamAdd(group,{x0:s.door[0]-2,x1:s.door[0]+2,z0:s.door[1]-2,z1:s.door[1]+2,y0:group.position.y,y1:group.position.y+3},gfx.tier==='low'?130:220);
+    if(built)continue;          // the front shows its own room through the doorway
     const theme={books:1,ramen:2,clothes:3,plaza:4,petmart:5}[s.brand]||0;
     previews.push({x:s.door[0]-Math.sin(s.yaw||0)*.07,y:group.position.y+1.4,z:s.door[1]-Math.cos(s.yaw||0)*.07,ry:s.yaw||0,w:1.78,h:2.65,theme,type:0});
   }

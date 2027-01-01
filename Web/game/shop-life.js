@@ -138,7 +138,7 @@
     const back = mix(ac, ["#f2e6d0", "#efe9dc", "#e8dcc8"][Math.floor(r() * 3)], 0.5);
     bays.forEach((b, bi) => {
       const x0 = b[0], x1 = b[1], cx = (x0 + x1) / 2, bw = x1 - x0;
-      box("paint", bw, head - rise, 0.03, cx, (head + rise) / 2, 0.055, back); box(S.ris, bw, rise, z1 - 0.06, cx, rise / 2, (z1 - 0.06) / 2, rc); if (S.ris === "wood") for (let x = x0 + 0.3; x < x1; x += 0.5) box("wood", 0.36, rise - 0.16, 0.02, x, rise / 2, z1 - 0.05, mix(rc, "#ffffff", 0.1)); box(S.bar, bw, 0.06, z1 + 0.04, cx, rise + 0.03, z1 / 2, bc);
+      box("backlit", bw, head - rise, 0.03, cx, (head + rise) / 2, 0.055, back); box(S.ris, bw, rise, z1 - 0.06, cx, rise / 2, (z1 - 0.06) / 2, rc); if (S.ris === "wood") for (let x = x0 + 0.3; x < x1; x += 0.5) box("wood", 0.36, rise - 0.16, 0.02, x, rise / 2, z1 - 0.05, mix(rc, "#ffffff", 0.1)); box(S.bar, bw, 0.06, z1 + 0.04, cx, rise + 0.03, z1 / 2, bc);
       B.box("warmled", bw - 0.1, 0.03, 0.06, cx, head - 0.05, 0.27); B.box("warmled", bw - 0.1, 0.02, 0.03, cx, rise + 0.075, 0.1);
       const kind = o.show[bi % o.show.length], f = SHOW[kind] || SHOW.boxes; if (D) try { const fillIn = { menu: SHOW.foods, poster: SHOW.bottles }[kind]; if (fillIn) { const mid = (rise + head) / 2 + 0.12; fillIn(D, x0 + 0.05, x1 - 0.05, rise + 0.07, mid, rd, ac); f(D, x0 + 0.05, x1 - 0.05, mid + 0.02, head - 0.1, rd, ac); } else f(D, x0 + 0.05, x1 - 0.05, rise + 0.07, head - 0.1, rd, ac); } catch (e) { M.errors.push(kind + " " + e); }
       B.box("pane", bw, head - rise - 0.06, 0.012, cx, (head + rise) / 2 + 0.03, z1 - 0.06);
@@ -212,6 +212,8 @@
   }
   const BRAND = { eleven: [["bento", "boxes"], ["board", "pots"]], petmart: [["toys", "tins"], ["pots", "crates"]], ramen: [["foods", "menu"], ["board", "bench"]], sushi: [["foods", "fish"], ["board", "pots"]], sushiya: [["sake", "pots"], ["pots", "bench"]], pharmacy: [["bottles", "boxes"], ["crates", "board"]], books: [["books", "covers"], ["bookcart", "pots"]], clothes: [["bust", "bags"], ["pots"]], kustoms: [["tins", "boxes"], ["crates"]] };
   const BSTY = { eleven: [2, 3, 6, 11, 9, 4, 8], petmart: [11, 2, 6, 7, 4, 10], ramen: [0, 3, 10, 4, 7, 11, 1], sushi: [0, 11, 2, 10, 6], sushiya: [0, 11, 6], pharmacy: [2, 9, 8, 5, 6], books: [1, 10, 8, 5, 11, 4], clothes: [8, 1, 3, 6, 10, 5], kustoms: [7, 3, 6] };
+  // does this shop get a front of ours (and so the automatic doors set in it)?
+  M.hasFront = s => !!(s.built && !s.mall && !s.plaza && !s.safe && !s.soti && !s.parent && !s.station && s.size && BRAND[s.brand] && SHOP_BRANDS[s.brand]);
   function brandPlan(s, k) {
     const b = SHOP_BRANDS[s.brand], D = BRAND[s.brand]; if (!b || !D || !s.size) return null; const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), face = s.size[1] / 2, r = rng("b" + s.at.map(Math.round).join()), liv = typeof LIVERY_BRANDS === "object" && LIVERY_BRANDS[s.brand], st = STYLES[BSTY[s.brand][k % BSTY[s.brand].length]], col = b.band === "#ffffff" ? b.ink : b.band;
     const ac = ["ramen", "sushi", "sushiya", "books", "clothes"].includes(s.brand) ? mix(col, ["#7a2a1a", "#2a3a4a", "#3a4a30", "#6a4a2a", "#22262b"][k % 5], 0.15 + (k % 4) * 0.13) : col;
@@ -223,14 +225,17 @@
   function planAll() {
     if (planned || !world || !world.cities) return; planned = true;
     const put = q => { const k = Math.floor(q.x / CELL) + "," + Math.floor(q.z / CELL); (plans.get(k) || plans.set(k, []).get(k)).push(q); };
-    const cnt = {}; shops.list.forEach(s => { if (!s.built || s.mall || s.plaza || s.safe || s.soti || s.parent || s.station) return; const k = cnt[s.brand] = (cnt[s.brand] === undefined ? -1 : cnt[s.brand]) + 1; try { const q = brandPlan(s, k); if (q) put(q); } catch (e) { M.errors.push("brand " + e); } });
+    const cnt = {}; shops.list.forEach(s => { if (!M.hasFront(s)) return; const k = cnt[s.brand] = (cnt[s.brand] === undefined ? -1 : cnt[s.brand]) + 1; try { const q = brandPlan(s, k); if (q) put(q); } catch (e) { M.errors.push("brand " + e); } });
     M.total = 0; world.cities.forEach(c => (c.shopFaces || c.retailWindows || []).forEach(q => { if (q.type !== 0 || q.h < 2.6) return; plan(q).forEach(put); })); plans.forEach(l => { M.total += l.length; });
   }
   // the materials only the street side needs: clear shop glass, lamplit paper, and lit goods and signs that come up as the light goes
   const own = {}, glow = [];
   function streetMat(m) {
-    if (own[m]) return own[m]; const from = { pane: "glass", paper: "warmled", goodslit: "goodslit", warmled: "warmled" }[m]; if (!from) return SR.mat(m);
-    const q = own[m] = SR.mat(from).clone(); q.userData = { shDry: true, pbrDone: true }; if (m === "pane") { q.opacity = 0.07; q.envMapIntensity = 0.3; q.clearcoat = 0; q.color.set(0xeef6f6); } else glow.push({ k: m, m: q, day: { paper: 0.12, goodslit: 0.16, warmled: 0.9 }[m], night: { paper: 0.75, goodslit: 0.62, warmled: 2.0 }[m] }); return q;
+    if (own[m]) return own[m]; const from = { pane: "glass", paper: "warmled", goodslit: "goodslit", warmled: "warmled", backlit: "paint" }[m]; if (!from) return SR.mat(m);
+    const q = own[m] = SR.mat(from).clone(); q.userData = { shDry: true, pbrDone: true }; if (m === "pane") { q.opacity = 0.07; q.envMapIntensity = 0.3; q.clearcoat = 0; q.color.set(0xeef6f6); } else glow.push({ k: m, m: q, day: { paper: 0.12, goodslit: 0.16, warmled: 0.9, backlit: 0.05 }[m], night: { paper: 0.62, goodslit: 0.62, warmled: 1.5, backlit: 0.4 }[m] });
+    // paper and the backs of the windows glow in their own colour, not in lamp white
+    if (m === "paper" || m === "backlit") { if (m === "backlit") q.emissive = new T.Color(1, 0.86, 0.66); const was = q.onBeforeCompile; q.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance *= vColor.rgb;\n#endif"); }; q.customProgramCacheKey = () => "shoplife-glow" + (was ? was.toString().length : 0); }
+    return q;
   }
   const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
   const night = () => { const h = typeof gameMinutes === "function" ? gameMinutes() / 60 : 12; return Math.max(0, Math.min(1, h < 12 ? (6.8 - h) / 1.2 : (h - 16.6) / 1.6)); };
