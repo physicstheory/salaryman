@@ -1081,6 +1081,7 @@
 
 <link rel="stylesheet" href="art/interface.css">
 <link rel="stylesheet" href="art/ui.css">
+<link rel="stylesheet" href="art/menus.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -33653,22 +33654,22 @@ function drawRadioWheel() {
     const mid = i * step - Math.PI / 2, a0 = mid - step / 2 + 0.012, a1 = mid + step / 2 - 0.012;
     const on = i === radio.sel, live = i === radio.st;
     g.beginPath(); g.arc(cx, cy, outer, a0, a1); g.arc(cx, cy, inner, a1, a0, true); g.closePath();
-    g.fillStyle = on ? mixHex(st.colour, "#ffffff", 0.12) : mixHex(st.colour, "#0c0e12", 0.78);
+    g.fillStyle = on ? mixHex(st.colour, "#ffffff", 0.12) : mixHex(st.colour, "#1b1740", 0.56);
     g.fill();
     g.strokeStyle = on ? "#ffffff" : live ? st.colour : "rgba(255,255,255,0.10)"; g.lineWidth = on ? 4 : live ? 3 : 1.5; g.stroke();
     const gr = (inner + outer) / 2, gx = cx + Math.cos(mid) * gr, gy = cy + Math.sin(mid) * gr;
     drawRadioLogo(g, st, gx, gy - 14, outer * 0.36, outer * 0.17);
     const info = radioInfo(st);
-    g.fillStyle = on ? "#0c0e12" : "#e9edf0"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = on ? "#1b1740" : "#e9edf0"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "600 " + Math.round(W * 0.0155) + "px " + UI;
     if (st.off) { g.fillText("Radio off", gx, gy + outer * 0.115); return; }
-    if (radioLocked(st)) { g.fillStyle = on ? "#0c0e12" : "#8b939c"; g.fillText("Locked", gx, gy + outer * 0.115); return; }
+    if (radioLocked(st)) { g.fillStyle = on ? "#1b1740" : "#8b939c"; g.fillText("Locked", gx, gy + outer * 0.115); return; }
     let tt = st.talk ? "On air" : info.title;
     while (tt.length > 4 && g.measureText(tt).width > outer * 0.38) tt = tt.slice(0, -2);
     g.fillText(tt === (st.talk ? "On air" : info.title) ? tt : tt + "…", gx, gy + outer * 0.115);
   });
   const st = radioStation(radio.sel), info = radioInfo(st);
-  g.fillStyle = "rgba(10,11,14,0.92)"; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.fill();
+  g.fillStyle = "rgba(30,25,70,0.94)"; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.fill();
   g.strokeStyle = st.colour; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.stroke();
   drawRadioLogo(g, st, cx, cy - inner * 0.42, inner * 1.05, inner * 0.50);
   g.textAlign = "center"; g.textBaseline = "middle";
@@ -36694,13 +36695,13 @@ function drawWheel() {
     const path = () => { g.beginPath(); g.arc(cx, cy, outer, a0, a1); g.arc(cx, cy, inner, a1, a0, true); g.closePath(); };
     path();
     if (have) {
-      g.fillStyle = on ? mixHex(cat.colour, "#ffffff", 0.18) : mixHex(cat.colour, "#12141a", 0.52);
+      g.fillStyle = on ? mixHex(cat.colour, "#ffffff", 0.18) : mixHex(cat.colour, "#1b1740", 0.34);
       g.fill();
-      g.strokeStyle = on ? "#ffffff" : mixHex(cat.colour, "#12141a", 0.25);
+      g.strokeStyle = on ? "#ffffff" : mixHex(cat.colour, "#1b1740", 0.12);
       g.lineWidth = on ? 4 : 2; g.stroke();
     } else {
       // Nothing owned: an empty outline you can still point at.
-      g.fillStyle = on ? "rgba(255,255,255,0.14)" : "rgba(14,16,20,0.30)";
+      g.fillStyle = on ? "rgba(255,255,255,0.14)" : "rgba(30,25,70,0.55)";
       g.fill();
       g.setLineDash([9, 8]);
       g.strokeStyle = on ? "#ffffff" : cat.colour;
@@ -36715,7 +36716,7 @@ function drawWheel() {
       const entry = list[ci];
       wheelIcon(g, entry, gx, gy, outer * 0.21, false);
       if (entry.count > 1) {
-        g.fillStyle = "#0e1014"; g.beginPath(); g.arc(gx + outer * 0.17, gy + outer * 0.16, 17, 0, 7); g.fill();
+        g.fillStyle = "#1b1740"; g.beginPath(); g.arc(gx + outer * 0.17, gy + outer * 0.16, 17, 0, 7); g.fill();
         g.fillStyle = "#fff"; g.font = "800 20px " + UI; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText("×" + entry.count, gx + outer * 0.17, gy + outer * 0.16 + 1);
       }
@@ -36728,7 +36729,7 @@ function drawWheel() {
   });
 
   // The middle: the category, what is selected in it, and where you are in the list.
-  g.fillStyle = "rgba(10,11,14,0.88)";
+  g.fillStyle = "rgba(30,25,70,0.94)";
   g.beginPath(); g.arc(cx, cy, inner - 8, 0, Math.PI * 2); g.fill();
   g.strokeStyle = cur.cat.colour; g.lineWidth = 4;
   g.beginPath(); g.arc(cx, cy, inner - 8, 0, Math.PI * 2); g.stroke();
@@ -46770,6 +46771,7 @@ radioLoadMusic();
 <script src="game/cityaudio.js"></script>
 <script src="game/missionflow.js"></script>
 <script src="game/settings-menu.js"></script>
+<script src="game/menus.js"></script>
 <script src="game/feel.js"></script>
 <script src="game/perf-hook.js"></script>
 <script src="game/forge-hook.js"></script>
