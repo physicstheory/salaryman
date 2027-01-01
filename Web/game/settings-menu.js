@@ -26,23 +26,13 @@
   // ---- the look -----------------------------------------------------------------------------------------------------------------------------------
   const css = document.createElement("style");
   css.textContent = `
-  #psettings .menu-btn { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
-  #psettings .menu-btn .sl { flex: 1 1 auto; min-width: 0; }
-  #psettings .menu-btn .sv { flex: 0 0 auto; max-width: 58%; text-align: right; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  #psettings .menu-btn.sel .sv::before { content: "◀ "; opacity: .55; font-size: .8em; }
-  #psettings .menu-btn.sel .sv::after { content: " ▶"; opacity: .55; font-size: .8em; }
-  #psettings .menu-btn.act .sv::before, #psettings .menu-btn.act .sv::after { content: none; }
-  #psettings #mcat { font-weight: 700; letter-spacing: .06em; text-transform: uppercase; border-bottom: 2px solid #f2c230; margin-bottom: 6px; }
-  #psettings #mcat .sv { color: #f2c230; }
-  #psettings .menu-btn.cap .sv { color: #f2c230; animation: smblink 1s steps(2) infinite; }
   @keyframes smblink { 50% { opacity: .35; } }
-  #psetdesc { min-height: 3.2em; color: rgba(255,255,255,.86); line-height: 1.45; }
   body[data-subs="off"] #cutsub { display: none !important; }
   body[data-subsize="s"] #cutsub { font-size: clamp(15px, 1.6vw, 22px); }
   body[data-subsize="l"] #cutsub { font-size: clamp(22px, 2.7vw, 38px); }
   body[data-subsize="xl"] #cutsub { font-size: clamp(26px, 3.3vw, 46px); }
   body[data-subbg="on"] #cutsub span { background: rgba(0,0,0,.72); padding: 2px 10px 4px; box-decoration-break: clone; -webkit-box-decoration-break: clone; text-shadow: none; }
-  body[data-hud="off"] #minimapwrap, body[data-hud="off"] #notifs, body[data-hud="off"] #objective, body[data-hud="off"] #navhud, body[data-hud="off"] #qact { display: none !important; }
+  body[data-hud="off"] #minimapwrap, body[data-hud="off"] #tray, body[data-hud="off"] #qact { display: none !important; }
   body[data-minimap="off"] #minimapwrap { display: none !important; }
   body[data-notifs="off"] #notifs { display: none !important; }
   body[data-objective="off"] #objective { display: none !important; }
@@ -131,8 +121,8 @@
     ["ssubbg", "subtitles", "Subtitle background", () => onOff(gameSet.subBg), () => { gameSet.subBg = !gameSet.subBg; }, "A dark box behind the subtitles, so they read against snow, neon and sky."],
     ["shud", "hud", "Display HUD", () => onOff(gameSet.hud), () => { gameSet.hud = !gameSet.hud; }, "Hides the minimap, messages and objective for a clean picture. The phone and menus still work."],
     ["sradar", "hud", "Minimap", () => onOff(gameSet.minimap), () => { gameSet.minimap = !gameSet.minimap; }, "The map in the corner, with health and stress under it."],
-    ["snotifs", "hud", "Notifications", () => onOff(gameSet.notifs), () => { gameSet.notifs = !gameSet.notifs; }, "Texts, emails and news that pop in at the side while you play."],
-    ["sobj", "hud", "Objective text", () => onOff(gameSet.objective), () => { gameSet.objective = !gameSet.objective; }, "The mission's current task, top left. The map and the yellow line still show the way."],
+    ["snotifs", "hud", "Notifications", () => onOff(gameSet.notifs), () => { gameSet.notifs = !gameSet.notifs; }, "Messages, calls and news that slide in above the minimap while you play."],
+    ["sobj", "hud", "Objective text", () => onOff(gameSet.objective), () => { gameSet.objective = !gameSet.objective; }, "The mission's current task, above the minimap. The map and the yellow line still show the way."],
     ["scutskip", "gameplay", "Skipping cutscenes", () => gameSet.cutSkip === "hold" ? "Hold the button" : "Press twice", d => { gameSet.cutSkip = gameSet.cutSkip === "hold" ? "press" : "hold"; }, "Press twice: the first press shows the prompt, the second skips. Hold: keep the button down for most of a second. Escape or Start pauses the scene either way."],
     ["sautosave", "gameplay", "Autosave", () => onOff(gameSet.autosave), () => { gameSet.autosave = !gameSet.autosave; }, "Saves as you play: after a purchase, a mission, or every minute and a half. F5 always saves."],
     ["sskipoffer", "gameplay", "Offer to skip after 3 failures", () => onOff(gameSet.skipOffer), () => { gameSet.skipOffer = !gameSet.skipOffer; }, "After a section has gone wrong three times, the failure screen offers to skip past it."],
@@ -156,7 +146,7 @@
     minvert: "Push up to look down, like a flight stick.",
     mvolmaster: "Everything together.", mvolsfx: "Footsteps, engines, doors, guns.", mvolamb: "The city around you: traffic, crowds, wind, birds, insects.",
     mvolmusic: "The radio in cars and the music in menus and cutscenes.", mvolvoice: "Voices in cutscenes and conversations.",
-    mcat: "◀ ▶ changes the page of settings. ▲ ▼ chooses a setting, ◀ ▶ changes it."
+    mcat: "Left and right turn the page. Down goes into the list."
   };
   const VOL = { mvolmaster: ["Master volume", "volMaster"], mvolsfx: ["Effects volume", "volSfx"], mvolamb: ["Ambience volume", "volAmb"], mvolmusic: ["Music & radio volume", "volMusic"], mvolvoice: ["Voice volume", "volVoice"] };
   let cat = 0;
@@ -166,15 +156,25 @@
     const b = document.body.dataset;
     b.subs = gameSet.subs ? "on" : "off"; b.subsize = gameSet.subSize; b.subbg = gameSet.subBg ? "on" : "off";
     b.hud = gameSet.hud ? "on" : "off"; b.minimap = gameSet.minimap ? "on" : "off"; b.notifs = gameSet.notifs ? "on" : "off"; b.objective = gameSet.objective ? "on" : "off";
-    const hud = document.getElementById("hud"), obj = document.getElementById("objective");
+    const hud = document.getElementById("hud"), tray = document.getElementById("tray");
     const k = gameSet.safe ? "scale(" + (1 - gameSet.safe * 2).toFixed(3) + ")" : "";
     if (hud) hud.style.transform = k;
-    if (obj) obj.style.margin = gameSet.safe ? Math.round(gameSet.safe * 100) + "vh " + Math.round(gameSet.safe * 100) + "vw" : "";
+    if (tray) tray.style.margin = gameSet.safe ? "0 0 " + Math.round(gameSet.safe * 100) + "vh " + Math.round(gameSet.safe * 100) + "vw" : "";
   }
   SM.apply = apply;
 
   function row(id, text, extra) { const b = document.createElement("button"); b.className = "menu-btn" + (extra || ""); b.id = id; b.type = "button"; b.innerHTML = text; return b; }
-  const val = (l, v) => "<span class='sl'>" + l + "</span><span class='sv'>" + v + "</span>";
+  // a value as you would expect to see it: on/off is a switch, a percentage is a bar, anything else is the words between two arrows
+  const rich = v => {
+    let m = /^(On|Off)(?: \(.*\))?$/.exec(v);
+    if (m) return "<i class='sw" + (m[1] === "On" ? " on" : "") + "' title='" + v.replace(/'/g, "&#39;") + "'><u class='sr'>" + m[1] + "</u></i>";
+    m = /^(\d+)%$/.exec(v);
+    if (m) return "<i class='bar' style='--v:" + Math.min(1, +m[1] / (+m[1] > 100 ? 150 : 100)).toFixed(2) + "'></i><span class='num'>" + v + "</span>";
+    return v ? "<span class='pick'>" + v + "</span>" : "";
+  };
+  const val = (l, v) => "<span class='sl'>" + l + "</span><span class='sv'>" + rich(String(v)) + "</span>";
+  // the category row: every page of settings as a tab, the open one lit
+  const tabs = () => "<span class='sl'>" + CATS.map((c, i) => "<span class='chip" + (i === cat ? " on" : "") + "' data-c='" + i + "'>" + c[1] + "</span>").join("") + "</span>";
   function decorate(b) {
     if (!b || b.id === "mcat" || b.classList.contains("cap")) return;
     if (b.firstElementChild && b.firstElementChild.className === "sl") return;
@@ -184,7 +184,7 @@
   }
   function labels() {
     const g = id => document.getElementById(id);
-    if (g("mcat")) g("mcat").innerHTML = val("Settings", CATS[cat][1]);
+    if (g("mcat")) g("mcat").innerHTML = tabs();
     MINE.forEach(m => { const b = g(m[0]); if (b) { b.innerHTML = val(m[2], m[3]()); b.classList.toggle("act", !!m[6]); } });
     ACTIONS.forEach(a => { const b = g("skey_" + a[0]); if (b && !b.classList.contains("cap")) b.innerHTML = val(a[1], keyName(bound(a))); });
     Object.keys(VOL).forEach(id => { const b = g(id); if (b) { const v = Math.round((gameSet[VOL[id][1]] === undefined ? 1 : gameSet[VOL[id][1]]) * 100); b.innerHTML = val(VOL[id][0], v ? v + "%" : "Off"); } });
@@ -195,9 +195,9 @@
   function build() {
     const col = document.getElementById("psettings"); if (!col || document.getElementById("mcat")) return;
     // the category row, then each category's rows together, in order
-    const head = row("mcat", val("Settings", CATS[cat][1]));
+    const head = row("mcat", tabs());
     head.dataset.cat = "*"; col.insertBefore(head, col.firstChild);
-    head.addEventListener("click", () => SM.cat(cat + 1));
+    head.addEventListener("click", e => { const c = e.target.closest && e.target.closest("[data-c]"); pause.row = 0; SM.cat(c ? +c.dataset.c : cat + 1); });
     Object.keys(THEIRS).forEach(id => { const b = document.getElementById(id); if (b) b.dataset.cat = THEIRS[id]; });
     MINE.forEach(m => {
       const b = row(m[0], ""); b.dataset.cat = m[1];

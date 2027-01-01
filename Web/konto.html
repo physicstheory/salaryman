@@ -1080,6 +1080,7 @@
 </style>
 
 <link rel="stylesheet" href="art/interface.css">
+<link rel="stylesheet" href="art/ui.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -1127,17 +1128,17 @@
 <div id="title" hidden>
   <div id="titleveil"></div>
   <div id="titlepanel">
-    <canvas id="titlelogo" width="760" height="330"></canvas>
+    <img id="titlelogo" src="art/logo.svg" alt="Salary Man">
     <div class="menucol" id="titlemenu">
       <button class="title-btn sel" id="tnew" type="button">New game</button>
       <button class="title-btn" id="tcontinue" type="button" hidden>Continue</button>
       <button class="title-btn" id="tsettings" type="button">Settings</button>
-      <button class="title-btn" id="tspotify" type="button">Spotify Premium: sign in</button>
+      <button class="title-btn" id="tspotify" type="button">Car radio</button>
       <button class="title-btn" id="tquit" type="button" hidden>Quit</button>
     </div>
     <p id="titlehint">Enter, or <b>A</b> on the controller<span id="addhint"></span></p>
   </div>
-  <div id="titlefoot"><span id="titlestage">Konto &middot; one island, one seed</span></div>
+  <div id="titlefoot"><span id="titlestage"></span></div>
   <div id="spotifypanel" hidden>
     <p class="sp-kick">Car radio</p>
     <h3>Real music with Spotify</h3>
@@ -1193,7 +1194,7 @@
      the world still visible behind the whole thing. -->
 <div id="pause" hidden>
   <div id="pausetabs">
-    <canvas id="pausesign" width="760" height="330"></canvas>
+    <img id="pausesign" src="art/logo.svg" alt="Salary Man">
     <span class="pkey">LB</span>
     <div id="pausetablist">
       <button class="ptab sel" data-tab="map" type="button">Map</button>
@@ -1297,7 +1298,7 @@
     <section class="intro-card intro-save"><div class="startup-save-mark" aria-hidden="true"><i></i><i></i><i></i></div><h2>PROGRESS &amp; LOCAL STORAGE</h2><p>This game saves progress automatically.</p><p>Allow the save indicator to finish before closing the game.<br>Saved progress is stored on this device.</p><p class="startup-reference">Your commute begins in Mizuho.</p></section>
   </div>
   <button id="bootcredits" type="button" onclick="document.getElementById('assetcredits').showModal()">Credits &amp; licenses</button>
-  <div id="bootname"><img src="art/logo.png" alt="Salary Man"></div>
+  <div id="bootname"><img src="art/logo.svg" alt="Salary Man"></div>
   <div id="bootload">
     <div class="row"><p id="bootstage" role="status" aria-live="polite">Loading</p><b id="bootspin"></b></div>
     <div id="bootbar" role="progressbar" aria-label="Loading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
@@ -1311,6 +1312,7 @@
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/RGBELoader.js"></script>
 <script src="game/gpu-guard.js"></script>
 <script src="art/interface.js"></script>
+<script src="game/ui-kit.js"></script>
 <script src="art/product-art.js"></script>
 <script src="art/retail.js"></script>
 <script src="art/shop-aaa.js"></script>
@@ -9734,7 +9736,7 @@ function setPauseTab(i, instant) {
   const bar = document.getElementById("pausebar");
   if (bar && selEl) {
     if (instant) bar.style.transition = "none";
-    bar.style.left = selEl.offsetLeft + "px"; bar.style.width = selEl.offsetWidth + "px";
+    if (!window.UIKIT) { bar.style.left = selEl.offsetLeft + "px"; bar.style.width = selEl.offsetWidth + "px"; }
     if (instant) { void bar.offsetWidth; bar.style.transition = ""; }
   }
   const onMap = name === "map";
@@ -9744,7 +9746,7 @@ function setPauseTab(i, instant) {
   fillPause(name);
   syncPauseRows();
   const foot = document.getElementById("pausehintbar");
-  if (foot) foot.textContent = PAUSE_HINT[name] || "LB RB pages · B resume";
+  if (window.UIKIT) UIKIT.syncHints(); else if (foot) foot.textContent = PAUSE_HINT[name] || "LB RB pages · B resume";
 }
 function pauseRows() {
   const name = PAUSE_TABS[pause.tab];
@@ -9800,8 +9802,8 @@ function fillPause(name) {
       '<p class="pkicker">Where you are</p><p class="pbig">' + (player.mode === "walk" ? "On foot" : drive.car ? CAR_KINDS[drive.car.kind].name : "Free camera") + ' · ' + where + '</p>' +
       '<p class="pkicker">The time</p><p class="pbig">' + t.h + ':' + two(t.m) + '</p>' +
       '<p class="pkicker">On you</p><p class="pbig">' + yenText(purse.yen) + '</p>' +
-      '<p class="pkicker">Health</p>' + gbar(vitals.health, "#ff453a") +
-      '<p class="pkicker">Stress</p>' + gbar(vitals.stress, "#3f8fe0") +
+      '<p class="pkicker">Health</p>' + gbar(vitals.health, "#6cc487") +
+      '<p class="pkicker">Stress</p>' + gbar(vitals.stress, "#f0b45a") +
       '<p class="pkicker">Wanted</p><p class="pbig">' + (wanted.stars ? "★".repeat(wanted.stars) : "Nobody is looking") + '</p>');
   } else if (name === "info") {
     const towns = world.cities.map(c => {
@@ -11590,24 +11592,10 @@ function drawStationSign(g, x, y, W, H, opt) {
   g.restore();
 }
 
-function drawTitleLogo() {
-  const c = document.getElementById("titlelogo");
-  if (!c) return;
-  const g = c.getContext("2d");
-  g.clearRect(0, 0, c.width, c.height);
-  const m = c.width * 0.03;
-  SalaryDesign.brand(g, m, m, c.width - m * 2, c.height - m * 2);
-}
+// The logo is art/logo.svg (Tools/brand/build_logo.py): the title, the loading screen and the pause menu just show that file.
+function drawTitleLogo() { /* the title's logo is an <img> now */ }
 function drawLogoElements() {
-  drawTitleLogo();
-  [["bootsign", 0.03], ["pausesign", 0.03]].forEach(p => {
-    const c = document.getElementById(p[0]);
-    if (!c) return;
-    const g = c.getContext("2d"); g.clearRect(0, 0, c.width, c.height);
-    const m = c.width * p[1];
-    SalaryDesign.brand(g, m, m, c.width - m * 2, c.height - m * 2);
-  });
-  // the tab icon: the sign's green and its ring
+  // the tab icon: the collar and tie
   try {
     const f = document.createElement("canvas"); f.width = f.height = 64;
     const g = f.getContext("2d");
@@ -14414,6 +14402,7 @@ function fxRender() {
 
 let noticeTimer = null;
 function say(text, seconds) {
+  if (window.UIKIT && UIKIT.said(text, seconds)) return;      // a message is a card in the tray, bottom left; only speech is a subtitle
   const el = document.getElementById("notice");
   if (!el) return;
   el.textContent = text;
@@ -22563,15 +22552,14 @@ function navGuideEnsure() {
   g.add(beam); g.add(ring); g.add(ribbon); scene.add(g);
   Object.assign(navGuide, { group: g, beam: beam, ring: ring, ribbon: ribbon });
   const b = document.createElement("div"); b.id = "navhud";
-  b.style.cssText = "position:fixed;left:50%;top:max(96px,env(safe-area-inset-top,0px));transform:translateX(-50%);z-index:40;display:none;min-width:260px;padding:9px 18px 9px 14px;background:rgba(10,16,14,.8);border-left:4px solid #76b3ff;color:#fff;font:700 15px 'Konto Sans','Segoe UI',sans-serif;align-items:center;gap:14px;pointer-events:none;border-radius:4px";
-  b.innerHTML = "<span class='nv-a' style='font-size:34px;line-height:1;width:34px;text-align:center;color:#76b3ff'></span><span><span class='nv-t' style='display:block;font-size:17px'></span><span class='nv-s' style='display:block;font-weight:600;font-size:13px;opacity:.75;margin-top:2px'></span></span>";
-  document.body.appendChild(b); navGuide.banner = b;
+  b.innerHTML = "<span class='nv-a'></span><span><span class='nv-t'></span><span class='nv-s'></span></span>";
+  UIKIT.slot(b); navGuide.banner = b;
 }
 function navGuideUpdate() {
   const g = navGuide, r = nav.route;
-  if (!nav.waypoint || !r || !player.placed || interior.active || (typeof ex !== "undefined" && ex.open)) { if (g.group) g.group.visible = false; if (g.banner) g.banner.style.display = "none"; return; }
+  if (!nav.waypoint || !r || !player.placed || interior.active || (typeof ex !== "undefined" && ex.open)) { if (g.group) g.group.visible = false; if (g.banner) g.banner.classList.remove("on"); return; }
   navGuideEnsure();
-  if(drive.train){g.group.visible=false;g.banner.style.display='flex';g.banner.querySelector('.nv-a').textContent='▣';g.banner.querySelector('.nv-t').textContent='Next stop · '+(drive.train.trip?.name||'NHRail');g.banner.querySelector('.nv-s').textContent='Stay on the train · ticket paid';return;}
+  if(drive.train){g.group.visible=false;g.banner.classList.add('on');UIKIT.arrow(g.banner.querySelector('.nv-a'),'▣');g.banner.querySelector('.nv-t').textContent='Next stop · '+(drive.train.trip?.name||'NHRail');g.banner.querySelector('.nv-s').textContent='Stay on the train · ticket paid';return;}
   const now = performance.now(); if (now - g.t < 220) { g.group.visible = true; return; } g.t = now;
   g.group.visible = true;
   const wx = nav.waypoint.x, wz = nav.waypoint.z, wy = world.surfaceY(wx, wz);
@@ -22611,13 +22599,12 @@ function navGuideUpdate() {
   let left = 0; for (let i = 1; i < P.length; i++) left += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]);
   const km = left >= 1000 ? (left / 1000).toFixed(1) + " km" : Math.round(left / 10) * 10 + " m", mins = Math.max(1, Math.round(left / (drive.car ? 13 : 1.9) / 60));
   const arrow = g.banner.querySelector(".nv-a"), t1 = g.banner.querySelector(".nv-t"), t2 = g.banner.querySelector(".nv-s");
-  if (flight.active) { arrow.textContent = "✈"; t1.textContent = "Destination marked"; t2.textContent = km + " away"; }
-  else if (r.off > (drive.car ? 38 : 22)) { arrow.textContent = "↻"; t1.textContent = "Finding a new route…"; t2.textContent = ""; }
-  else if (left < 70) { arrow.textContent = "⚑"; t1.textContent = "Destination ahead"; t2.textContent = Math.round(left) + " m"; }
-  else if (turn) { const d = turn.dist < 20 ? "Now" : "In " + (turn.dist >= 1000 ? (turn.dist / 1000).toFixed(1) + " km" : Math.round(turn.dist / 10) * 10 + " m"); arrow.textContent = turn.right ? (turn.sharp ? "↩" : "↱") : (turn.sharp ? "↪" : "↰"); arrow.style.transform = turn.sharp ? "scaleX(-1)" : ""; t1.textContent = d + ", turn " + (turn.right ? "right" : "left"); t2.textContent = km + " to go · about " + mins + " min"; }
-  else { arrow.textContent = "↑"; arrow.style.transform = ""; t1.textContent = "Continue straight"; t2.textContent = km + " to go · about " + mins + " min"; }
-  if (turn && !(turn.sharp)) arrow.style.transform = "";
-  g.banner.style.display = "flex";
+  if (flight.active) { UIKIT.arrow(arrow, "✈"); t1.textContent = "Destination marked"; t2.textContent = km + " away"; }
+  else if (r.off > (drive.car ? 38 : 22)) { UIKIT.arrow(arrow, "↻"); t1.textContent = "Finding a new route…"; t2.textContent = ""; }
+  else if (left < 70) { UIKIT.arrow(arrow, "⚑"); t1.textContent = "Destination ahead"; t2.textContent = Math.round(left) + " m"; }
+  else if (turn) { const d = turn.dist < 20 ? "Now" : "In " + (turn.dist >= 1000 ? (turn.dist / 1000).toFixed(1) + " km" : Math.round(turn.dist / 10) * 10 + " m"); UIKIT.arrow(arrow, turn.right ? (turn.sharp ? "↩" : "↱") : (turn.sharp ? "↪" : "↰")); t1.textContent = d + ", turn " + (turn.right ? "right" : "left"); t2.textContent = km + " · " + mins + " min"; }
+  else { UIKIT.arrow(arrow, "↑"); t1.textContent = "Continue straight"; t2.textContent = km + " · " + mins + " min"; }
+  g.banner.classList.add("on");
 }
 
 function drawMapView(ctx, pw, ph, cx, cz, across, rot, opts) {
@@ -27856,6 +27843,11 @@ function mnJudgeDeal(post, A, caption) {
 const NOTIF_APPS = { Contacts: ["#a0652d", "\u263a"], MyGram: ["#d6249f", "M"], Ryde: ["#101215", "R"], Messages: ["#31b36b", "\u2709"], Phone: ["#31b36b", "\u260e"],
                      Hayabin: ["#e8711a", "\u25a3"], Wallet: ["#3b8cf0", "\u00a5"], Health: ["#e5483c", "\u2665"], Emergency: ["#d4152c", "!"] };
 function notify(app, title, body, secs) {
+  if (window.UIKIT) {
+    UIKIT.toast({ app: app, title: title || app, body: body, secs: secs });
+    try { playBlip(880, 0.07, 0.03); setTimeout(() => playBlip(1175, 0.09, 0.03), 90); } catch (e) { /* no sound yet */ }
+    return;
+  }
   const host = document.getElementById("notifs"); if (!host) { say((title ? title + ": " : "") + (body || ""), secs || 4); return; }
   const a = NOTIF_APPS[app] || ["#5a6068", String(app || "?")[0]];
   const el = document.createElement("div"); el.className = "notif";
@@ -33470,7 +33462,7 @@ const spotifyUi = { open: false, status: "" };
 function spotifyUiStatus(t) { spotifyUi.status = t; const el = document.getElementById("spstatus"); if (el) el.textContent = t; }
 function spotifyUiSync() {
   const b = document.getElementById("tspotify");
-  if (b) b.textContent = spot.ready ? "Spotify: " + (spot.name || "signed in") : "Spotify Premium: sign in";
+  if (b) b.textContent = spot.ready ? "Car radio: signed in" : "Car radio";
   const ci = document.getElementById("spclient"); if (ci && document.activeElement !== ci) ci.value = spot.client;
   const rd = document.getElementById("spredirect"); if (rd) rd.textContent = spotifyRedirect();
   const so = document.getElementById("spsignout"); if (so) so.hidden = !(spot.token || spot.refresh);
@@ -46622,17 +46614,14 @@ function saveSig() {
 }
 let saveLast = { sig: "", at: 0 };
 function saveMark(text) {
-  let el = document.getElementById("savemark");
-  if (!el) { el = document.createElement("div"); el.id = "savemark"; document.body.appendChild(el); }
-  el.textContent = text; el.classList.add("on");
-  clearTimeout(saveMark.t); saveMark.t = setTimeout(() => el.classList.remove("on"), 1800);
+  UIKIT.saved(text);
 }
 function saveGame(msg, quiet) {
   if (!player.placed || !title.started) return false;
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(snapshotSave()));
     saveLast.sig = saveSig(); saveLast.at = Date.now();
-    if (msg) { say(msg, 3.5); saveMark("Game saved"); } else if (!quiet) saveMark("Autosaved");
+    if (msg) say(msg, 3.5); else if (!quiet) saveMark("Autosaved");
     return true;
   } catch (e) {
     if (msg) say("Could not save: " + e.message, 4);
