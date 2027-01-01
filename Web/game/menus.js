@@ -1,16 +1,14 @@
 // ---- the menus: title, pause and settings ------------------------------------------------------------------------------------
-// Every page of the pause menu is a place. Behind all of them runs one long clay skyline of Tōkonto (art/menu/skyline.webp) that slides
-// along as you change page, each page has its own evening sky and its own modelled object, and the page itself is cards on top.
-// The pictures are ours, built and rendered by Tools/brand/build_menu_art.py. The look is art/menus.css; this file builds the scenery and
-// writes the pages from the game's own numbers. The map page is not touched here.
+// The pages are cards over the game itself, paused where you left it. Nothing else goes behind them: whatever you see there is set in
+// the world. The look is art/menus.css; this file writes the pages from the game's own numbers. The map page is not touched here.
 //
 // Pages keep their ids and rows (PAUSE_ROWS, pauseRows), so keyboard, pad and the other modules work as before.
-// Off switch: ?menus=0 (the plain 2027-01-01 menus).
+// Off switch: ?menus=0 (the plain list menus).
 (function () {
   "use strict";
   if (/[?&]menus=0\b/.test(location.search) || !window.UIKIT) return;
-  const M = window.MENUS = { version: "1.0.0" };
-  const ART = "art/menu/", $ = id => document.getElementById(id);
+  const M = window.MENUS = { version: "2.0.0" };
+  const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const safe = (f, d) => { try { const v = f(); return v === undefined || v === null ? d : v; } catch (e) { return d; } };
   document.documentElement.classList.add("menus");
@@ -22,56 +20,21 @@
     settings: ["Settings", "Make it yours"]
   };
   const pages = typeof PAUSE_TABS === "object" ? PAUSE_TABS : ["map", "game", "info", "stats", "items", "phone", "radio", "settings"];
-  const pic = (name, cls) => '<img class="' + cls + '" src="' + ART + name + (cls === "mobj" ? "" : "-s") + '.webp" alt="" draggable="false">';
 
-  // ---- the scenery -----------------------------------------------------------------------------------------------------------
-  const pauseEl = $("pause"), back = document.createElement("div");
-  back.id = "mback"; back.setAttribute("aria-hidden", "true");
-  back.innerHTML = pages.filter(p => p !== "map").map(p => '<i class="msky" data-sky="' + p + '"></i>').join("") + '<i class="msun"></i><img class="mline" src="' + ART + 'skyline.webp" alt="" draggable="false"><i class="mshade"></i>';
-  if (pauseEl) pauseEl.insertBefore(back, pauseEl.firstChild);
-  const line = back.querySelector(".mline"), sun = back.querySelector(".msun");
-
-  document.querySelectorAll(".ptab").forEach(t => { const label = t.textContent; t.innerHTML = pic(t.dataset.tab, "mico") + "<span>" + label + "</span>"; });
+  const pauseEl = $("pause");
   document.querySelectorAll("#pausestrip .ppage").forEach(p => {
     const name = p.dataset.page, head = PAGES[name]; if (!head) return;
     const h = document.createElement("header"); h.className = "mhead"; h.innerHTML = "<h2>" + head[0] + "</h2><p>" + head[1] + "</p>";
     p.insertBefore(h, p.firstChild);
-    p.insertAdjacentHTML("beforeend", '<div class="mstage">' + pic(name, "mobj") + "</div>");
   });
   // the clock and the money, top right on every page
   const tabs = $("pausetabs");
   if (tabs) tabs.insertAdjacentHTML("beforeend", '<div id="mchips"><span id="mclock"></span><span id="mcash"></span></div>');
-  // the title's rows
-  const TITLE = { tnew: "start", tcontinue: "resume", tsettings: "settings", tspotify: "radio", tquit: "quit" };
-  Object.keys(TITLE).forEach(id => { const b = $(id); if (b && !b.querySelector("img") && !b.querySelector(".tb-dest")) b.innerHTML = pic(TITLE[id], "mico") + "<span>" + b.textContent + "</span>"; });
-
-  // ---- where the camera is on the skyline ------------------------------------------------------------------------------------
-  let at = 1, px = 0, py = 0;
-  function pan(instant) {
-    if (!line.complete || !line.offsetWidth) return;
-    const room = Math.max(0, line.offsetWidth - innerWidth), k = Math.max(0, at - 1) / Math.max(1, pages.length - 2);
-    if (instant) { line.style.transition = "none"; sun.style.transition = "none"; }
-    line.style.transform = "translate3d(" + (-room * k).toFixed(1) + "px,0,0)";
-    sun.style.transform = "translate3d(" + (-innerWidth * 0.34 * k).toFixed(1) + "px," + (Math.sin(k * Math.PI) * -7).toFixed(1) + "vh,0)";
-    if (instant) { void line.offsetWidth; line.style.transition = ""; sun.style.transition = ""; }
-  }
-  line.addEventListener("load", () => pan(true)); window.addEventListener("resize", () => pan(true));
-  function turn(name, instant) {
-    at = pages.indexOf(name);
+  function turn(name) {
     if (pauseEl) pauseEl.dataset.page = name;
-    back.querySelectorAll(".msky").forEach(s => s.classList.toggle("on", s.dataset.sky === name));
     document.querySelectorAll("#pausestrip .ppage").forEach(p => p.classList.toggle("here", p.dataset.page === name));
-    if (name !== "map") pan(instant);
   }
   M.turn = turn;
-  // the object leans a little towards the pointer
-  const still = () => document.body.dataset.reducedMotion === "true" || document.body.classList.contains("noblur");
-  let due = false;
-  window.addEventListener("pointermove", e => {
-    if (!document.body.classList.contains("paused") || still()) return;
-    px = e.clientX / innerWidth - .5; py = e.clientY / innerHeight - .5;
-    if (!due) { due = true; requestAnimationFrame(() => { due = false; pauseEl.style.setProperty("--px", px.toFixed(3)); pauseEl.style.setProperty("--py", py.toFixed(3)); }); }
-  }, { passive: true });
 
   // ---- the pages ---------------------------------------------------------------------------------------------------------------
   const ICON = (n, c) => '<i class="mi" style="--c:' + c + '">' + UIKIT.icon(n) + "</i>";
@@ -141,8 +104,8 @@
   const tabWas = window.setPauseTab;
   if (typeof tabWas === "function") window.setPauseTab = function (i, instant) {
     const r = tabWas.apply(this, arguments);
-    try { turn(PAUSE_TABS[pause.tab], !!instant); } catch (e) { console.warn("[Menus]", e); }
+    try { turn(PAUSE_TABS[pause.tab]); } catch (e) { console.warn("[Menus]", e); }
     return r;
   };
-  turn("map", true);
+  turn("map");
 })();
