@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Pack the impostor atlases from bake-trees.mjs for the game: bleed each tree's edge colours out into the transparent pixels (so the
+"""Pack the impostor atlases from bake-foliage.mjs for the game: bleed each tree's edge colours out into the transparent pixels (so the
 mipmaps of a cut-out do not grow dark halos at a distance) and save WebP with alpha into Web/art/trees.
 
     python3 Game/tools/pack-impostors.py <bake-dir>
@@ -23,7 +23,7 @@ def bleed(im, steps=24):
         rgb[grow] = acc[grow] / n[grow][..., None]; have = have | grow
     return Image.fromarray(np.concatenate([rgb, a[..., 3:4]], -1).astype(np.uint8), "RGBA")
 
-for sp in ("sugi", "matsu", "keyaki", "sakura", "momiji"):
+for sp in ("sugi", "matsu", "keyaki", "sakura", "momiji", "palm"):
     for p, q in (("col", 88), ("nrm", 92)):
         bleed(Image.open(os.path.join(SRC, f"imp_{sp}_{p}.png")).convert("RGBA")).save(os.path.join(OUT, f"imp_{sp}_{p}.webp"), "WEBP", quality=q, method=6)
     print(sp, os.path.getsize(os.path.join(OUT, f"imp_{sp}_col.webp")) // 1024, "KB +", os.path.getsize(os.path.join(OUT, f"imp_{sp}_nrm.webp")) // 1024, "KB")

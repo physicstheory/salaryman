@@ -99,6 +99,23 @@ export function makeParts(T, add) {
     sphere(slot, r, x, y, z, col, sx) { const g = new T.SphereGeometry(r, 18, 12); add(slot, g, M(x, y, z), col); },
     // an irregular clump (foliage): an icosphere pushed in and out by a smooth function of direction, so it reads as a
     // mass of leaves rather than a ball. `lumpy` 0..1 is how far it is pushed.
+    // `leaves` of them stand off it as single leaves, each its own folded piece of geometry, and the clump shrinks to a dark heart behind them.
+    foliage(slot, r, x, y, z, col, detail, lumpy, seed, leaves) {
+      P.blob(slot, r * 0.84, x, y, z, [col[0] * 0.42, col[1] * 0.46, col[2] * 0.42], Math.max(0, (detail == null ? 1 : detail) - 1), lumpy, seed);
+      const n = leaves || 80, L = Math.sqrt(4 * Math.PI * r * r / n) * 1.45, pos = [], nor = [], uv = [], t = tileOf(slot) || 1;
+      let q = (Math.abs(seed || 0) * 7919 + 17) >>> 0; const rnd = () => (q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296;
+      for (let k = 0; k < n; k++) {
+        const h = 1 - 2 * (k + 0.5) / n, a = k * 2.39996, w0 = Math.sqrt(1 - h * h), o = [Math.cos(a) * w0, h, Math.sin(a) * w0], g = rnd() * 6.2832, s = L * (0.75 + rnd() * 0.5), w = s * 0.34;
+        const sl = Math.hypot(o[0], o[2]) || 1, u = [-o[2] / sl, 0, o[0] / sl], v = [o[1] * u[2], o[2] * u[0] - o[0] * u[2], -o[1] * u[0]], ct = Math.cos(g), st = Math.sin(g);
+        const at = (al, ac, lf) => [0, 1, 2].map(i => o[i] * (r * 0.86 + lf + al * 0.5) + (u[i] * ct + v[i] * st) * al + (v[i] * ct - u[i] * st) * ac);
+        const A = at(0, 0, 0), B = at(s * 0.45, -w, w * 0.4), C = at(s, 0, -s * 0.1), D = at(s * 0.45, w, w * 0.4);
+        // wound both ways: a leaf is seen from under as well
+        for (const p of [A, B, C, A, C, D, C, B, A, D, C, A]) { pos.push(p[0], p[1], p[2]); nor.push(o[0], o[1], o[2]); uv.push((p[0] * u[0] + p[2] * u[2] + k * 0.37) / t, (p[1] + k * 0.13) / t); }
+      }
+      const geo = new T.BufferGeometry();
+      geo.setAttribute("position", new T.Float32BufferAttribute(pos, 3)); geo.setAttribute("normal", new T.Float32BufferAttribute(nor, 3)); geo.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+      add(slot, geo, M(x, y, z), col);
+    },
     blob(slot, r, x, y, z, col, detail, lumpy, seed) {
       const g = new T.IcosahedronGeometry(r, detail == null ? 1 : detail), t = tileOf(slot) || 1;
       if (lumpy) {
@@ -269,8 +286,8 @@ export function drawProp(T, type, add, rng, opts) {
       for (let i = 0; i < 3; i++) { const a = rng() * 6.28; P.tube("tree_bark", [[0, 2.4 * s, 0], [Math.cos(a) * 0.5 * s, 3.1 * s, Math.sin(a) * 0.5 * s], [Math.cos(a) * 0.9 * s, 3.6 * s, Math.sin(a) * 0.9 * s]], 0.05 * s, W); }
       for (let i = 0; i < 18; i++) {
         const a = rng() * 6.28, r = Math.sqrt(rng()) * 1.5 * s, up = rng();
-        P.blob("tree_leaves", (0.45 + rng() * 0.4) * s * (1.2 - up * 0.4), Math.cos(a) * r * (1 - up * 0.5), (2.9 + up * 2.0) * s, Math.sin(a) * r * (1 - up * 0.5),
-          [0.85 + rng() * 0.25, 0.88 + rng() * 0.2, 0.8 + rng() * 0.2], 2, 0.35, rng() * 10);
+        P.foliage("tree_leaves", (0.45 + rng() * 0.4) * s * (1.2 - up * 0.4), Math.cos(a) * r * (1 - up * 0.5), (2.9 + up * 2.0) * s, Math.sin(a) * r * (1 - up * 0.5),
+          [0.85 + rng() * 0.25, 0.88 + rng() * 0.2, 0.8 + rng() * 0.2], 2, 0.35, rng() * 10, 130);
       }
       P.face("tree_grate", 1.2, 1.2, 0, 0.024, 0, W, 0, -Math.PI / 2);
       P.box("planter_box", 1.24, 0.03, 1.24, 0, 0.003, 0, [0.6, 0.6, 0.6]);
@@ -280,7 +297,7 @@ export function drawProp(T, type, add, rng, opts) {
       P.rbox("planter_box", 1.6, 0.5, 0.6, 0.04, 0, 0.25, 0, W);
       P.box("planter_box", 1.66, 0.06, 0.66, 0, 0.5, 0, [0.92, 0.92, 0.9]);                     // the coping
       P.box("planter_shrub", 1.5, 0.02, 0.5, 0, 0.52, 0, [0.35, 0.28, 0.22]);                   // soil
-      for (let i = 0; i < 8; i++) P.blob("planter_shrub", 0.2 + rng() * 0.08, -0.68 + i * 0.195, 0.62 + rng() * 0.06, (rng() - 0.5) * 0.18, W, 2, 0.3, rng() * 10);
+      for (let i = 0; i < 8; i++) P.foliage("planter_shrub", 0.2 + rng() * 0.08, -0.68 + i * 0.195, 0.62 + rng() * 0.06, (rng() - 0.5) * 0.18, W, 2, 0.3, rng() * 10, 56);
       break;
     }
     case "signpost": {
@@ -355,7 +372,7 @@ export function drawProp(T, type, add, rng, opts) {
         const r = 0.12 + rng() * 0.1, h = r * (1.1 + rng() * 0.5), x = -0.5 + i * 1.0 / Math.max(1, n - 1) + (rng() - 0.5) * 0.08, z = (rng() - 0.5) * 0.25;
         P.lathe("planter_box", [[r * 0.7, 0], [r, h * 0.9], [r * 1.08, h], [r * 0.95, h], [0, h * 0.85]], 14, x, 0, z, cols[(rng() * cols.length) | 0]);
         const k = 1 + ((rng() * 2) | 0);
-        for (let j = 0; j < k; j++) P.blob("planter_shrub", r * (0.8 + rng() * 0.5), x + (rng() - 0.5) * r * 0.6, h + r * (0.5 + j * 0.45), z + (rng() - 0.5) * r * 0.6, W, 1, 0.3, rng() * 10);
+        for (let j = 0; j < k; j++) P.foliage("planter_shrub", r * (0.8 + rng() * 0.5), x + (rng() - 0.5) * r * 0.6, h + r * (0.5 + j * 0.45), z + (rng() - 0.5) * r * 0.6, W, 1, 0.3, rng() * 10, 36);
       }
       break;
     }
