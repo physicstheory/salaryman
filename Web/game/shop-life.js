@@ -204,7 +204,7 @@
   }
   const WARDS = ["本店", "東口店", "二号店", "駅前店", "since 1952", "since 1978", "創業 明治三十年", "since 2009", "横丁", "EST. 1964"];
   // the front stands on the pavement as it is, not on the level the building was given
-  function ground(x, z, y) { try { const g = world.surfaceY(x, z); return Number.isFinite(g) && g > y - 0.9 && g < y + 1.3 ? g - 0.02 : y; } catch (e) { return y; } }
+  function ground(x, z, y) { try { const g = world.footY ? world.footY(x, z) : world.surfaceY(x, z); return Number.isFinite(g) && g > y - 0.9 && g < y + 1.3 ? g - 0.02 : y; } catch (e) { return y; } }
   function plan(q) {                                       // what stands along one ground floor; worked out once, in a fixed order
     const fw = Math.max(q.w, (q.fw || q.w + 1.4) - 0.5), n = Math.max(1, Math.round(fw / 5.6)), uw = fw / n, rx = Math.cos(q.ry), rz = -Math.sin(q.ry), out = [];
     for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * uw, x = q.x + rx * u, z = q.z + rz * u, P = pickFor(x, z, "f" + Math.round(x * 2) + "," + Math.round(z * 2)), t = TRADES[P.t], r = P.r, nm = t[6][P.n]; out.push({ x, y: ground(x + Math.sin(q.ry) * 0.9, z + Math.cos(q.ry) * 0.9, q.y - 1.85), z, ry: q.ry, w: uw - 0.06, trade: t[0], mood: t[1], show: r() < 0.5 ? t[2] : t[2].slice().reverse(), accent: mix(t[3][Math.floor(r() * t[3].length)], r() < 0.5 ? "#ffffff" : "#000000", r() * 0.14), canopy: STYLES[P.s].head === "tiles" && t[4] === "awning" ? "noren" : t[4], props: t[5], name: nm[0], jp: nm[1], sub: WARDS[Math.floor(r() * WARDS.length)], style: STYLES[P.s], doorX: [-1, 1, 0][Math.floor(r() * 3)], top: 2.95 + r() * 0.3, signH: 0.52 + r() * 0.24, blade: r() < 0.5, lead: r() < 0.5, lit: r() < 0.45 }); }

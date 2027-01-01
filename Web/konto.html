@@ -21223,7 +21223,7 @@ function shopDoorBuild(root) {
   for(const s of shops.list){
     if(!s.door||!interiorSupports(s)||s.parent||s.vend||s.soti)continue;
     const built=window.SHOP_LIFE_ON&&window.ShopLife&&ShopLife.hasFront(s),d=built?shopDoorSlide():shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
-    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.surfaceY(...s.door):s.groundY||world.surfaceY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;
+    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.footY(...s.door):s.groundY||world.footY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;
     root.add(group);shopDoors.list.push(Object.assign(d,{shop:s}));
     streamAdd(group,{x0:s.door[0]-2,x1:s.door[0]+2,z0:s.door[1]-2,z1:s.door[1]+2,y0:group.position.y,y1:group.position.y+3},gfx.tier==='low'?130:220);
     if(built)continue;          // the front shows its own room through the doorway
