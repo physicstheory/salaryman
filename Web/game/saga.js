@@ -171,13 +171,8 @@
     return true;
   };
   function achToast(a) {
-    C.css(); sagaCss();
-    const el = document.createElement("div"); el.className = "sgach";
-    el.innerHTML = "<i>★</i><div><b>Achievement</b><span>" + a[0] + "</span><small>" + a[1] + "</small></div>";
-    document.body.appendChild(el);
+    UIKIT.toast({ app: "Achievement", title: a[0], body: a[1], secs: 6.5 });
     try { playBlip(880, 0.12, 0.05); setTimeout(() => playBlip(1320, 0.2, 0.05), 130); } catch (e) { /* quiet */ }
-    requestAnimationFrame(() => el.classList.add("on"));
-    setTimeout(() => { el.classList.remove("on"); setTimeout(() => el.remove(), 600); }, 6500);
   }
   G.showAchievements = function () {
     const got = G.achieved(), ids = Object.keys(G.ACH);
@@ -189,12 +184,6 @@
     if (document.getElementById("sagacss")) return;
     const s = document.createElement("style"); s.id = "sagacss";
     s.textContent = `
-.sgach{position:fixed;right:28px;top:120px;z-index:70;display:flex;gap:14px;align-items:center;padding:12px 18px 12px 14px;color:#fff;font-family:'Konto Sans','Segoe UI',system-ui,sans-serif;background:rgba(10,12,16,.9);border-left:4px solid #c9a24a;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.9,.2,1);box-shadow:0 14px 40px rgba(0,0,0,.45)}
-.sgach.on{transform:none}
-.sgach i{font-style:normal;font-size:30px;color:#c9a24a}
-.sgach b{display:block;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:#c9a24a}
-.sgach span{display:block;font-size:19px;font-weight:800}
-.sgach small{display:block;font-size:13px;color:#b9c0c8}
 #credits{position:fixed;inset:0;z-index:90;background:#050607;color:#fff;font-family:'Konto Sans','Segoe UI',system-ui,sans-serif;overflow:hidden;opacity:0;transition:opacity 1.6s;pointer-events:none}
 #credits.on{opacity:1;pointer-events:auto}
 #credits .roll{position:absolute;left:0;right:0;top:100%;text-align:center;will-change:transform}

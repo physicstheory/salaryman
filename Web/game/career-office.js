@@ -883,7 +883,7 @@ body.careerdesk #cdesk{display:block}
   O.floorTick = function (R, dt) { O.markers.forEach((m, i) => { m.position.y = interior.floorY + m.userData.base + Math.sin(clock * 2.4 + i) * 0.06; }); };
   O.floorPanel = function (on) {
     let el = document.getElementById("cfloor");
-    if (!el) { deskCss(); el = document.createElement("div"); el.id = "cfloor"; document.body.appendChild(el); }
+    if (!el) { deskCss(); el = document.createElement("div"); el.id = "cfloor"; UIKIT.slot(el); }
     el.classList.toggle("on", !!on && interior.active);
     if (!on) return;
     const f = C.state().floor;

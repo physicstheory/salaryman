@@ -9,7 +9,7 @@ const WEB = path.resolve(here, "../../Web"), VENDOR = path.resolve(here, "../ven
 const DIR = path.resolve(process.argv[2] || "repl"); fs.mkdirSync(DIR, { recursive: true });
 let chromium;
 try { ({ chromium } = await import("playwright")); } catch (e) { const m = await import(process.env.PLAYWRIGHT || "playwright"); chromium = m.chromium || (m.default && m.default.chromium); }
-const mime = { ".ogg": "audio/ogg", ".html": "text/html", ".glb": "model/gltf-binary", ".jpg": "image/jpeg", ".png": "image/png", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm" };
+const mime = { ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".webm": "video/webm", ".ogg": "audio/ogg", ".html": "text/html", ".glb": "model/gltf-binary", ".jpg": "image/jpeg", ".png": "image/png", ".js": "text/javascript", ".json": "application/json", ".wasm": "application/wasm" };
 const srv = http.createServer((q, r) => {
   let f = path.join(WEB, decodeURIComponent(q.url.split("?")[0]));
   if (f.endsWith(path.sep) || f === WEB) f = path.join(WEB, "konto.html");

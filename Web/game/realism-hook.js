@@ -449,10 +449,7 @@
     let el = RL.tagEl;
     if (!el) {
       el = RL.tagEl = document.createElement("div"); el.id = "realtag";
-      el.style.cssText = "position:fixed;left:24px;bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:32;pointer-events:none;display:none;font:600 13px/1.35 'Konto Sans',Arial,sans-serif;color:#f3f1ec;text-shadow:0 1px 3px #000;background:rgba(8,9,12,.66);padding:8px 12px;border-radius:3px;border-left:3px solid #9fd0a8;max-width:320px";
-      document.body.appendChild(el);
-      const st = document.createElement("style"); st.textContent = "body.titleup #realtag, body.paused #realtag, body.cutscene #realtag { visibility: hidden; } #realtag em { font-style: normal; color: rgba(243,241,236,.7); font-size: 12px; display: block; }";
-      document.head.appendChild(st);
+      UIKIT.slot(el);                                            // a card in the tray above the minimap (ui-kit.js, art/ui.css)
     }
     const onFoot = !drive.car && !interior.active && player.placed;
     let html = "";
@@ -467,7 +464,7 @@
         html = "<b>" + esc(pl.units + " homes") + "</b> <em>" + esc(names) + " on the letterboxes</em>";
       }
     }
-    if (el._h !== html) { el._h = html; el.innerHTML = html; el.style.display = html ? "block" : "none"; }
+    if (el._h !== html) { el._h = html; if (html) el.innerHTML = html; el.classList.toggle("on", !!html); }
   }
   function nearestFront() {
     const ps = RL.engine.placesNear(player.pos.x, player.pos.z, 26);
