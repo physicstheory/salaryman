@@ -390,6 +390,7 @@
   // ---- graphics ------------------------------------------------------------------------------------------------------------------------
   const gl = { lostAt: 0, timer: 0 };
   window.addEventListener("webglcontextlost", e => {
+    if (e.target && e.target.id === "map3d") return;       // the map has its own small context and falls back to the flat map by itself
     try {
       const c = e.target;
       if (!c || !c.isConnected) return;                       // probes (GFX_SAFE's tester canvas) lose theirs on purpose

@@ -1,0 +1,51 @@
+/* The map page and the minimap (game/map3d.js). Shares its colours with the other menus (art/menus.css) and has the same values to fall back on. */
+:root { --map-ink: var(--m-ink, #1b1740); --map-hot: linear-gradient(100deg, var(--m-hot1, #ff5d73), var(--m-hot2, #ffb347)); --map-card: rgba(25,28,40,.86); --map-dim: rgba(255,246,236,.72); }
+
+/* ---- the minimap: the 3D canvas under, the icons over ---- */
+html:root body.map3d #minimap { position: relative; z-index: 1; background: none; box-shadow: 0 0 0 3px rgba(255,255,255,.92), 0 10px 26px rgba(20,12,50,.34); border-radius: 20px; }
+#minimapwrap > #map3d { position: absolute; left: 0; top: 0; width: 292px; height: 174px; border-radius: 20px; display: block; z-index: 0; }
+body[data-ui-density="compact"] #minimapwrap > #map3d { width: 240px; height: 144px; }
+@media (max-width: 760px) { #minimapwrap > #map3d { width: 228px; height: 142px; } }
+
+/* ---- the page ---- */
+html:root body.map3d #mapscreen { background: #2f6bff; }
+#mapscreen > #map3d, #map3dover { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; border-radius: 0; }
+#map3dover { touch-action: none; cursor: grab; display: none; } #map3dover:active { cursor: grabbing; }
+body.map3d #map3dover { display: block; } body.map3d #mapcanvas { display: none; }
+/* soft edges, so the white tabs and hints read over any part of the map */
+body.map3d #mapscreen::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(180deg, rgba(25,28,40,.50), rgba(25,28,40,0) 17%, rgba(25,28,40,0) 88%, rgba(25,28,40,.42)); }
+body.map3d #mapscreen > :is(#mapside, #mapwhere, #maptools, #mapscale, #mapcard) { z-index: 2; }
+
+html:root body.map3d :is(#mapside, #mapwhere, #mapcard) { background: var(--map-card); color: #fff6ec; border: 0; border-radius: 22px; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 14px 34px rgba(20,12,50,.32); font-family: var(--ui); }
+html:root body.map3d #mapside { top: var(--map-top, 20px); left: 22px; width: 264px; padding: 18px; max-height: none; box-sizing: border-box; overflow: visible; }
+html:root body.map3d #mapside h2 { color: #fff6ec; font: 800 24px/1.15 var(--ui); margin: 0 0 14px; }
+html:root body.map3d .map-search { margin: 0 0 12px; background: rgba(255,255,255,.12); border-radius: 14px; } html:root body.map3d .map-search input { color: #fff6ec; font: 400 15px/1.3 var(--ui); } html:root body.map3d .map-search input::placeholder { color: var(--map-dim); }
+html:root body.map3d #mapresults { color: var(--map-dim); font: 400 14px/1.4 var(--ui); } html:root body.map3d #mapresults button { background: rgba(255,255,255,.10); color: #fff6ec; margin: 0 0 5px; padding: 9px 12px; border-radius: 12px; text-align: left; width: 100%; } html:root body.map3d #mapresults button:hover { background: rgba(255,255,255,.2); } html:root body.map3d #mapresults b { display: block; font: 700 14px/1.3 var(--ui); } html:root body.map3d #mapresults small { color: var(--map-dim); opacity: 1; }
+
+#mapchips { display: none; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; } body.map3d #mapchips { display: flex; }
+#mapchips button, #mapmode button { border: 0; cursor: pointer; border-radius: 999px; padding: 8px 13px; font: 700 13.5px/1.2 var(--ui); color: #fff6ec; background: rgba(255,255,255,.12); transition: background .2s, color .2s; }
+#mapchips button:hover, #mapmode button:hover { background: rgba(255,255,255,.22); } #mapchips button.on, #mapmode button.on { background: var(--map-hot); color: var(--map-ink); box-shadow: inset 0 1px 0 rgba(255,255,255,.5), inset 0 -3px 5px rgba(160,40,40,.22); }
+html:root body.map3d #mapside .menucol { gap: 5px; } html:root body.map3d #mapside .menucol .menu-btn { color: #fff6ec; background: rgba(255,255,255,.07); min-height: 40px; } html:root body.map3d #mapside .menucol .menu-btn:hover { background: rgba(255,255,255,.18); color: #fff6ec; } html:root body.map3d #mapside .menucol .menu-btn.sel { background: var(--map-hot); color: var(--map-ink); }
+#mapcount { display: none; margin-top: 15px; } body.map3d #mapcount { display: block; } #mapcount div { display: flex; gap: 7px; align-items: baseline; font: 400 13.5px/1.3 var(--ui); color: var(--map-dim); } #mapcount b { color: #fff6ec; font-weight: 800; font-size: 15px; } #mapcount i { display: block; height: 8px; margin-top: 8px; border-radius: 6px; background: rgba(255,255,255,.14); overflow: hidden; } #mapcount u { display: block; height: 100%; width: 0; border-radius: 6px; background: var(--map-hot); transition: width .8s var(--k-ease); }
+
+html:root body.map3d #mapwhere { top: var(--map-top, 20px); right: 22px; left: auto; bottom: auto; padding: 12px 20px 13px; font: 800 18px/1.25 var(--ui); color: #fff6ec; text-align: right; } html:root body.map3d #mapwhere small { color: var(--map-dim); font: 400 14px/1.35 var(--ui); } html:root body.map3d #mapwhere small:empty { display: none; }
+html:root body.map3d #maplegend, html:root body.map3d #maphint { display: none; }
+html:root body.map3d #maptools { right: 22px; bottom: var(--map-bot, 20px); gap: 8px; align-items: center; } html:root body.map3d #maptools > button { width: 48px; height: 48px; border-radius: 16px; display: grid; place-items: center; background: var(--map-card); color: #fff6ec; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px rgba(20,12,50,.28); font: 700 24px/1 var(--ui); } html:root body.map3d #maptools > button:hover { background: #343a50; color: #fff; }
+#mapnorth, #mapmode { display: none !important; } body.map3d #mapnorth { display: grid !important; } body.map3d #mapmode { display: flex !important; }
+#mapmode { flex-direction: column; gap: 4px; padding: 5px; border-radius: 20px; background: var(--map-card); box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 8px 20px rgba(20,12,50,.28); } #mapmode button { padding: 11px 0; width: 46px; border-radius: 15px; background: none; font-weight: 800; font-size: 14px; }
+html:root body.map3d #mapscale { white-space: nowrap; padding: 3px 9px 6px; right: calc(92px * var(--k-zoom, 1)); bottom: var(--map-botpx, 20px); color: #fff6ec; border-color: #fff6ec; font: 700 13px/1.2 var(--ui); text-shadow: 0 1px 3px rgba(25,28,40,.9); box-sizing: border-box; }
+
+/* ---- what a place is ---- */
+#mapcard { position: absolute; left: 0; top: 0; width: 318px; box-sizing: border-box; padding: 16px; pointer-events: none; opacity: 0; transition: opacity .16s ease; zoom: var(--k-zoom, 1); overflow: hidden; }
+html:root body.map3d #mapcard { background: rgba(25,28,40,.95); } #mapcard.on { opacity: 1; } #mapcard::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 88px; background: var(--mc, #7a5cf0); opacity: .34; } #mapcard > * { position: relative; }
+#mapcard .mc-h { display: flex; gap: 13px; align-items: center; min-height: 58px; } #mapcard .mc-i { flex: none; width: 62px; height: 62px; } #mapcard .mc-i canvas { width: 100%; height: 100%; display: block; filter: drop-shadow(0 5px 7px rgba(10,5,35,.45)); }
+#mapcard .mc-n { display: block; font: 800 19px/1.2 var(--ui); color: #fff; } #mapcard .mc-k { display: block; margin-top: 3px; font: 400 14px/1.3 var(--ui); color: rgba(255,255,255,.86); }
+#mapcard p { margin: 18px 0 0; font: 400 14.5px/1.45 var(--ui); color: #fff6ec; } #mapcard .mc-s { margin-top: 18px; font-weight: 700; color: #ffcf7a; } #mapcard .mc-s + .mc-t { margin-top: 5px; } #mapcard .mc-o { margin-top: 5px; color: var(--map-dim); }
+#mapcard .mc-f { display: flex; justify-content: space-between; gap: 14px; margin-top: 13px; font: 400 13.5px/1.35 var(--ui); color: var(--map-dim); } #mapcard .mc-d { flex: none; color: #fff; font-weight: 700; } #mapcard .mc-v { margin-top: 12px; padding: 9px 12px; border-radius: 12px; font: 700 13.5px/1.35 var(--ui); background: rgba(67,214,140,.18); color: #9df0c2; } #mapcard.todo .mc-v { background: rgba(255,255,255,.11); color: #fff6ec; } #mapcard [hidden] { display: none; }
+
+@media (max-width: 760px) { html:root body.map3d #mapside { width: 200px; left: 12px; padding: 12px; } html:root body.map3d #mapwhere { display: none; } #mapcard { width: 260px; } }
+@media (max-height: 720px) { html:root body.map3d #mapside h2, #mapcount { display: none !important; } html:root body.map3d #mapside { max-height: calc(100% - var(--map-top, 20px) - var(--map-bot, 20px)); } }
+@media (prefers-reduced-motion: reduce) { #mapcard, #mapcount u { transition: none; } }
+html:root body.map3d #mapresults:not(:empty) { margin-bottom: 12px; }
+.mapkey { display: flex; align-items: center; gap: 7px; margin: 14px 0 0; font: 400 13.5px/1.3 var(--ui); color: #fff6ec; } .mapkey s, #mapcard .mc-g i { flex: none; width: 15px; height: 15px; border-radius: 5px; background: #a8d3f8; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.35); } .mapkey s.in, #mapcard .mc-g[data-go="in"] i { background: #1f4fb4; } .mapkey s + s, .mapkey s:not(.in) { margin-left: 8px; }
+#mapcard .mc-g { display: flex; align-items: center; gap: 8px; margin-top: 12px; font: 700 13.5px/1.3 var(--ui); color: #fff6ec; } #mapcard .mc-g[hidden] { display: none; }

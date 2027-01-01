@@ -18,7 +18,7 @@ const srv = http.createServer((q, r) => {
 process.on("uncaughtException", e => console.log("[repl]", String(e).slice(0, 300)));
 const port = srv.address().port;
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
-const ctx = await browser.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) } });
+const ctx = await browser.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) }, deviceScaleFactor: +(process.env.DPR || 1) });
 // TIER=high|ultra boots at that graphics tier (switching later with applyTier skips what only boot builds, such as the reflection map)
 if (process.env.TIER) await ctx.addInitScript(t => { try { localStorage.setItem("konto.tier", t); localStorage.setItem("konto.tierPicked", "1"); } catch (e) {} }, process.env.TIER);
 const page = await ctx.newPage();

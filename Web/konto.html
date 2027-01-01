@@ -1081,6 +1081,8 @@
 
 <link rel="stylesheet" href="art/interface.css">
 <link rel="stylesheet" href="art/ui.css">
+<link rel="stylesheet" href="art/menus.css">
+<link rel="stylesheet" href="art/map3d.css">
 </head>
 <body>
 <div id="stage"></div>
@@ -1326,6 +1328,8 @@
 <!-- the house designer: every house gets a household and a purpose, and is built to fit them (game/houses.js) -->
 <script src="game/houses.js"></script>
 <script src="game/living-traffic.js"></script>
+<!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
+<script src="game/foliage.js"></script>
 <script>window.SHOP_LIFE_ON = !/[?&]shoplife=0\b/.test(location.search);          // built shopfronts (game/shop-life.js)</script>
 <script>
 /* The post-processing library of three.js r128 (EffectComposer, UnrealBloomPass, SMAAPass and the shaders they use), inlined so the desktop
@@ -8651,7 +8655,7 @@ function buildSolidGrid() {
 // way if the step takes you closer to it, so standing inside one (a tree grown
 // over where you were put) never traps you.
 const trunks = { cell: 12, map: new Map() };
-const TRUNK_R = { sugi: 0.036, matsu: 0.066, keyaki: 0.082, sakura: 0.060 };
+const TRUNK_R = { sugi: 0.026, matsu: 0.040, keyaki: 0.034, sakura: 0.044, momiji: 0.038, palm: 0.026 };      // as thick as they are drawn (game/foliage.js)
 function trunkAdd(owner, x, z, r, y, h) {
   const key = Math.floor(x / trunks.cell) + "," + Math.floor(z / trunks.cell);
   let l = trunks.map.get(key); if (!l) { l = []; trunks.map.set(key, l); }
@@ -11744,8 +11748,8 @@ function grabFrame() {
 //   sakura  somei-yoshino. Low, wide, pale, and for three weeks a year the
 //           only thing anybody looks at.
 //
-// Each is built once as a merged geometry and drawn as one instanced mesh per
-// species, so the whole island's planting is eight draw calls.
+// The trees themselves are grown in game/foliage.js: wood that forks, and leaves that are each a piece of geometry. What is here is where they
+// stand, and how they are drawn from far away (IMPOSTOR, below).
 // =====================================================================
 // Concatenate a list of {geo, m} into one buffer. applyMatrix4 carries the
 // normals through, so the parts keep their shading.
@@ -11771,22 +11775,6 @@ function mergeParts(parts) {
   if (withUv) out.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
   return out;
 }
-// the three parts of a tree sheet (Web/art/trees, built by Game/tools/build-trees.py)
-const TREE_REG = { card: [0.004, 0.004, 0.496, 0.996], fill: [0.504, 0.504, 0.996, 0.996], bark: [0.504, 0.004, 0.996, 0.496] };
-// n leaf cards round an ellipsoid crown centred at (x, y, z), radii r and r*flat: each a pair of crossed quads facing every which way
-function treeCards(parts, n, r, flat, x, y, z, seed) {
-  for (let k = 0; k < n; k++) {
-    const h = (a) => { const v = Math.sin((seed + k * 7.13 + a * 3.7) * 12.9898) * 43758.5453; return v - Math.floor(v); };
-    const th = h(1) * Math.PI * 2, ph = Math.acos(1 - 2 * (0.15 + h(2) * 0.8)), rr = 0.62 + h(3) * 0.38;
-    const cx = x + Math.sin(ph) * Math.cos(th) * r * rr, cy = y + Math.cos(ph) * r * flat * rr, cz = z + Math.sin(ph) * Math.sin(th) * r * rr;
-    const sz = r * (0.55 + h(4) * 0.35);
-    for (const turn of [0, Math.PI / 2]) {
-      const g = new THREE.PlaneGeometry(1, 2);
-      const m = new THREE.Matrix4().compose(new THREE.Vector3(cx, cy, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler((h(5) - 0.5) * 1.2, th + turn + h(6), (h(7) - 0.5) * 0.8)), new THREE.Vector3(sz, sz, sz));
-      parts.push({ geo: g, m: m, reg: TREE_REG.card, out: [x, y - r * flat * 0.4, z] });
-    }
-  }
-}
 
 function placed(geo, x, y, z, sx, sy, sz, tilt) {
   const m = new THREE.Matrix4();
@@ -11796,97 +11784,16 @@ function placed(geo, x, y, z, sx, sy, sz, tilt) {
   return { geo: geo, m: m };
 }
 
-// Every species is modelled to a unit height, so one instance scale sets how
-// big the tree is and the proportions look after themselves.
-// Three levels of detail. 0 is the full tree, with canopy lobes of 180 faces
-// each; 1 is a quarter of that, and 2 is a lobe of twenty faces, which at the
-// distance it is used from is a green blob and costs about a fifteenth.
-const treeCache = {};
-function treeGeometry(species, lod) {
-  lod = lod || 0;
-  const key = species + lod;
-  if (treeCache[key]) return treeCache[key];
-  const parts = [];
-  const trunk = (topR, botR, h, y, tilt) => {
-    const g = new THREE.CylinderGeometry(topR, botR, 1, lod === 2 ? 4 : 6, 1, false);
-    g.translate(0, 0.5, 0);
-    parts.push(Object.assign(placed(g, 0, y, 0, 1, h, 1, tilt), { reg: TREE_REG.bark }));
-  };
-  const cards = lod === 0 ? 1 : lod === 1 ? 0.55 : 0.3, seed0 = species.length * 13;
-  const cone = (r, h, y, seg) => {
-    const g = new THREE.ConeGeometry(1, 1, lod === 2 ? 5 : (seg || 8));
-    g.translate(0, 0.5, 0);
-    parts.push(Object.assign(placed(g, 0, y, 0, r * 0.82, h, r * 0.82), { reg: TREE_REG.fill }));
-    // the skirt of a cedar: sprays hanging round the cone's rim and up its face
-    const n = Math.round(10 * cards);
-    for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + y * 9, sz = r * 0.75, cx = Math.cos(a) * r * 0.62, cz = Math.sin(a) * r * 0.62, cy = y + h * (0.12 + (k % 3) * 0.22);
-      const gq = new THREE.PlaneGeometry(1, 1.4); parts.push({ geo: gq, m: new THREE.Matrix4().compose(new THREE.Vector3(cx, cy, cz), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.5, -a + Math.PI / 2, 0)), new THREE.Vector3(sz, sz, sz)), reg: TREE_REG.card, out: [0, y + h * 0.3, 0] }); }
-  };
-  // A canopy lobe: a finer sphere with every vertex pushed in or out by a
-  // deterministic hash of where it is, so the outline is a cloud and not a
-  // polyhedron. The hash is of position, so the shared vertices of the
-  // faceted sphere move together and the surface stays closed.
-  const blob = (r, flat, x, y, z) => {
-    const g = new THREE.IcosahedronGeometry(1, 2 - lod);
-    const pos = g.getAttribute("position");
-    const seed = Math.round((x * 31 + y * 17 + z * 13 + r * 7) * 1000);
-    for (let i = 0; i < pos.count; i++) {
-      const vx = pos.getX(i), vy = pos.getY(i), vz = pos.getZ(i);
-      const n = Math.sin(vx * 5.1 + seed) * Math.cos(vy * 4.3 - seed * 0.7) * Math.sin(vz * 4.7 + seed * 1.3);
-      const k = 1 + n * 0.20 + Math.sin((vx + vz) * 9.0 + seed) * 0.05;
-      pos.setXYZ(i, vx * k, vy * k, vz * k);
-    }
-    g.computeVertexNormals();
-    parts.push(Object.assign(placed(g, x, y, z, r * 0.84, r * flat * 0.84, r * 0.84), { reg: TREE_REG.fill }));
-    if (cards) treeCards(parts, Math.round(14 * cards), r, flat, x, y, z, seed0 + x * 100 + z * 50);
-  };
-
-  if (species === "sugi") {
-    // A pole with four skirts of foliage on it, each narrower than the last.
-    trunk(0.012, 0.030, 1.0, 0);
-    cone(0.150, 0.34, 0.22, 7);
-    cone(0.125, 0.30, 0.42, 7);
-    cone(0.098, 0.26, 0.60, 7);
-    cone(0.066, 0.24, 0.78, 7);
-  } else if (species === "matsu") {
-    // Leaning, with the canopy in separate flat plates and sky between them.
-    trunk(0.030, 0.062, 0.72, 0, [0.09, 0, 0.05]);
-    blob(0.30, 0.20, 0.06, 0.50, -0.02);
-    blob(0.26, 0.19, -0.10, 0.66, 0.07);
-    blob(0.19, 0.18, 0.11, 0.80, 0.05);
-  } else if (species === "sakura") {
-    // Low and very wide, with the crown starting almost at the ground.
-    trunk(0.034, 0.055, 0.40, 0);
-    blob(0.34, 0.62, 0.00, 0.56, 0.00);
-    blob(0.25, 0.60, 0.21, 0.48, 0.10);
-    blob(0.24, 0.60, -0.19, 0.50, -0.12);
-    blob(0.20, 0.58, 0.04, 0.72, -0.15);
-  } else {
-    // keyaki: a vase. Short bole, then it opens out and keeps opening.
-    trunk(0.040, 0.075, 0.46, 0);
-    blob(0.27, 0.84, 0.00, 0.62, 0.00);
-    blob(0.22, 0.80, 0.19, 0.72, 0.08);
-    blob(0.21, 0.80, -0.17, 0.70, -0.11);
-    blob(0.18, 0.78, 0.03, 0.86, 0.12);
-    blob(0.16, 0.76, -0.09, 0.88, -0.04);
-  }
-  const geo = mergeParts(parts);
-  geo.computeBoundingSphere();
-  treeCache[key] = geo;
-  return geo;
-}
-
 // A geometry that shares another's buffers but has its own bounding sphere, so
 // a few hundred trees in one patch of ground can be skipped as a group when the
 // patch is off screen, which an instanced mesh cannot do for itself.
 // ---- the trees, as impostors ------------------------------------------------------------------------------------------------------------------
-// Every tree on the island is a photograph of a real one. Each CC0 tree model (Poly Haven: a fir for the sugi, a pine for the matsu, a
-// broadleaf for the keyaki, and the same broadleaf in blossom for the sakura and in autumn red for the momiji) was rendered from eight
-// directions at three heights of eye into an atlas, with its normals (Game/tools/bake-trees.mjs). Here each tree is one card, turned to face
-// you, showing the two views nearest to the way you are looking at it and blending between them as you walk round, and lit by the sun and the
-// sky from those baked normals, so a crown is bright on the sunny side and dark under, with the light coming through its edges. Two
-// triangles a tree: a whole forest costs less than the old trees' leaves did, and looks like trees. The towns' trees throw shadows.
-const IMPOSTOR = { cols: 8, rows: 3, elev: [0, 30, 60], species: { sugi: { r: 0.5667, hw: 0.2518, cy: 0.5 }, matsu: { r: 1.0141, hw: 0.8937, cy: 0.5 }, keyaki: { r: 0.8554, hw: 0.7001, cy: 0.5 }, sakura: { r: 0.8554, hw: 0.7001, cy: 0.5 }, momiji: { r: 0.8554, hw: 0.7001, cy: 0.5 } }, tex: {}, mats: {}, depth: {}, quad: null,
+// Near you every tree is a model with real boughs and leaves (game/foliage.js, FOLIAGE.update). Past that ring, where a tree is a few dozen
+// pixels high, it is drawn as one card: a render of the same model from the nearest of eight directions at three heights of eye
+// (Game/tools/bake-foliage.mjs), turned to face you and lit by the sun and the sky from its baked normals. Two triangles a tree is what lets
+// the forests run to the top of the mountains. Every planting is an instanced list of these cards; the ring takes its trees out of the lists,
+// and a card inside the ring folds itself away (uNear).
+const IMPOSTOR = { cols: 8, rows: 3, elev: [0, 30, 60], species: { sugi: { r: 0.5125, hw: 0.2432, cy: 0.5 }, matsu: { r: 0.705, hw: 0.7109, cy: 0.5 }, keyaki: { r: 0.5191, hw: 0.4504, cy: 0.5 }, sakura: { r: 0.5511, hw: 0.5356, cy: 0.5 }, momiji: { r: 0.5211, hw: 0.4898, cy: 0.5 }, palm: { r: 0.5948, hw: 0.5581, cy: 0.5 } }, tex: {}, mats: {}, depth: {}, quad: null,
   light: { sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3) }, sunCol: { value: new THREE.Color(1, 1, 1) }, sky: { value: new THREE.Color(0.5, 0.6, 0.7) }, ground: { value: new THREE.Color(0.2, 0.2, 0.15) } } };
 function impostorSpecies(sp) { return IMPOSTOR.species[sp] ? sp : "keyaki"; }
 function impostorQuad() {
@@ -11896,22 +11803,24 @@ function impostorQuad() {
   g.setIndex([0, 1, 2, 0, 2, 3]);
   return (IMPOSTOR.quad = g);
 }
+const impostorNear = () => window.FOLIAGE ? FOLIAGE.near : (IMPOSTOR.near || (IMPOSTOR.near = { value: new THREE.Vector4(0, 0, 0, 0) }));
 function impostorTex(sp) {
   sp = impostorSpecies(sp);
   if (IMPOSTOR.tex[sp]) return IMPOSTOR.tex[sp];
-  // (the blossom and the maple share the keyaki's shape, and so its normals)
-  const L = new THREE.TextureLoader(), mk = (pass, srgb) => { const t = L.load("art/trees/imp_" + (pass === "nrm" && (sp === "sakura" || sp === "momiji") ? "keyaki" : sp) + "_" + pass + ".webp"); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+  const L = new THREE.TextureLoader(), mk = (pass, srgb) => { const t = L.load("art/trees/imp_" + sp + "_" + pass + ".webp"); if (srgb) t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
   return (IMPOSTOR.tex[sp] = { col: mk("col", false), nrm: mk("nrm", false) });
 }
 const IMP_VERT = `
 uniform float uR, uHw, uCy, uCols, uRows;
 uniform vec3 uElev;
+uniform vec4 uNear;     // the ring of modelled trees: x, z of its middle, w its radius
 varying vec2 vUv0, vUv1;
 varying float vBlend;
 varying vec3 vRight, vUp, vFwd;
 vec2 frameUv(float c, float r, vec2 q) { return (vec2(c, r) + q * 0.5 + 0.5) / vec2(uCols, uRows); }
 void impostor(out vec4 world) {
   vec4 b = modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+  if (distance(b.xz, uNear.xz) < uNear.w) { world = b; vUv0 = vUv1 = vec2(0.0); vBlend = 0.0; vRight = vUp = vFwd = vec3(0.0, 1.0, 0.0); return; }   // drawn as a model: fold away
   float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);
   float yaw = atan(-instanceMatrix[0].z, instanceMatrix[0].x);
   vec3 centre = b.xyz + vec3(0.0, uCy * sy, 0.0);
@@ -11956,7 +11865,6 @@ void main() {
     fragmentShader: `#include <common>
 #include <fog_pars_fragment>
 uniform sampler2D tCol, tNrm;
-uniform float uClay;
 uniform vec3 sunDir, sunCol, sky, ground;
 varying vec2 vUv0, vUv1;
 varying float vBlend;
@@ -11964,25 +11872,15 @@ varying vec3 vRight, vUp, vFwd, vTint;
 void main() {
   vec4 a = texture2D(tCol, vUv0), b = texture2D(tCol, vUv1);
   vec4 c = mix(a, b, vBlend);
-  // the clay look (game/clay.js): leaves pressed together into lumps - a softer outline, one colour to a lump, rounder light
-  vec4 lump = mix(texture2D(tCol, vUv0, 2.2), texture2D(tCol, vUv1, 2.2), vBlend);
-  c.a = mix(c.a, max(c.a * 0.8, lump.a), uClay);
   if (c.a < 0.42) discard;
-  c.rgb = mix(c.rgb, mix(c.rgb, lump.rgb, 0.75), uClay);
-  vec3 n0 = texture2D(tNrm, vUv0, 2.6 * uClay).xyz, n1 = texture2D(tNrm, vUv1, 2.6 * uClay).xyz;
-  vec3 nn = mix(n0, n1, vBlend) * 2.0 - 1.0;
+  vec3 nn = mix(texture2D(tNrm, vUv0).xyz, texture2D(tNrm, vUv1).xyz, vBlend) * 2.0 - 1.0;
   vec3 n = normalize(vRight * nn.x + vUp * nn.y + vFwd * nn.z);
-  // the bake is the leaves' own colour under their own shade, which reads dark; lifted to sit with the island's other greens
-  vec3 alb = pow(c.rgb, vec3(2.2)) * vTint * 2.3;
-  // (blossom is bright already: the lift would bleach the pink out of it, so the brighter the colour the less it gets, and a little more hue)
-  float al = dot(alb, vec3(0.2126, 0.7152, 0.0722));
-  vec3 clayed = alb * mix(1.75, 0.52, smoothstep(0.10, 0.70, al)) + vec3(0.016, 0.022, 0.008) * vTint * (1.0 - smoothstep(0.16, 0.4, al));
-  clayed = max(mix(vec3(dot(clayed, vec3(0.2126, 0.7152, 0.0722))), clayed, 1.0 + 0.7 * smoothstep(0.16, 0.6, al)), 0.0);
-  alb = mix(alb, clayed, uClay);
+  vec3 alb = pow(c.rgb, vec3(2.2)) * vTint;
+  alb *= 0.80;                                                                // (set against the models themselves, side by side: what the leaves' sheen takes off them)
   float sunL = max(dot(n, sunDir) * 0.75 + 0.25, 0.0);                       // wrapped: leaves let light round the edges of the crown
   float through = pow(max(dot(-vFwd, sunDir), 0.0), 3.0) * 0.5;             // and through it when the sun is behind
   vec3 amb = mix(ground, sky, n.y * 0.5 + 0.5) * 1.15;
-  vec3 col = alb * (amb + sunCol * (sunL * 0.9 + through));
+  vec3 col = alb * (amb + sunCol * (sunL * 0.9 + through)) + sky * 0.016;
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
   #include <encodings_fragment>
@@ -11990,8 +11888,8 @@ void main() {
 }`,
     fog: true
   });
-  m.uniforms.tCol.value = T.col; m.uniforms.tNrm.value = T.nrm; m.uniforms.uClay = { value: window.KONTO_CLAY && KONTO_CLAY.on ? 1 : 0 };
-  m.uniforms.sunDir = L.sunDir; m.uniforms.sunCol = L.sunCol; m.uniforms.sky = L.sky; m.uniforms.ground = L.ground;
+  m.uniforms.tCol.value = T.col; m.uniforms.tNrm.value = T.nrm;
+  m.uniforms.uNear = impostorNear(); m.uniforms.sunDir = L.sunDir; m.uniforms.sunCol = L.sunCol; m.uniforms.sky = L.sky; m.uniforms.ground = L.ground;
   m.userData.shared = true;
   return (IMPOSTOR.mats[sp] = m);
 }
@@ -12001,7 +11899,7 @@ function impostorDepth(sp) {
   if (IMPOSTOR.depth[sp]) return IMPOSTOR.depth[sp];
   const M = IMPOSTOR.species[sp], T = impostorTex(sp);
   const m = new THREE.ShaderMaterial({
-    uniforms: { tCol: { value: T.col }, uR: { value: M.r }, uHw: { value: M.hw }, uCy: { value: M.cy }, uCols: { value: IMPOSTOR.cols }, uRows: { value: IMPOSTOR.rows }, uElev: { value: new THREE.Vector3(...IMPOSTOR.elev) } },
+    uniforms: { tCol: { value: T.col }, uR: { value: M.r }, uHw: { value: M.hw }, uCy: { value: M.cy }, uCols: { value: IMPOSTOR.cols }, uRows: { value: IMPOSTOR.rows }, uElev: { value: new THREE.Vector3(...IMPOSTOR.elev) }, uNear: impostorNear() },
     vertexShader: `#include <common>
 ${IMP_VERT}
 void main() { vec4 w; impostor(w); gl_Position = projectionMatrix * viewMatrix * w; }`,
@@ -12023,16 +11921,24 @@ function impostorTree(sp, x, y, z, h, wide, yaw) {
   // the cards' shader reads a colour per tree, so a tree on its own has one too (white: as photographed); without it the shared program
   // draws from an attribute that is not there and the frame is lost
   m.setColorAt(0, new THREE.Color(1, 1, 1)); m.instanceColor.needsUpdate = true;
-  return m;
+  return window.FOLIAGE ? FOLIAGE.single(m) : m;
 }
 // a tile's or a town cell's worth of one species: an instanced card with its bounds set to cover the trees
 function impostorMesh(sp, count, cx, cy, cz, radius) {
   const inst = new THREE.InstancedMesh(sharedGeometry(impostorQuad(), cx, cy, cz, radius), impostorMaterial(sp), count);
-  inst.customDepthMaterial = impostorDepth(sp);
+  inst.customDepthMaterial = impostorDepth(sp); inst.userData.foliageCard = impostorSpecies(sp);
   { const w = new THREE.Color(1, 1, 1); for (let i = 0; i < count; i++) inst.setColorAt(i, w); }
   return inst;
 }
 // the sun and sky as the trees see them, from the scene's own lights, once a frame
+// the planting there is now, one instanced list at a time, for the ring of modelled trees
+function eachTreeCard(fn) {
+  for (let i = 0; i < treeCells.length; i++) fn(treeCells[i].mesh);
+  veg.trees.forEach(g => { if (g && g.visible) for (let i = 0; i < g.children.length; i++) fn(g.children[i]); });
+}
+function foliageTick(dt) {
+  if (window.FOLIAGE && scene && camera) FOLIAGE.update(dt, scene, camera, eachTreeCard);
+}
 function impostorLightTick() {
   const L = IMPOSTOR.light;
   if (sunLight) {
@@ -12042,6 +11948,7 @@ function impostorLightTick() {
   // (everything else also has the reflected sky, gfx.env, on its shaded side; trees have no such map, and without its share they stood black
   // against lit buildings)
   const k = 1 + (gfx.high && gfx.env ? 1.1 : 0) * hdri.dayK;
+  if (window.FOLIAGE) { FOLIAGE.windFrom = WIND.U; FOLIAGE.lightFrom = L; if (!FOLIAGE.groundAt) FOLIAGE.groundAt = (x, z) => world ? world.sampleHeight(x, z) : 0; }
   if (hemiLight) { L.sky.value.copy(hemiLight.color).multiplyScalar(hemiLight.intensity * k); L.ground.value.copy(hemiLight.groundColor).multiplyScalar(hemiLight.intensity * k); }
 }
 
@@ -12104,34 +12011,6 @@ const TREE_LOOK = {
   momiji: { crown: 0xb8402a, tall: [4, 7] }
 };
 
-// The photographed sheet for a species (leaves, a leaf-covered core, bark). Until it has loaded the tree wears a drawn one in the same layout,
-// so a card is never a solid square.
-const treeSheets = {};
-function treeSheet(species) {
-  if (treeSheets[species]) return treeSheets[species];
-  const look = TREE_LOOK[species] || TREE_LOOK.keyaki, c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d");
-  const col = "#" + new THREE.Color(look.crown).getHexString();
-  g.fillStyle = col; g.fillRect(128, 0, 128, 128); g.fillStyle = "#5a4430"; g.fillRect(128, 128, 128, 128);
-  for (let i = 0; i < 160; i++) { const x = 20 + Math.random() * 88, y = 16 + Math.random() * 224; g.fillStyle = col; g.globalAlpha = 0.9; g.beginPath(); g.ellipse(x, y, 7, 4, Math.random() * 3, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-  treeSheets[species] = t;
-  new THREE.TextureLoader().load("art/trees/" + (species in TREE_LOOK ? species : "keyaki") + ".png", ph => {
-    ph.encoding = THREE.sRGBEncoding; sharpTex(ph);
-    (treeSheets["mats:" + species] || []).forEach(m => { m.map = ph; m.color.setHex(0xffffff); m.needsUpdate = true; });
-    treeSheets[species] = ph;
-  }, undefined, () => {});
-  return t;
-}
-function treeMaterial(species) {
-  const look = TREE_LOOK[species] || TREE_LOOK.keyaki;
-  const map = treeSheet(species), photo = !(map instanceof THREE.CanvasTexture);
-  const opts = { map: map, alphaTest: 0.42, side: THREE.DoubleSide, color: photo ? 0xffffff : 0xffffff };
-  const m = gfx.high ? new THREE.MeshStandardMaterial(Object.assign(opts, { roughness: 0.9, metalness: 0.0 })) : new THREE.MeshLambertMaterial(opts);
-  m.userData.crown = look.crown;
-  (treeSheets["mats:" + species] || (treeSheets["mats:" + species] = [])).push(m);
-  return m;
-}
-
 // Which tree goes where. A shrine precinct is sugi and sakura and nothing
 // else; a park is mostly keyaki with cherries in it; the coast gets pine.
 function treeSpecies(t, i) {
@@ -12181,7 +12060,7 @@ function plantTrees(root, trees, city) {
       let ty = 0; list.forEach(e => { ty += e.t.y; }); ty /= list.length;
       const g0 = sharedGeometry(impostorQuad(), cx, ty + 10, cz, rad + 20), geos = [g0, g0, g0];
       const inst = new THREE.InstancedMesh(g0, impostorMaterial(sp), list.length);
-      inst.customDepthMaterial = impostorDepth(sp);
+      inst.customDepthMaterial = impostorDepth(sp); inst.userData.foliageCard = impostorSpecies(sp);
       list.forEach((en, n) => {
         const t = en.t, i = en.i;
         const r = rnd(Math.round(t.c[1]), Math.round(t.c[0]) + i, 6157);
@@ -12195,9 +12074,8 @@ function plantTrees(root, trees, city) {
                   new THREE.Vector3(h * wide, h, h * wide));
         inst.setMatrixAt(n, m);
         trunkAdd("city", t.c[0], t.c[1], (TRUNK_R[sp] || 0.07) * h * wide, t.y - 0.5, h);
-        if (t.where === "palace") (byKind.__trunks || (byKind.__trunks = [])).push({ x: t.c[0], y: t.y, z: t.c[1], h: h, w: wide, sp: sp, yaw: r * 6.2831853, lean: [(r - 0.5) * 0.08, (rnd(i, 5, 6159) - 0.5) * 0.08] });
         const g = 0.84 + rnd(i, 7, 6141) * 0.30;
-        col.setRGB(g * (sp === "sakura" ? 1.0 : 0.94), g, g * (sp === "sakura" ? 0.98 : 0.80));
+        col.setRGB(g * (sp === "sakura" || sp === "momiji" ? 1.0 : 0.96), g, g * (sp === "sakura" || sp === "momiji" ? 0.98 : 0.92));
         inst.setColorAt(n, col);
       });
       inst.instanceMatrix.needsUpdate = true;
@@ -12209,65 +12087,7 @@ function plantTrees(root, trees, city) {
       treeCells.push({ mesh: inst, geos: geos, x: cx, z: cz, r: rad, n: list.length, cur: 0 });
     });
   });
-  // (park trunks: the photographed crowns carry their own trunks, which a modelled one stood beside rather than inside; left off)
 }
-// Under the park's trees, real trunks: a tapering bole with a flare at the foot, forking into two limbs that climb into the crown, in bark
-// (the dark, banded bark of a cherry; grey keyaki; red-brown pine). The crown is the photographed card as everywhere else; the trunk is
-// what makes a tree solid when you walk among them.
-function barkTexture(kind) {
-  const key = "bark:" + kind; if (castleTex[key]) return castleTex[key];
-  const cv = document.createElement("canvas"); cv.width = 128; cv.height = 256; const g = cv.getContext("2d");
-  const base = kind === "sakura" ? [58, 44, 40] : kind === "matsu" ? [92, 58, 40] : kind === "momiji" ? [70, 62, 56] : [96, 92, 84];
-  g.fillStyle = "rgb(" + base.join(",") + ")"; g.fillRect(0, 0, 128, 256);
-  for (let i = 0; i < 260; i++) { const v = rnd(i, 1, 4411), x = rnd(i, 2, 4413) * 128, w = 2 + rnd(i, 3, 4415) * 6;
-    g.fillStyle = "rgba(" + (v > 0.5 ? "255,240,220" : "0,0,0") + "," + (0.05 + rnd(i, 4, 4417) * 0.12) + ")"; g.fillRect(x, 0, w, 256); }
-  if (kind === "sakura") for (let y = 4; y < 256; y += 9 + (y % 5)) { g.fillStyle = "rgba(170,140,120,0.35)"; g.fillRect(0, y, 128, 2); }   // the lenticels: the banding of cherry bark
-  if (kind === "matsu") for (let i = 0; i < 90; i++) { g.strokeStyle = "rgba(30,15,10,0.5)"; g.strokeRect(rnd(i, 5, 4419) * 128, rnd(i, 6, 4421) * 256, 10 + rnd(i, 7, 4423) * 18, 8 + rnd(i, 8, 4425) * 14); }
-  const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
-  return (castleTex[key] = t);
-}
-let parkTrunkGeo = null;
-function parkTrunkGeometry() {
-  if (parkTrunkGeo) return parkTrunkGeo;
-  const parts = [];
-  const bole = new THREE.CylinderGeometry(0.62, 1, 1, 10, 4, true); bole.translate(0, 0.5, 0);
-  { const pa = bole.attributes.position; for (let i = 0; i < pa.count; i++) { const y = pa.getY(i), k = 1 + Math.max(0, 0.25 - y) * 1.6; pa.setX(i, pa.getX(i) * k); pa.setZ(i, pa.getZ(i) * k); } }
-  parts.push(bole);
-  [[0.55, 0.0], [-0.5, 2.6]].forEach(([tilt, az]) => {
-    const l = new THREE.CylinderGeometry(0.28, 0.5, 1.2, 8, 1, true); l.translate(0, 0.6, 0);
-    l.applyMatrix4(new THREE.Matrix4().makeRotationZ(tilt)); l.applyMatrix4(new THREE.Matrix4().makeRotationY(az)); l.translate(0, 0.92, 0);
-    parts.push(l);
-  });
-  const P = [], N = [], U = [];
-  parts.forEach(gm => { const g2 = gm.toNonIndexed(); g2.computeVertexNormals(); P.push(...g2.attributes.position.array); N.push(...g2.attributes.normal.array); U.push(...g2.attributes.uv.array); });
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(P, 3)); g.setAttribute("normal", new THREE.Float32BufferAttribute(N, 3)); g.setAttribute("uv", new THREE.Float32BufferAttribute(U, 2));
-  return (parkTrunkGeo = g);
-}
-function parkTrunks(root, list) {
-  const bySp = {};
-  list.forEach(t => (bySp[t.sp] || (bySp[t.sp] = [])).push(t));
-  const M4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler();
-  Object.keys(bySp).forEach(sp => {
-    const L = bySp[sp], tex = barkTexture(sp);
-    const mat = gfx.high ? new THREE.MeshStandardMaterial({ map: tex, roughness: 0.92, metalness: 0 }) : new THREE.MeshLambertMaterial({ map: tex });
-    const inst = new THREE.InstancedMesh(parkTrunkGeometry(), mat, L.length);
-    L.forEach((t, i) => {
-      const rr = (TRUNK_R[sp] || 0.06) * t.h * t.w * 0.55, hh = t.h * (sp === "sugi" ? 0.55 : sp === "matsu" ? 0.5 : 0.36);
-      e.set(t.lean[0], t.yaw, t.lean[1]); q.setFromEuler(e);
-      M4.compose(new THREE.Vector3(t.x, t.y - 0.15, t.z), q, new THREE.Vector3(rr, hh, rr)); inst.setMatrixAt(i, M4);
-    });
-    inst.instanceMatrix.needsUpdate = true; inst.castShadow = true; inst.receiveShadow = true;
-    let cx = 0, cz = 0; L.forEach(t => { cx += t.x; cz += t.z; }); cx /= L.length; cz /= L.length;
-    let rad = 0; L.forEach(t => { rad = Math.max(rad, Math.hypot(t.x - cx, t.z - cz)); });
-    inst.geometry = sharedGeometry(parkTrunkGeometry(), cx, L[0].y + 5, cz, rad + 20);
-    root.add(inst);
-    treeCells.push({ mesh: inst, geos: [inst.geometry, inst.geometry, inst.geometry], x: cx, z: cz, r: rad + 10, n: L.length, cur: 0, trunks: true });
-  });
-  console.log("[Konto] " + list.length + " park trees with trunks of their own");
-}
-
-
 // =====================================================================
 // STREET LIGHTS
 // ----------------------------------------------------------------------------
@@ -13637,6 +13457,7 @@ function windUpdate(dt) {
 function vegBuild(root) {
   veg.trees.clear(); veg.grass.clear(); trunkPurge(true); veg.enf = 0;
   if (PERSIST.trees) PERSIST.trees.map.clear(); if (PERSIST.grass) PERSIST.grass.map.clear();
+  if (window.FOLIAGE) FOLIAGE.warm();          // the trees are grown here, behind the loading screen, not as you walk up to them
   veg.root = root;
   veg.group = new THREE.Group(); veg.group.name = "countryside";
   root.add(veg.group);
@@ -13668,32 +13489,10 @@ function vegBuild(root) {
   (world.ski ? world.ski.resorts : []).forEach(r => { vegDisc(r.base[0], r.base[1], 70); vegDisc(r.top[0], r.top[1], 60); });
   (world.airports || []).forEach(ap => { for (let x = -ap.sx / 2; x <= ap.sx / 2; x += 60) for (let z = -90; z <= ap.sz - 90; z += 60) { const p = fromRectLocal(x, z, ap.cx, ap.cz, ap.yaw); vegDisc(p[0], p[1], 75); } });
 
-  const dark = 0x2c4a2e;
-  // the colours are written as paint chips, so they are taken out of sRGB
-  const mk = (color, flat) => gfx.high
-    ? pbrMat("metal", new THREE.Color(color).convertSRGBToLinear(), { roughness: 0.95, metalness: 0, flatShading: !!flat })
-    : pbrMat("paint", new THREE.Color(color).convertSRGBToLinear(), { flatShading: !!flat });
-  veg.mats = {}; void mk;     // (the trees are impostors now: impostorMaterial)
+  veg.mats = {};
   veg.mats.grass = windGrass(new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
   veg.geo = veg.geo || {};
-  if (!veg.geo.sugi) {
-    // cheaper than the town's trees, because there are very many more of them
-    const F = TREE_REG.fill, Bk = TREE_REG.bark;
-    const cone = (r, h, y) => { const g = new THREE.ConeGeometry(1, 1, 6); g.translate(0, 0.5, 0); return Object.assign(placed(g, 0, y, 0, r, h, r), { reg: F }); };
-    const trunk = (g0) => { const g = new THREE.CylinderGeometry(0.02, 0.03, 1, 5); g.translate(0, 0.5, 0); return Object.assign(placed(g, 0, 0, 0, 1, g0, 1), { reg: Bk }); };
-    const withCards = (list, crowns, n) => { crowns.forEach((c, i) => treeCards(list, n, c[0], c[1], c[2], c[3], c[4], i * 31 + n)); return list; };
-    veg.geo.sugi = mergeParts(withCards([trunk(0.5), cone(0.16, 0.42, 0.14), cone(0.12, 0.38, 0.40), cone(0.08, 0.32, 0.66)], [[0.14, 1.4, 0, 0.32, 0], [0.1, 1.6, 0, 0.6, 0]], 4));
-    const blob = (r, f, x, y, z) => { const g = new THREE.IcosahedronGeometry(1, 1); return Object.assign(placed(g, x, y, z, r * 0.85, r * f * 0.85, r * 0.85), { reg: F }); };
-    veg.geo.keyaki = mergeParts(withCards([trunk(0.45), blob(0.30, 0.85, 0, 0.62, 0), blob(0.22, 0.8, 0.14, 0.78, 0.07), blob(0.2, 0.8, -0.13, 0.74, -0.08)], [[0.30, 0.85, 0, 0.62, 0], [0.22, 0.8, 0.14, 0.78, 0.07]], 6));
-    veg.geo.matsu = mergeParts(withCards([trunk(0.6), blob(0.30, 0.34, 0.03, 0.62, 0), blob(0.22, 0.3, -0.08, 0.80, 0.04)], [[0.30, 0.34, 0.03, 0.62, 0], [0.22, 0.3, -0.08, 0.8, 0.04]], 5));
-    // the same trees at a tenth of the cost, for low and for the furthest tiles
-    veg.geoLow = {};
-    const cone4 = (r, h, y) => { const g = new THREE.ConeGeometry(1, 1, 4); g.translate(0, 0.5, 0); return Object.assign(placed(g, 0, y, 0, r, h, r), { reg: F }); };
-    const trunk4 = (g0) => { const g = new THREE.CylinderGeometry(0.02, 0.03, 1, 3); g.translate(0, 0.5, 0); return Object.assign(placed(g, 0, 0, 0, 1, g0, 1), { reg: Bk }); };
-    const blob0 = (r, f, x, y, z) => { const g = new THREE.IcosahedronGeometry(1, 0); return Object.assign(placed(g, x, y, z, r, r * f, r), { reg: F }); };
-    veg.geoLow.sugi = mergeParts([trunk4(0.5), cone4(0.16, 0.50, 0.14), cone4(0.11, 0.45, 0.50)]);
-    veg.geoLow.keyaki = mergeParts([trunk4(0.45), blob0(0.32, 0.85, 0, 0.64, 0), blob0(0.22, 0.8, 0.13, 0.78, 0.05)]);
-    veg.geoLow.matsu = mergeParts([trunk4(0.6), blob0(0.32, 0.36, 0.02, 0.64, 0)]);
+  if (!veg.geo.grass) {
     // a tuft: five blades fanned out, dark at the root and bright at the tip
     const pos = [], col = [];
     for (let k = 0; k < 5; k++) {
@@ -13774,7 +13573,7 @@ function vegTreeTile(tx, tz) {
       const g = 0.70 + t.k * 0.32;
       // a few turn early: the odd gold maple among the green
       const gold = sp === "keyaki" && t.r > 0.93;
-      col.setRGB(g * (gold ? 1.7 : 0.94), g * (gold ? 1.1 : 1), g * (gold ? 0.35 : 0.8));
+      col.setRGB(g * (gold ? 1.8 : 0.96), g * (gold ? 1.15 : 1), g * (gold ? 0.45 : 0.9));
       inst.setColorAt(k, col);
     });
     inst.instanceMatrix.needsUpdate = true;
@@ -14280,6 +14079,7 @@ function present() {
   if (paused && !wantFrame() && !frameGrab.want) return;
   post.time += 0.016;
   applyCameraFull(1 / 60);
+  streamLook();
   if (world && veg.group) {
     const at = drive.car ? drive.car.pos : (player.placed && player.mode === "walk" ? player.pos : camera.position);
     vegUpdate(at.x, at.z, gfx.cinematic ? 1 : 2);
@@ -14593,6 +14393,7 @@ function watchFrameRate(dt) {
 
 function tick(dt) {
   impostorLightTick();
+  foliageTick(dt);
   pollPad(dt);
   FEEL.frame(dt);
   if (title.on) { updateTitle(dt); return; }
@@ -14624,7 +14425,7 @@ function tick(dt) {
     spotify.tick = (spotify.tick || 0) + dt;
     if (spotify.tick > 2) { spotify.tick = 0; spotifyPoll(); }
   }
-  if (nav.mapOpen) { updatePhone(); present(); return; }
+  if (nav.mapOpen) { updatePhone(); if (!(window.KMAP && KMAP.cover())) present(); return; }   // the 3D map fills the page (game/map3d.js)
   if (paused) { updatePhone(); present(); return; }
   // a cutscene owns the frame; otherwise the story checks its objectives and moves its people
   if (cut.active) { cutTick(dt); return; }
@@ -14860,7 +14661,7 @@ function applyTier(name, opts) {
 // never rebuilt. PERSIST.detail/trees/grass are its resident sets (SHIGOTO.ResidentSet); they only let go of something past the memory budget.
 const PERSIST = { keep: false, detail: null, trees: null, grass: null, engine: null };
 const STREAM_CH = 512;
-const STREAM = { low: 2400, tower: 9000, road: 2600, detail: 340, on: true, fog: { low: { n: { value: 1200 }, f: { value: 2300 } }, road: { n: { value: 1300 }, f: { value: 2500 } } }, reg: [], frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), shown: 0, hidden: 0 };
+const STREAM = { low: 2400, tower: 9000, road: 2600, detail: 340, on: true, fog: { low: { n: { value: 1200 }, f: { value: 2300 } }, road: { n: { value: 1300 }, f: { value: 2500 } } }, reg: [], frustum: new THREE.Frustum(), pv: new THREE.Matrix4(), now: new THREE.Matrix4(), shown: 0, hidden: 0 };
 // Beyond the bubble the buildings and streets are not simply cut off: they sink into the haze first, with a fog of their own that closes in just inside
 // the distance they stop being drawn. The sea, the terrain and the glass towers keep the long fog, so the mountains and the skyline stay.
 // (three r128 calls the varying fogDepth; vFogDepth is the later name, and with it every building's wall and roof failed to compile)
@@ -14884,6 +14685,20 @@ function streamAdd(obj, bb, far) {
 function streamReach() { if (title && title.on && typeof GFX_SAFE !== "undefined" && GFX_SAFE.level) return 1.2; return (title && title.on) || player.mode !== "walk" || tour || flight.active || chute.active ? 3.2 : (drive.car ? 1.8 : 1); }
 function streamFrame() {
   if (!camera || !STREAM.reg.length) return;
+  streamView();
+  STREAM.tick = (STREAM.tick || 0) + 1;
+  if (STREAM.tick % 30 === 0) realCarLotTick();
+  if (STREAM.tick % 2 === 0) detailTick();
+}
+// What this camera can see. The frame's work runs before the camera is put in place, so present() asks again once it is: judged by last frame's
+// view, a quick turn or a cut left the buildings coming into view undrawn while the plant on their roofs, which is always drawn, hung in the sky.
+function streamLook() {
+  if (!camera || !STREAM.reg.length) return;
+  camera.updateMatrixWorld();
+  const a = STREAM.pv.elements, b = STREAM.now.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).elements;
+  for (let i = 0; i < 16; i++) if (Math.abs(a[i] - b[i]) > 1e-4) { streamView(); return; }
+}
+function streamView() {
   STREAM.pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   STREAM.frustum.setFromProjectionMatrix(STREAM.pv);
   const k = STREAM.on ? streamReach() : 100, c = camera.position;
@@ -14896,9 +14711,6 @@ function streamFrame() {
     if (vis) shown++;
   }
   STREAM.shown = shown; STREAM.hidden = STREAM.reg.length - shown;
-  STREAM.tick = (STREAM.tick || 0) + 1;
-  if (STREAM.tick % 30 === 0) realCarLotTick();
-  if (STREAM.tick % 2 === 0) detailTick();
 }
 
 // ---- buildings, close up ---------------------------------------------------------------------------------------------------------------
@@ -23640,7 +23452,7 @@ function initMap() {
   search.addEventListener("keyup",e=>e.stopPropagation());
   search.addEventListener("input",()=>{
     results.replaceChildren();const norm=t=>String(t).normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase(),q=norm(search.value.trim());if(q.length<2||!nav.ready)return;
-    const places=mapPois(1500).concat(world.cities.map(c=>({name:c.name,kind:"City",x:(c.bounds.x0+c.bounds.x1)/2,z:(c.bounds.z0+c.bounds.z1)/2}))),found=places.filter(p=>norm(p.name).includes(q)).slice(0,6);
+    const places=mapPois(1500).concat(world.cities.map(c=>({name:c.name,kind:"City",x:(c.bounds.x0+c.bounds.x1)/2,z:(c.bounds.z0+c.bounds.z1)/2}))),found=places.filter(p=>norm(p.name).includes(q)||norm((p.kind||"")+" "+(p.tags||"")).includes(q)).sort((a,b)=>norm(b.name).startsWith(q)-norm(a.name).startsWith(q)||Math.hypot(a.x-nav.mapCx,a.z-nav.mapCz)-Math.hypot(b.x-nav.mapCx,b.z-nav.mapCz)).slice(0,6);
     if(!found.length){results.textContent="No places found. Try a station, shop or city.";return;}
     for(const p of found){const b=document.createElement("button");b.type="button";const title=document.createElement("b"),kind=document.createElement("small");title.textContent=p.name;kind.textContent=p.kind;b.append(title,kind);b.addEventListener("click",()=>{nav.mapCx=p.x;nav.mapCz=p.z;setMapZoom(p.kind==="City"?8:11);nav.waypoint={x:p.x,z:p.z};nav.route=null;search.value=p.name;results.replaceChildren();drawBigMap();});results.appendChild(b);}
   });
@@ -32517,14 +32329,13 @@ function buildFamilyHome(root) {
     [[-0.6, 0.1, 0xe8711a], [0.5, -0.15, 0xf4f1e6], [0.1, 0.3, 0xd8442f]].forEach(k => { const fish = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 6), pbrMat("paint", k[2])); fish.scale.set(1.9, 0.5, 0.8); const q = W(-3.4 + k[0], -3.3 + k[1]); fish.position.set(q[0], gy + 0.1, q[1]); fish.rotation.y = yaw + k[0]; grp.add(fish); });
   }
   try {
-    const p = W(-5.6, -4.8); grp.add(impostorTree("matsu", p[0], gy - 0.05, p[1], 7.2, 1.1, 0.6));
+    const p = W(-5.6, -4.8); grp.add(impostorTree("matsu", p[0], gy - 0.05, p[1], 6.2, 0.72, 0.6));
     trunkAdd("city", p[0], p[1], 0.42);
   } catch (e) { /* the pine is a nicety */ }
   { const p = W(5.2, -6.6);
-    const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.17, 2.6, 7), pbrMat("bark", 0x4a3322)); tr.position.set(p[0], gy + 1.3, p[1]); grp.add(tr);
-    const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.5, 1), pbrMat("leaf", 0x5f7a36)); crown.scale.set(1, 0.75, 1); crown.position.set(p[0], gy + 3.3, p[1]); grp.add(crown);
+    grp.add(impostorTree("keyaki", p[0], gy - 0.05, p[1], 4.4, 0.95, 1.1));
     const fruit = pbrMat("paint", 0xf08a1c);
-    for (let k = 0; k < 9; k++) { const a = k * 2.4, f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), fruit); f.position.set(p[0] + Math.cos(a) * 1.3, gy + 2.9 + Math.sin(k * 1.7) * 0.4, p[1] + Math.sin(a) * 1.3); grp.add(f); }
+    for (let k = 0; k < 9; k++) { const a = k * 2.4, f = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 6), fruit); f.position.set(p[0] + Math.cos(a) * 1.3, gy + 2.55 + Math.sin(k * 1.7) * 0.5, p[1] + Math.sin(a) * 1.3); grp.add(f); }
     trunkAdd("city", p[0], p[1], 0.2); }
   // a bicycle against the wall by the gate
   { const bike = new THREE.Group(), tm = pbrMat("paint", 0x1b1b1d), fm = pbrMat("paint", 0x5aa05a);
@@ -32535,7 +32346,7 @@ function buildFamilyHome(root) {
     const p = W(-5.8, -2.4); bike.position.set(p[0], gy, p[1]); bike.rotation.y = yaw + Math.PI / 2 + 0.2; grp.add(bike); }
   // potted plants along the verandah
   [[-3.6, 0xc8a03a], [3.4, 0xd8442f], [-1.9, 0x4a8a3a]].forEach(([u, c]) => { const p = W(u, -4.1); const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.17, 0.32, 8), pbrMat("paint", 0x8a5a3a)); pot.position.set(p[0], gy + 0.16, p[1]); grp.add(pot);
-    const bush = new THREE.Mesh(new THREE.IcosahedronGeometry(0.28, 1), pbrMat("leaf", c)); bush.position.set(p[0], gy + 0.5, p[1]); grp.add(bush); });
+    if (window.FOLIAGE) grp.add(FOLIAGE.shrub(p[0], gy + 0.3, p[1], 0.30, 0.36, c)); });
   // the veg and the lamps leave it alone
   bikeParks.clear.push([homeReserve.cx, homeReserve.cz, 13]);
 }
@@ -33881,22 +33692,22 @@ function drawRadioWheel() {
     const mid = i * step - Math.PI / 2, a0 = mid - step / 2 + 0.012, a1 = mid + step / 2 - 0.012;
     const on = i === radio.sel, live = i === radio.st;
     g.beginPath(); g.arc(cx, cy, outer, a0, a1); g.arc(cx, cy, inner, a1, a0, true); g.closePath();
-    g.fillStyle = on ? mixHex(st.colour, "#ffffff", 0.12) : mixHex(st.colour, "#0c0e12", 0.78);
+    g.fillStyle = on ? mixHex(st.colour, "#ffffff", 0.12) : mixHex(st.colour, "#191c28", 0.56);
     g.fill();
     g.strokeStyle = on ? "#ffffff" : live ? st.colour : "rgba(255,255,255,0.10)"; g.lineWidth = on ? 4 : live ? 3 : 1.5; g.stroke();
     const gr = (inner + outer) / 2, gx = cx + Math.cos(mid) * gr, gy = cy + Math.sin(mid) * gr;
     drawRadioLogo(g, st, gx, gy - 14, outer * 0.36, outer * 0.17);
     const info = radioInfo(st);
-    g.fillStyle = on ? "#0c0e12" : "#e9edf0"; g.textAlign = "center"; g.textBaseline = "middle";
+    g.fillStyle = on ? "#191c28" : "#e9edf0"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "600 " + Math.round(W * 0.0155) + "px " + UI;
     if (st.off) { g.fillText("Radio off", gx, gy + outer * 0.115); return; }
-    if (radioLocked(st)) { g.fillStyle = on ? "#0c0e12" : "#8b939c"; g.fillText("Locked", gx, gy + outer * 0.115); return; }
+    if (radioLocked(st)) { g.fillStyle = on ? "#191c28" : "#8b939c"; g.fillText("Locked", gx, gy + outer * 0.115); return; }
     let tt = st.talk ? "On air" : info.title;
     while (tt.length > 4 && g.measureText(tt).width > outer * 0.38) tt = tt.slice(0, -2);
     g.fillText(tt === (st.talk ? "On air" : info.title) ? tt : tt + "…", gx, gy + outer * 0.115);
   });
   const st = radioStation(radio.sel), info = radioInfo(st);
-  g.fillStyle = "rgba(10,11,14,0.92)"; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.fill();
+  g.fillStyle = "rgba(25,28,40,0.94)"; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.fill();
   g.strokeStyle = st.colour; g.lineWidth = 4; g.beginPath(); g.arc(cx, cy, inner - 8, 0, 7); g.stroke();
   drawRadioLogo(g, st, cx, cy - inner * 0.42, inner * 1.05, inner * 0.50);
   g.textAlign = "center"; g.textBaseline = "middle";
@@ -36922,13 +36733,13 @@ function drawWheel() {
     const path = () => { g.beginPath(); g.arc(cx, cy, outer, a0, a1); g.arc(cx, cy, inner, a1, a0, true); g.closePath(); };
     path();
     if (have) {
-      g.fillStyle = on ? mixHex(cat.colour, "#ffffff", 0.18) : mixHex(cat.colour, "#12141a", 0.52);
+      g.fillStyle = on ? mixHex(cat.colour, "#ffffff", 0.18) : mixHex(cat.colour, "#191c28", 0.34);
       g.fill();
-      g.strokeStyle = on ? "#ffffff" : mixHex(cat.colour, "#12141a", 0.25);
+      g.strokeStyle = on ? "#ffffff" : mixHex(cat.colour, "#191c28", 0.12);
       g.lineWidth = on ? 4 : 2; g.stroke();
     } else {
       // Nothing owned: an empty outline you can still point at.
-      g.fillStyle = on ? "rgba(255,255,255,0.14)" : "rgba(14,16,20,0.30)";
+      g.fillStyle = on ? "rgba(255,255,255,0.14)" : "rgba(25,28,40,0.55)";
       g.fill();
       g.setLineDash([9, 8]);
       g.strokeStyle = on ? "#ffffff" : cat.colour;
@@ -36943,7 +36754,7 @@ function drawWheel() {
       const entry = list[ci];
       wheelIcon(g, entry, gx, gy, outer * 0.21, false);
       if (entry.count > 1) {
-        g.fillStyle = "#0e1014"; g.beginPath(); g.arc(gx + outer * 0.17, gy + outer * 0.16, 17, 0, 7); g.fill();
+        g.fillStyle = "#191c28"; g.beginPath(); g.arc(gx + outer * 0.17, gy + outer * 0.16, 17, 0, 7); g.fill();
         g.fillStyle = "#fff"; g.font = "800 20px " + UI; g.textAlign = "center"; g.textBaseline = "middle";
         g.fillText("×" + entry.count, gx + outer * 0.17, gy + outer * 0.16 + 1);
       }
@@ -36956,7 +36767,7 @@ function drawWheel() {
   });
 
   // The middle: the category, what is selected in it, and where you are in the list.
-  g.fillStyle = "rgba(10,11,14,0.88)";
+  g.fillStyle = "rgba(25,28,40,0.94)";
   g.beginPath(); g.arc(cx, cy, inner - 8, 0, Math.PI * 2); g.fill();
   g.strokeStyle = cur.cat.colour; g.lineWidth = 4;
   g.beginPath(); g.arc(cx, cy, inner - 8, 0, Math.PI * 2); g.stroke();
@@ -39768,31 +39579,14 @@ function skiLin(hex) { return new THREE.Color(hex).convertSRGBToLinear(); }
 
 function skiTreeGeometry() {
   if (skiRun.treeGeo) return skiRun.treeGeo;
-  const pos = [], nor = [], col = [];
-  const green = skiLin(0x24502f), white = skiLin(0xf4f8fb), brown = skiLin(0x4a3524);
-  const add = (geo, m, colourOf) => {
-    const g = geo.clone().applyMatrix4(m).toNonIndexed();
-    const p = g.getAttribute("position"), n = g.getAttribute("normal");
-    for (let i = 0; i < p.count; i++) {
-      pos.push(p.getX(i), p.getY(i), p.getZ(i)); nor.push(n.getX(i), n.getY(i), n.getZ(i));
-      const c = colourOf(p.getY(i), n.getY(i)); col.push(c.r, c.g, c.b);
-    }
-  };
-  const mat = (x, y, z, sx, sy, sz) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion(), new THREE.Vector3(sx, sy, sz));
-  const tr = new THREE.CylinderGeometry(0.03, 0.04, 1, 5); tr.translate(0, 0.5, 0);
-  add(tr, mat(0, 0, 0, 1, 0.3, 1), () => brown);
-  [[0.20, 0.36, 0.08], [0.16, 0.34, 0.30], [0.12, 0.30, 0.52], [0.07, 0.30, 0.72]].forEach(([r, h, y]) => {
-    const cn = new THREE.ConeGeometry(1, 1, 7); cn.translate(0, 0.5, 0);
-    add(cn, mat(0, y, 0, r, h, r), (vy, ny) => {
-      const top = clamp01((vy - y) / h);                 // 0 at the skirt, 1 at the tip
-      const snow = clamp01(ny * 1.4 + 0.15 - top * 0.0) * 0.8;
-      return green.clone().lerp(white, snow * (0.35 + 0.65 * (1 - top)));
-    });
-  });
+  // the island's own cedars, snow lying on every spray that faces the sky
+  const src = FOLIAGE.geometry("sugi", 0, 1), c0 = src.attributes.color.array, lf = src.attributes.aLeaf.array, nr = src.attributes.normal.array, yy = src.attributes.position.array, n = src.attributes.position.count, col = new Float32Array(n * 3), white = skiLin(0xf4f8fb);
+  for (let i = 0; i < n; i++) {
+    const leaf = lf[i * 2 + 1] > 127, load = leaf ? clamp01((nr[i * 4 + 1] / 127 - 0.15) * 1.5) * (0.35 + 0.65 * clamp01(Math.sin(yy[i * 3] * 61 + yy[i * 3 + 1] * 47) + 0.9)) : 0, w = [white.r, white.g, white.b];
+    for (let c = 0; c < 3; c++) { const b = Math.pow(c0[i * 3 + c] / 255, 2); col[i * 3 + c] = b + (w[c] - b) * load * 0.9; }
+  }
   const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute("position", src.attributes.position); g.setAttribute("normal", src.attributes.normal); g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setIndex(src.index);
   skiRun.treeGeo = g;
   return g;
 }
@@ -39924,12 +39718,12 @@ function skiRunStart(R, courseId) {
   spread(P.trees, "tree", 1.5); spread(P.rocks, "rock", 1.2);
   obstacles.forEach(o => { if (o.type === "tree") treeList.push({ s: o.s, lat: o.lat, h: 10 + rnd(Math.round(o.s), 1, seedBase + 30) * 5 }); });
   const treeGeo = skiTreeGeometry();
-  const trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshLambertMaterial({ vertexColors: true }), treeList.length);
+  const trees = new THREE.InstancedMesh(treeGeo, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }), treeList.length);
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler();
   treeList.forEach((t, i) => {
     const w = C.worldAt(t.s, t.lat), y = C.heightAt(t.s, t.lat);
     E.set(0, rnd(i, 3, seedBase) * 6.28, 0); Q.setFromEuler(E);
-    M4.compose(new THREE.Vector3(w[0], y - 0.3, w[1]), Q, new THREE.Vector3(t.h * 0.55, t.h, t.h * 0.55));
+    M4.compose(new THREE.Vector3(w[0], y - 0.3, w[1]), Q, new THREE.Vector3(t.h * 0.95, t.h, t.h * 0.95));
     trees.setMatrixAt(i, M4);
   });
   trees.frustumCulled = false; sc.add(trees);
@@ -40840,16 +40634,18 @@ function destPlaceBuilding(G, site, x, z, w, d, h, style, yawDeg) {
   return b;
 }
 function destTrees(G, site, list, kind) {
-  const trunk = new THREE.CylinderGeometry(0.18, 0.3, 1, 6), crown = kind === "palm" ? new THREE.ConeGeometry(2.7, 0.8, 8) : new THREE.IcosahedronGeometry(2.4, 0);
-  const tm = new THREE.InstancedMesh(trunk, pbrMat("bark", kind === "palm" ? 0x8a6a44 : 0x6a4a2e), list.length), cm = new THREE.InstancedMesh(crown, pbrMat("leaf", kind === "palm" ? 0x3f9a3a : 0x3f8f3a), list.length * (kind === "palm" ? 3 : 1));
-  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), p = new THREE.Vector3(), s = new THREE.Vector3(), cc = new THREE.Color(); let ci = 0;
-  list.forEach((t, i) => {
-    const hh = kind === "palm" ? 6 + t[3] * 4 : 3 + t[3] * 2.5, y = site.h(t[0], t[1]);
-    e.set((t[3] - 0.5) * 0.25, 0, (t[3] - 0.5) * 0.2); q.setFromEuler(e); p.set(site.cx + t[0], y + hh / 2, site.cz + t[1]); s.set(1, hh, 1); m4.compose(p, q, s); tm.setMatrixAt(i, m4);
-    if (kind === "palm") for (let k = 0; k < 3; k++) { e.set(0, k * 1.05 + t[3] * 6, (k - 1) * 0.12); q.setFromEuler(e); p.set(site.cx + t[0], y + hh, site.cz + t[1]); s.set(1 + t[3] * 0.3, 1, 1 + t[3] * 0.3); m4.compose(p, q, s); cm.setMatrixAt(ci, m4); cc.setHSL(0.31 + t[3] * 0.04, 0.55, 0.28 + k * 0.03); cm.setColorAt(ci++, cc); }
-    else { p.set(site.cx + t[0], y + hh + 1.2, site.cz + t[1]); s.set(1 + t[3] * 0.3, 1, 1 + t[3] * 0.3); e.set(0, t[3] * 6, 0); q.setFromEuler(e); m4.compose(p, q, s); cm.setMatrixAt(ci, m4); cc.setHSL(0.27 + t[3] * 0.06, 0.5, 0.3); cm.setColorAt(ci++, cc); }
+  const by = {}, m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), cc = new THREE.Color();
+  list.forEach((t, i) => { const sp = kind === "palm" ? "palm" : t[3] < 0.62 ? "keyaki" : t[3] < 0.84 ? "momiji" : "matsu"; (by[sp] || (by[sp] = [])).push([t, i]); });
+  Object.keys(by).forEach(sp => {
+    const L = by[sp]; let rad = 0; L.forEach(([t]) => { rad = Math.max(rad, Math.hypot(t[0], t[1])); });
+    const inst = impostorMesh(sp, L.length, site.cx, site.h(0, 0) + 6, site.cz, rad + 30);
+    L.forEach(([t, i], k) => {
+      const r = rnd(i, 7, 8611), h = sp === "palm" ? 7.5 + r * 4.5 : sp === "matsu" ? 4.5 + r * 2.5 : 5.5 + r * 3, w = 0.9 + rnd(i, 9, 8613) * 0.25, x = site.cx + t[0], z = site.cz + t[1], y = site.h(t[0], t[1]);
+      e.set((t[3] - 0.5) * 0.12, r * 6.283, (r - 0.5) * 0.1); q.setFromEuler(e); m4.compose(new THREE.Vector3(x, y - 0.1, z), q, new THREE.Vector3(h * w, h, h * w)); inst.setMatrixAt(k, m4);
+      const g = 0.86 + rnd(i, 11, 8617) * 0.26; cc.setRGB(g, g, g * 0.92); inst.setColorAt(k, cc);
+    });
+    inst.castShadow = true; G.add(inst); if (window.FOLIAGE) FOLIAGE.single(inst);
   });
-  tm.frustumCulled = cm.frustumCulled = false; G.add(tm); G.add(cm);
 }
 const DEST_HANGUL = ["치킨", "카페", "약국", "편의점", "노래방", "삼겹살", "호텔", "서울", "PC방", "떡볶이", "화장품", "안경", "미용실", "맥주"];
 function buildSeoul(site, G) {
@@ -43496,8 +43292,7 @@ function buildVillage(root, city) {
     [[0.8, 0.3, 0.8, 0.15], [0.25, 0.7, 0.25, 0.65], [0.6, 0.45, 0.6, 1.22], [1.0, 0.2, 1.0, 1.55], [0.3, 0.25, 0.3, 1.78]].forEach(e => { const b = new THREE.Mesh(new THREE.BoxGeometry(e[0], e[1], e[2]), st); b.position.set(-3.6, e[3], -2.2); g.add(b); });
     // a pine, a maple, clipped azaleas
     g.add(impostorTree("matsu", -5.2, 0, 0.4, 5.5, 1.1, k * 1.7)); g.add(impostorTree("momiji", 3.8, 0, 2.6, 4.6, 1, k * 2.3));
-    const az = pbrMat("leaf", 0x3f6e2c), fl = pbrMat("leaf", 0xe0508a);
-    for (let i = 0; i < 6; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.6, 8, 6), i % 2 ? az : fl); b.scale.y = 0.6; b.position.set(-1.5 + i * 0.9, 0.3, 3.2); g.add(b); }
+    if (window.FOLIAGE) for (let i = 0; i < 6; i++) g.add(FOLIAGE.shrub(-1.5 + i * 0.9, 0, 3.2, 0.58, 0.66, i % 2 ? 0x4c7434 : 0xe0608f, i));
     trunkAdd("city", G.x + Math.cos(G.yaw) * -5.2, G.z - Math.sin(G.yaw) * -5.2, 0.3);
   });
 }
@@ -46011,17 +45806,17 @@ function railHome() {
   return st || null;
 }
 // every station a train from here goes to: the lines that stop at the terminus, and the stops after it on each
-function railDestinations(origin) {
+function railDestinations(origin, most) {
   const st = origin||railHome(); if (!st || !rail.ready) return [];
-  const out = [], seen = {};
+  const out = [], seen = {}, id = (q, line) => most ? q.name + line.kindName : q.name;   // (the boards in a station list the fast and the slow train to a place apart)
   rail.lines.forEach((line, li) => {
     if (!line.stops || !line.stops.length) return;
     const o = line.stops.find(q => q.name === st.name); if (!o) return;
     line.stops.forEach(q => {
-      if (q.name === st.name || seen[q.name]) return;
+      if (q.name === st.name || seen[id(q, line)]) return;
       const ahead = line.loop ? ((q.s - o.s) % line.length + line.length) % line.length : q.s - o.s;
       if (ahead <= 30) return;
-      seen[q.name] = true;
+      seen[id(q, line)] = true;
       out.push({ li: li, from: o, to: q, ahead: ahead, name: q.name, at: q.at, kind: line.kindName });
     });
   });
@@ -46029,7 +45824,7 @@ function railDestinations(origin) {
   out.forEach(d => { d.soti = so ? Math.hypot(d.at[0] - so.at[0], d.at[1] - so.at[1]) : 1e9; d.fare = d.name === "SOTI" ? 180 : Math.round((160 + d.ahead / 1000 * 30) / 10) * 10 * (d.kind === "shinkansen" ? 4 : 1); });
   out.sort((a, b) => a.ahead - b.ahead);
   if (so) { const n = out.find(d=>d.name==="SOTI") || out.slice().sort((a, b) => a.soti - b.soti)[0]; if (n && (n.name === "SOTI" || n.soti < 700)) { n.forSoti = true; out.splice(out.indexOf(n), 1); out.unshift(n); } }
-  return out.slice(0, 7);
+  return out.slice(0, most || 7);
 }
 function railTicketOpen() {
   const list = railDestinations();
@@ -47035,6 +46830,7 @@ radioLoadMusic();
 <script src="game/cityaudio.js"></script>
 <script src="game/missionflow.js"></script>
 <script src="game/settings-menu.js"></script>
+<script src="game/menus.js"></script>
 <script src="game/feel.js"></script>
 <script src="game/perf-hook.js"></script>
 <script src="game/forge-hook.js"></script>
@@ -47044,6 +46840,7 @@ radioLoadMusic();
 <script src="game/station-mall.js"></script>
 <script src="game/shop-rooms.js"></script>
 <script src="game/shop-life.js"></script>
+<script src="game/station-city.js"></script>
 <script src="game/seamless-hook.js"></script>
 <script src="game/station-aaa.js"></script>
 <script src="game/phone-hand.js"></script>
@@ -47055,5 +46852,8 @@ radioLoadMusic();
 <script src="game/title-reel.js"></script>
 <script src="game/tm-look.js"></script>
 <script src="game/nextgen.js"></script>
+<script src="game/map3d-data.js"></script>
+<script src="game/map3d-models.js"></script>
+<script src="game/map3d.js"></script>
 </body>
 </html>

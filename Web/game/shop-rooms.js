@@ -73,7 +73,25 @@
   M.ownAtlas = (w, h) => { const k = lean() ? 0.5 : 1, A = new SM.Atlas(w * k, k, h * k); A.id = ++ids; A.mats = {}; A.drop = () => { Object.keys(A.mats).forEach(q => A.mats[q].dispose()); A.tex.dispose(); A.c.width = A.c.height = 1; }; return A; };
   const atlasBy = new Map();
   const ownMat = (k, base) => { const i = k.indexOf("@"), A = atlasBy.get(+k.slice(i + 1)), n = k.slice(0, i); if (A.mats[n]) return A.mats[n]; const m = A.mats[n] = (base || mat)(n).clone(); m.map = A.tex; if (m.emissiveMap) m.emissiveMap = A.tex; m.userData = { shDry: true, pbrDone: true, shopRoom: n }; return m; };
-  const batch = base => { const B = new SM.Batch(), q = B.quad, g = B.geo, key = (k, uv) => { if (!uv || !uv.own) return k; atlasBy.set(uv.own.id, uv.own); return k + "@" + uv.own.id; }; B.matOf = k => k.indexOf("@") > 0 ? ownMat(k, base) : (base || mat)(k); B.quad = function (k, w, h, x, y, z, uv, o) { return q.call(this, key(k, uv), w, h, x, y, z, uv, o); }; B.geo = function (k, G, x, y, z, o) { return g.call(this, key(k, o && o.uv), G, x, y, z, o); }; return B; };
+  // A plant is leaves, not balls: wherever a planter asks for a green ball it gets a tuft the same size, single pointed leaves standing off a
+  // small heart, for about as many triangles as the ball had.
+  const tufts = new Map();
+  function tuft(ball) {
+    if (tufts.has(ball)) return tufts.get(ball);
+    const n = Math.max(20, Math.round(ball.index.count / 6)), p = [], nn = [], u = [], ix = [], O = new T.Vector3(), S = new T.Vector3(), D = new T.Vector3(), U = new T.Vector3(), up = new T.Vector3(0.02, 1, 0.01);
+    const heart = new T.SphereGeometry(0.66, 5, 3); p.push(...heart.attributes.position.array); nn.push(...heart.attributes.normal.array); u.push(...heart.attributes.uv.array); ix.push(...heart.index.array);
+    for (let i = 0; i < n; i++) {
+      const y = 1 - 1.75 * (i + 0.5) / n, q = Math.sqrt(1 - y * y), a = i * 2.39996, t = Math.sin(i * 12.9898) * 43758.5453, r = t - Math.floor(t), l = 0.62 + 0.3 * r, w = l * 0.27;
+      O.set(Math.cos(a) * q, y, Math.sin(a) * q); S.crossVectors(O, up).normalize(); U.crossVectors(S, O); const turn = r * 6.283;
+      D.copy(S).multiplyScalar(Math.cos(turn)).addScaledVector(U, Math.sin(turn)).addScaledVector(O, 0.62).normalize(); S.crossVectors(D, O).normalize(); const b = p.length / 3, root = O.clone().multiplyScalar(0.58);
+      // root, one side, the tip, the other side; the middle bends up, and the light falls on it as on the whole plant
+      for (const [along, side, lift] of [[0, 0, 0], [0.45, w, 0.05], [1, 0, -0.06], [0.45, -w, 0.05]]) { const v = root.clone().addScaledVector(D, along * l).addScaledVector(S, side).addScaledVector(O, lift); p.push(v.x, v.y, v.z); const m = O.clone().addScaledVector(S, side * 2.4).addScaledVector(D, along * 0.5).normalize(); nn.push(m.x, m.y, m.z); u.push(0.5 + side, along); }
+      const A = new T.Vector3(...p.slice(b * 3, b * 3 + 3)), B1 = new T.Vector3(...p.slice(b * 3 + 3, b * 3 + 6)).sub(A), C1 = new T.Vector3(...p.slice(b * 3 + 6, b * 3 + 9)).sub(A);
+      if (B1.cross(C1).dot(O) > 0) ix.push(b, b + 1, b + 2, b, b + 2, b + 3); else ix.push(b, b + 2, b + 1, b, b + 3, b + 2);
+    }
+    const G = new T.BufferGeometry(); G.setAttribute("position", new T.Float32BufferAttribute(p, 3)); G.setAttribute("normal", new T.Float32BufferAttribute(nn, 3)); G.setAttribute("uv", new T.Float32BufferAttribute(u, 2)); G.setIndex(ix); tufts.set(ball, G); return G;
+  }
+  const batch = base => { const B = new SM.Batch(), q = B.quad, g = B.geo, key = (k, uv) => { if (!uv || !uv.own) return k; atlasBy.set(uv.own.id, uv.own); return k + "@" + uv.own.id; }; B.matOf = k => k.indexOf("@") > 0 ? ownMat(k, base) : (base || mat)(k); B.quad = function (k, w, h, x, y, z, uv, o) { return q.call(this, key(k, uv), w, h, x, y, z, uv, o); }; B.geo = function (k, G, x, y, z, o) { if (k === "leaf" && G.type === "SphereGeometry") { G = tuft(G); o = Object.assign({}, o, { ry: (x * 7.3 + z * 11.9 + y * 5.1) % 6.283 }); } return g.call(this, key(k, o && o.uv), G, x, y, z, o); }; return B; };
   M.forget = A => { atlasBy.delete(A.id); A.drop(); };
   M.batch = batch;
 
@@ -177,7 +195,7 @@
   // ---- a room being built --------------------------------------------------------------------------------------------------------------------
   // R carries the plan: colliders (in the room's own frame), browse posts, queue, staff posts, seats.
   function Frame(R, B, root, rnd, d) { this.R = R; this.B = B; this.root = root; this.rnd = rnd; this.d = d; }
-  const F = Frame.prototype;
+  const F = Frame.prototype; M.Frame = Frame; M.someone = b => someone(b); M.uniform = (f, c, chef) => uniform(f, c, chef);
   // run f in a frame at x,z turned ry; solid: [w, d] adds a collider of that footprint centred dz in front
   F.at = function (x, z, ry, f, y) { this.B.push(x, y || 0, z, ry || 0); this.o = { x, z, ry: ry || 0 }; try { f.call(this, this.B); } finally { this.B.pop(); } return this; };
   F.w = function (lx, lz) { const o = this.o, c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; };
