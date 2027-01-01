@@ -33,7 +33,7 @@
 
   // ---- the world the bike rides on ------------------------------------------------------------------------------------------------------
   const W = {
-    ground: (x, z, refY) => world.walkY(x, z, refY),
+    ground: (x, z, refY) => world.rideY(x, z, refY),
     grip: (x, z) => {
       const deck = world.walkOn ? lastDeck(x, z) : null;
       const urban = world.sampleUrban ? world.sampleUrban(x, z) : 0;
@@ -71,7 +71,7 @@
     const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw), back = kind.L * 0.34;
     const rx = c.pos.x - fx * back, rz = c.pos.z - fz * back, b = M.spec.b;
     const gx = rx + fx * b, gz = rz + fz * b;
-    M.reset({ x: gx, z: gz, y: world.walkY(gx, gz, c.pos.y + 0.6), yaw: c.yaw, speed: speed });
+    M.reset({ x: gx, z: gz, y: world.rideY(gx, gz, c.pos.y + 0.6), yaw: c.yaw, speed: speed });
     // settle it on its springs
     for (let i = 0; i < 20; i++) M.step(1 / 60, { throttle: 0, front: speed > 0.5 ? 0 : 0.3 }, W);
     M.crashed = null;
@@ -134,7 +134,7 @@
       c.roll = lerp(c.roll || 0, (c.fallDir || 1) * 1.38, 1 - Math.pow(0.002, dt));
       c.pitch = lerp(c.pitch || 0, 0, 1 - Math.pow(0.01, dt));
       c.pos.x += Math.sin(c.yaw) * c._downSpeed * dt; c.pos.z += Math.cos(c.yaw) * c._downSpeed * dt;
-      c.pos.y = world.walkY(c.pos.x, c.pos.z, c.pos.y + 0.6) + 0.04;
+      c.pos.y = world.rideY(c.pos.x, c.pos.z, c.pos.y + 0.6) + 0.04;
       c.speed = c._downSpeed; c.slide = c.roll; c.wheelie = false; c.air = false;
       if (c.downT <= 0) { c.roll = 0; c.pitch = 0; c.speed = 0; placeMoto(c, kind, M, 0); }
       else c._out = { x: c.pos.x, z: c.pos.z, speed: c.speed };

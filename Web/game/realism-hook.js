@@ -156,7 +156,7 @@
   }
   function makeBody(i, x, z, yaw) {
     const person = RL.engine.person(i), fig = figureFor(person); if (!fig || !fig.f) return null;
-    const p = Object.assign({}, fig.f, { x, z, y: world.surfaceY(x, z), yaw: yaw || 0, sp: walkSpeed(person), state: "walk", t: 0, hp: 100, idleIn: 1e9, h: fig.h, said: 0, rid: i, female: person.female, lat: (Math.random() - 0.5) * 1.0, moving: true });
+    const p = Object.assign({}, fig.f, { x, z, y: world.footY(x, z), yaw: yaw || 0, sp: walkSpeed(person), state: "walk", t: 0, hp: 100, idleIn: 1e9, h: fig.h, said: 0, rid: i, female: person.female, lat: (Math.random() - 0.5) * 1.0, moving: true });
     p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
     scene.add(p.holder);
     peds.list.push(p);
@@ -398,7 +398,7 @@
     const net = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.6, 1.2), netMaterial()); net.position.y = 0.31; grp.add(net);
     const x = door.x - door.tx * 2.4 + door.fx * 0.9, z = door.z - door.tz * 2.4 + door.fz * 0.9;
     if (insideBuilding(x, z, 0.3)) return;
-    grp.position.set(x, world.surfaceY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
+    grp.position.set(x, world.footY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
     scene.add(grp); RL.props.set(id, { obj: grp, until: st.pickup, day: calDay(), x, z });
   }
   function propCrates(pl, door) {
@@ -408,7 +408,7 @@
     for (let k = 0; k < n; k++) { const m = new THREE.Mesh(box, mat); m.position.set((k % 2) * 0.6, 0.15 + Math.floor(k / 2) * 0.31, 0); m.rotation.y = (k % 3 - 1) * 0.05; m.castShadow = true; grp.add(m); }
     const x = door.x + door.tx * 1.6 + door.fx * 0.7, z = door.z + door.tz * 1.6 + door.fz * 0.7;
     if (insideBuilding(x, z, 0.3)) return;
-    grp.position.set(x, world.surfaceY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
+    grp.position.set(x, world.footY(x, z), z); grp.rotation.y = Math.atan2(door.tx, door.tz);
     scene.add(grp); RL.props.set(id, { obj: grp, crates: pl, x, z });
   }
   function propBench(id, x, z, yaw) {
@@ -420,7 +420,7 @@
     grp.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     // the sitters face out: the bench sits just behind them
     const bx = x - Math.sin(yaw) * 0.22, bz = z - Math.cos(yaw) * 0.22;
-    grp.position.set(bx, world.surfaceY(bx, bz), bz); grp.rotation.y = yaw;
+    grp.position.set(bx, world.footY(bx, bz), bz); grp.rotation.y = yaw;
     scene.add(grp); RL.props.set(key, { obj: grp, scene: id, x: bx, z: bz });
   }
   function tendProps() {
