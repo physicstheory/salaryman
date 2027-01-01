@@ -27,6 +27,10 @@ The game's error engine (`Web/game/error-engine.js`, plus the "error engine" sec
 
 The look is `Web/art/ui.css` (loaded last, wins over `interface.css` and module styles) and the behaviour is `Web/game/ui-kit.js`. Everything the game tells the player goes in one tray, bottom left above the minimap: `say()` and `notify()` already land there, other cards use `UIKIT.toast({app,title,body,secs})` or `UIKIT.slot(el)`. Do not float new boxes elsewhere. Only speech (text with a “quote”) is a subtitle. House rules: sentence case, no wide-tracked capitals, no monospace, no glow, no sharp corners. The logo is drawn by `Tools/brand/build_logo.py`; the title face by `Tools/fonts/build_signature_fonts.py`. Test: `node Game/tools/ui-kit-test.cjs`.
 
+## Stations
+
+`Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.
+
 ## Web builds and prototype mode
 
 Every build is also playable as a website (GitHub Pages, `.github/workflows/web.yml`): `/play/` is the polished latest-build, `/prototype/` is unpolished experiments. Put experiments behind `KONTO_PROTO.feature("name", fn)` / `KONTO_PROTO.on` (`Web/game/channel.js`) so they stay out of the polished build, push them to a `prototype/<name>` branch, or run `gh workflow run web.yml -f prototype_ref=<branch>`. Full notes: `docs/WEB_BUILDS.md`.

@@ -177,7 +177,7 @@
   // ---- a room being built --------------------------------------------------------------------------------------------------------------------
   // R carries the plan: colliders (in the room's own frame), browse posts, queue, staff posts, seats.
   function Frame(R, B, root, rnd, d) { this.R = R; this.B = B; this.root = root; this.rnd = rnd; this.d = d; }
-  const F = Frame.prototype;
+  const F = Frame.prototype; M.Frame = Frame; M.someone = b => someone(b); M.uniform = (f, c, chef) => uniform(f, c, chef);
   // run f in a frame at x,z turned ry; solid: [w, d] adds a collider of that footprint centred dz in front
   F.at = function (x, z, ry, f, y) { this.B.push(x, y || 0, z, ry || 0); this.o = { x, z, ry: ry || 0 }; try { f.call(this, this.B); } finally { this.B.pop(); } return this; };
   F.w = function (lx, lz) { const o = this.o, c = Math.cos(o.ry), s = Math.sin(o.ry); return [o.x + lx * c + lz * s, o.z - lx * s + lz * c]; };
