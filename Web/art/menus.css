@@ -1,0 +1,143 @@
+/* Salary Man: the menus. Loaded after ui.css (which keeps the message tray, prompts and sheets) and only speaks for the title, the pause
+   pages and the colours they share with the rest. Built by game/menus.js; the clay pictures come from Tools/brand/build_menu_art.py.
+
+     - a page is a place: its own evening sky, the clay skyline sliding behind it, one modelled object.
+     - one highlight everywhere: coral to amber, with deep indigo words on it. Everything else is indigo glass and white words.
+     - headings in the title face, large. Everything you read is Konto Text, sentence case.
+   The map page brings its own styles; these variables are there for it to use. */
+:root:root {
+  --m-ink: #1b1740; --m-hot1: #ff5d73; --m-hot2: #ffb347; --m-hot: linear-gradient(96deg, var(--m-hot1), var(--m-hot2)); --m-card: rgba(27,23,64,.62); --m-card2: rgba(255,255,255,.1);
+  --m-pop: 0 10px 26px rgba(255,93,115,.34), inset 0 1px 0 rgba(255,255,255,.45), inset 0 -3px 6px rgba(160,30,60,.18);
+  /* the tray, the prompts and the sheets take the same indigo */
+  --k-ink: #1b1740; --k-card: rgba(30,25,70,.9); --k-solid: #272058; --k-blue: #3f7dff; --k-job: #ffc04d; --k-ok: #3fc27c; --k-dim: rgba(240,236,255,.72); --k-faint: rgba(240,236,255,.5);
+}
+html:root.menus kbd { background: rgba(255,255,255,.18); }
+
+/* ---- the title ------------------------------------------------------------------------------------------------------------- */
+/* the flyover is a wide-screen recording: fill the window with it instead of leaving black bars */
+html:root.menus #treel video { transform: scale(1.36); }
+html:root.menus body #titleveil { background: linear-gradient(90deg, rgba(34,20,92,.94) 0%, rgba(92,30,128,.74) 24%, rgba(255,93,115,.28) 48%, rgba(255,179,71,0) 70%), linear-gradient(0deg, rgba(27,23,64,.6), rgba(27,23,64,0) 30%); }
+html:root.menus body #titlepanel { width: min(430px, 84vw); }
+html:root.menus body #titlemenu { gap: 6px; max-width: 360px; }
+html:root.menus body #titlemenu .title-btn { display: flex; align-items: center; gap: 16px; min-height: 64px; padding: 8px 24px 8px 12px; color: #fff; font-size: 23px; }
+html:root.menus body #titlemenu .title-btn[hidden] { display: none; }
+html:root.menus body #titlemenu .title-btn .mico { width: 46px; height: 46px; transition: transform .45s var(--k-ease); }
+html:root.menus body #titlemenu .title-btn.sel { color: var(--m-ink); } html:root.menus body #titlemenu .title-btn.sel .mico { transform: scale(1.3) rotate(-7deg); }
+html:root.menus .glide { background: var(--m-hot); box-shadow: var(--m-pop); border-radius: 22px; }
+html:root.menus body #titlehint { color: rgba(255,255,255,.86); margin-left: 14px; }
+html:root.menus body #treel-badge { background: rgba(27,23,64,.72); }
+
+/* ---- the scenery behind the pages ---------------------------------------------------------------------------------------------- */
+html:root.menus body #pause { background: var(--m-ink); backdrop-filter: none; -webkit-backdrop-filter: none; overflow: hidden; }
+#mback { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; } #pause[data-page="map"] #mback { visibility: hidden; }
+.msky { position: absolute; inset: 0; opacity: 0; transition: opacity .7s ease; } .msky.on { opacity: 1; }
+.msky[data-sky="game"] { background: linear-gradient(180deg, #2b1a78 0%, #7a2fb0 34%, #ff5d8a 66%, #ffb765 92%); }
+.msky[data-sky="info"] { background: linear-gradient(180deg, #0d2f6e 0%, #1478a8 38%, #2bc4b0 70%, #c9f2a8 96%); }
+.msky[data-sky="stats"] { background: linear-gradient(180deg, #23125e 0%, #5630c4 38%, #b45cf0 68%, #ffa6c9 95%); }
+.msky[data-sky="items"] { background: linear-gradient(180deg, #4a1560 0%, #b62a68 36%, #ff7350 66%, #ffd36b 94%); }
+.msky[data-sky="phone"] { background: linear-gradient(180deg, #131b63 0%, #2c47d6 38%, #5b93ff 68%, #ffc2e2 96%); }
+.msky[data-sky="radio"] { background: linear-gradient(180deg, #3d0f5c 0%, #a51e8c 38%, #ff4f8b 68%, #ffb07a 95%); }
+.msky[data-sky="settings"] { background: linear-gradient(180deg, #14205e 0%, #1f5cb8 36%, #34b3d9 66%, #ffd9a0 96%); }
+.msun { position: absolute; left: 62%; bottom: 20vh; width: 34vh; height: 34vh; border-radius: 50%; background: linear-gradient(180deg, #fff3c4, #ffc25e); opacity: .75; transition: transform .9s var(--k-ease); }
+.mline { position: absolute; left: 0; bottom: -4.5vh; height: 66vh; width: auto; min-width: 128vw; max-width: none; transition: transform .9s var(--k-ease); will-change: transform; user-select: none; }
+.mshade { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(27,23,64,.5) 0%, rgba(27,23,64,.26) 55%, rgba(27,23,64,0) 78%), linear-gradient(180deg, rgba(27,23,64,.5), rgba(27,23,64,0) 24%, rgba(27,23,64,0) 84%, rgba(27,23,64,.5)); }
+
+/* ---- the bar across the top, and the hints along the bottom ------------------------------------------------------------------------- */
+html:root.menus body #pausetabs { position: absolute; left: 0; right: 0; top: 0; background: linear-gradient(180deg, rgba(27,23,64,.82) 30%, rgba(27,23,64,0)); padding: 20px clamp(18px, 2.6vw, 44px) 18px; gap: 12px; }
+html:root.menus body #pausesign { height: 54px; margin: 0 4px 0 0; }
+html:root.menus body #pausetablist { padding: 6px; background: rgba(27,23,64,.74); box-shadow: 0 10px 30px rgba(20,10,60,.28); }
+html:root.menus body .ptab { display: inline-flex; align-items: center; gap: 8px; padding: 6px clamp(9px, 1.02vw, 17px) 6px clamp(6px, .6vw, 10px); color: rgba(255,255,255,.84); }
+.mico { width: 30px; height: 30px; flex: none; object-fit: contain; user-select: none; } .ptab .mico { transition: transform .45s var(--k-ease); }
+html:root.menus body .ptab:hover { color: #fff; } html:root.menus body .ptab:hover .mico { transform: translateY(-2px); } html:root.menus body .ptab.sel { color: var(--m-ink); } html:root.menus body .ptab.sel .mico { transform: scale(1.28) rotate(-6deg); }
+html:root.menus body #pausebar { background: var(--m-hot); border-radius: 999px; box-shadow: var(--m-pop); }
+#mchips { margin-left: auto; display: flex; gap: 8px; font: 700 16px/1 var(--ui); font-variant-numeric: tabular-nums; } #mchips span { padding: 13px 18px; border-radius: 999px; background: rgba(27,23,64,.74); color: #fff; white-space: nowrap; } #mcash { color: #ffe08a !important; }
+html:root.menus body #pausewin { position: absolute; inset: 0; z-index: 1; }
+html:root.menus body #pausefoot { position: absolute; left: 0; right: 0; bottom: 0; background: linear-gradient(0deg, rgba(27,23,64,.86) 34%, rgba(27,23,64,0)); color: #fff; padding: 16px clamp(18px, 2.6vw, 44px) 18px; pointer-events: none; } html:root.menus body #pausehintbar { width: fit-content; }
+
+/* messages that arrive while you are in a menu sit in the corner the rows do not use */
+html:root.menus body.paused:not(.mapopen) #tray { left: auto; right: 20px; bottom: 84px; } html:root.menus body.paused:not(.mapopen) .slot { transform: translateX(16px); } html:root.menus body.paused:not(.mapopen) .slot.open { transform: none; }
+
+/* ---- a page ---------------------------------------------------------------------------------------------------------------------------- */
+html:root.menus body #pausestrip .ppage:not(.ppmap) { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 31vw); grid-template-rows: auto 1fr; column-gap: clamp(20px, 3vw, 56px); row-gap: 18px; align-content: start;
+  padding: calc(112px * var(--k-zoom, 1)) clamp(24px, 4.4vw, 84px) calc(84px * var(--k-zoom, 1)); }
+.mhead { grid-column: 1; } .mhead h2 { margin: 0; font: 900 64px/.95 var(--title); letter-spacing: -.02em; color: #fff; text-shadow: 0 3px 0 rgba(27,23,64,.28), 0 12px 34px rgba(27,23,64,.35); } .mhead p { margin: 8px 0 0 2px; font: 400 17px/1.4 var(--ui); color: rgba(255,255,255,.92); }
+.mstage { grid-column: 2; grid-row: 1 / span 2; align-self: start; justify-self: center; position: sticky; top: 4vh; width: min(100%, 440px); pointer-events: none; }
+.mobj { display: block; width: 100%; filter: drop-shadow(0 34px 30px rgba(27,10,70,.42)); transform: translate(calc(var(--px, 0) * -22px), calc(var(--py, 0) * -16px)) rotate(calc(var(--px, 0) * 5deg)); transition: transform .5s ease-out; user-select: none; }
+.ppage.here .mstage { animation: m-bob 7s ease-in-out infinite; } @keyframes m-bob { 50% { transform: translateY(-14px); } }
+.ppage.here .mhead { animation: m-in .6s var(--k-ease) both; }
+/* the cards only move, they do not fade: a fading parent would switch their frosted glass off */
+.ppage.here .mhead ~ :not(.mstage) { animation: m-up .7s var(--k-ease) backwards; } @keyframes m-up { from { transform: translateY(38px); } } @keyframes m-in { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+
+html:root.menus body #pause :is(.pside, .statcol, #pinfo > div, .mtile, .mnow, .mcatg, .mempty, .radrow, #psettings .menu-btn, #pgame .menu-btn) { background: var(--m-card); backdrop-filter: blur(16px) saturate(1.3); -webkit-backdrop-filter: blur(16px) saturate(1.3); color: rgba(255,255,255,.86); }
+html:root.menus body.noblur #pause :is(.pside, .statcol, #pinfo > div, .mtile, .mnow, .mcatg, .mempty, .radrow, #psettings .menu-btn, #pgame .menu-btn) { background: rgba(27,23,64,.86); backdrop-filter: none; -webkit-backdrop-filter: none; }
+html:root.menus body #pause #pausestrip :is(.statcol, #pgamelive) { background: none; backdrop-filter: none; -webkit-backdrop-filter: none; padding: 0; max-width: none; border-radius: 0; }
+
+/* rows you choose between */
+html:root.menus body #pause .ppage:not(.ppmap) .menu-btn { min-height: 56px; border-radius: 18px; color: #fff; font-size: 16px; }
+html:root.menus body #pause #pinfo .menu-btn { background: var(--m-card2); }
+html:root.menus body #pause #pausestrip :is(#pgame, #psettings) .menu-btn:not(#mcat):hover { background: rgba(60,48,130,.78); }
+html:root.menus body #pause #pausestrip :is(#pgame, #psettings) .menu-btn.sel:not(#mcat), html:root.menus body #pause #pausestrip #pradio .radrow.sel { background: var(--m-hot); color: var(--m-ink); box-shadow: var(--m-pop); backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* game */
+html:root.menus body #pausestrip .ppage[data-page="game"] { grid-template-rows: auto auto 1fr; } .ppage[data-page="game"] .mstage { grid-row: 1 / span 3; }
+html:root.menus body #pgame { max-width: none; gap: 8px; } html:root.menus body #pgamelive { order: 0; display: grid; gap: 10px; }
+.mnow { border-radius: 26px; padding: 24px 28px 26px; } .mnow p { margin: 0; font: 400 15px/1.4 var(--ui); } html:root.menus body #pause .mnow h3 { margin: 4px 0 12px; font: 900 40px/1 var(--title); color: #fff; }
+.mnow .mdo { display: flex; gap: 10px; align-items: center; margin: 0 0 18px; font-size: 16px; color: #fff; } .mdo svg { width: 22px; height: 22px; flex: none; color: var(--m-hot2); }
+.mprog { height: 12px; border-radius: 6px; background: rgba(255,255,255,.18); overflow: hidden; } .mprog i { display: block; height: 100%; border-radius: 6px; background: var(--m-hot); }
+
+/* tiles */
+.mgrid { display: grid; gap: 10px; } .mgrid.two { grid-template-columns: 1fr 1fr; }
+.mtile { position: relative; display: grid; grid-template-columns: auto 1fr; column-gap: 14px; align-items: center; padding: 15px 20px 15px 15px; border-radius: 22px; min-width: 0; }
+.mtile .mi { grid-row: 1 / span 2; width: 48px; height: 48px; border-radius: 15px; display: grid; place-items: center; background: var(--c); color: #fff; box-shadow: inset 0 2px 1px rgba(255,255,255,.32), inset 0 -4px 7px rgba(20,10,60,.24); } .mi svg { width: 26px; height: 26px; }
+.mtile span { align-self: end; font: 400 14px/1.3 var(--ui); color: rgba(255,255,255,.78); } .mtile b { align-self: start; font: 700 18px/1.3 var(--ui); color: #fff; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+html:root.menus body #pstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+#pstats .mtile { grid-column: span 2; } #pstats .mring { grid-column: span 1; grid-template-columns: 1fr; justify-items: center; text-align: center; padding: 16px 8px 14px; row-gap: 6px; }
+.mring svg { grid-area: 1 / 1; width: 104px; height: 104px; transform: rotate(-90deg); } .mring circle { fill: none; stroke: rgba(255,255,255,.17); stroke-width: 12; } .mring .v { stroke: var(--c); stroke-linecap: round; stroke-dasharray: var(--v) 100; }
+#pstats .mring b { grid-area: 1 / 1; align-self: center; font-size: 27px; } .mring small { font-size: 14px; } .mring span { grid-row: 2; }
+#pstats .mwide { grid-template-columns: 1fr; align-content: center; padding: 20px 24px; } #pstats .mwide b { font: 900 42px/1.05 var(--title); } #pstats .mstory { grid-column: 1 / -1; } #pstats .mstory b { font-size: 30px; margin-bottom: 12px; }
+
+/* briefcase */
+html:root.menus body #pinv { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; } .mcatg { flex: 1 1 auto; border-radius: 24px; padding: 16px 16px 14px; } html:root.menus body #pause .mcatg h3 { display: flex; align-items: center; gap: 9px; margin: 0 4px 12px; font-size: 16px; } .mcatg h3::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--c); }
+.mcatg > div { display: flex; flex-wrap: wrap; gap: 10px; } .mitem { position: relative; width: 124px; } .mitem canvas { display: block; width: 124px; height: 124px; border-radius: 20px; background: linear-gradient(160deg, color-mix(in srgb, var(--c) 72%, #fff), var(--c)); box-shadow: inset 0 2px 1px rgba(255,255,255,.35), inset 0 -6px 10px rgba(20,10,60,.2); }
+.mitem b { display: block; margin: 8px 4px 0; font: 700 14px/1.3 var(--ui); color: #fff; } .mitem em { position: absolute; right: 8px; top: 8px; min-width: 26px; height: 26px; padding: 0 7px; box-sizing: border-box; border-radius: 13px; display: grid; place-items: center; background: var(--m-ink); color: #fff; font: 700 14px/1 var(--ui); }
+.mempty { border-radius: 26px; padding: 26px 28px; } .mempty b { font: 700 21px/1.3 var(--ui); color: #fff; } .mempty p { margin: 6px 0 0; font: 400 16px/1.5 var(--ui); max-width: 44ch; }
+
+/* phone: what is in the wallet, as cards */
+html:root.menus body #pphonename { font: 700 17px/1.4 var(--ui) !important; color: #fff !important; margin-bottom: 12px !important; } html:root.menus body #pphone { display: grid; gap: 12px; }
+.mcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; } .mcard { display: flex; flex-direction: column; justify-content: flex-end; aspect-ratio: 1.5; padding: 18px 20px; box-sizing: border-box; border-radius: 24px; color: #fff; box-shadow: 0 16px 30px rgba(20,10,60,.3), inset 0 2px 1px rgba(255,255,255,.35), inset 0 -6px 10px rgba(20,10,60,.18); }
+.mcard span { margin-bottom: auto; font: 700 16px/1.3 var(--ui); } .mcard b { font: 700 26px/1.2 var(--ui); font-variant-numeric: tabular-nums; } .mcard small { margin-top: 2px; font: 400 13.5px/1.35 var(--ui); }
+.mcard.bank { background: linear-gradient(130deg, #e23b62, #b62a8c); } .mcard.rail { background: linear-gradient(130deg, #0c8a7c, #17748f); } .mcard.toll { background: linear-gradient(130deg, #5b46e0, #8a3fd0); }
+
+/* radio */
+html:root.menus body #pradio { gap: 5px; max-width: none; } html:root.menus body .radrow { position: relative; padding: 7px 18px 7px 7px; border-radius: 19px; } html:root.menus body .radrow img, html:root.menus body .radrow .rl { width: 96px; height: 44px; border-radius: 13px; }
+html:root.menus body .radrow b { font-size: 16px; color: #fff; } html:root.menus body .radrow span { font-size: 14px; color: rgba(255,255,255,.8); } html:root.menus body .radrow.sel b { color: var(--m-ink); } html:root.menus body .radrow.sel span { color: rgba(27,23,64,.86); }
+
+/* guide */
+html:root.menus body #pausestrip .ppage[data-page="info"] { grid-template-columns: 1fr; } html:root.menus body #pausestrip .ppage[data-page="info"] .mstage { grid-area: auto; justify-self: auto; position: absolute; right: 4.4vw; top: 84px; width: 142px; }
+html:root.menus body #pinfo { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 12px; align-items: start; } html:root.menus body #pause #pinfo > div { padding: 0; background: none; backdrop-filter: none; -webkit-backdrop-filter: none; display: grid; gap: 12px; }
+html:root.menus body #pause #pinfo > div > div { padding: 20px 24px; border-radius: 24px; background: var(--m-card); } html:root.menus body #pinfo p { color: rgba(255,255,255,.88); } html:root.menus body #pinfo p:last-child { margin-bottom: 0; }
+html:root.menus body #pinfo .kv { align-items: center; padding: 7px 0; border-color: rgba(255,255,255,.13); color: rgba(255,255,255,.84); font-size: 15px; } html:root.menus body #pinfo .kv b { font-size: 14px; }
+
+/* the map keeps its own look; its cards stand clear of the bar above and the hints below */
+html:root.menus body #mapside, html:root.menus body #mapwhere { top: 104px; } html:root.menus body #maplegend { bottom: 74px; } html:root.menus body #mapscale { bottom: calc(206px * var(--k-zoom, 1)); } html:root.menus body #maptools { bottom: 242px; }
+
+/* settings */
+html:root.menus body #pausestrip .ppage[data-page="settings"] { grid-template-columns: minmax(0, 1fr) minmax(250px, 21vw); grid-template-rows: auto 1fr; } html:root.menus body .ppage[data-page="settings"] .mhead { grid-column: 1 / -1; } #psettings { grid-column: 1; grid-row: 2; } html:root.menus body .ppage[data-page="settings"] .pside { grid-column: 2; grid-row: 2; }
+html:root.menus body #pausestrip .ppage[data-page="settings"] .mstage { grid-area: auto; justify-self: auto; position: absolute; right: 5vw; top: 84px; width: 142px; }
+html:root.menus body #psettings .menu-btn { min-height: 54px; } html:root.menus body #psettings #mcat { min-height: 0; background: none !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+#mcat .sl { gap: 6px; } html:root.menus body #mcat .chip { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px 9px 10px; font-size: 13.5px; background: var(--m-card); color: rgba(255,255,255,.88); } #mcat .chip svg { width: 19px; height: 19px; } html:root.menus body #mcat .chip.on { background: #fff; color: var(--m-ink); } html:root.menus body #mcat.sel .chip.on { background: var(--m-hot); color: var(--m-ink); box-shadow: var(--m-pop); }
+html:root.menus body #psettings .bar::after { background: var(--m-hot); } html:root.menus body #psettings .sel .bar { background: rgba(27,23,64,.24); } html:root.menus body #psettings .sel .bar::after { background: var(--m-ink); } html:root.menus body #psettings .sel .sw.on { background: var(--m-ink); }
+html:root.menus body #pause .pkicker { color: rgba(255,255,255,.76) !important; }
+
+/* ---- the sheets and prompts that open while you play ------------------------------------------------------------------------------------- */
+html:root.menus body :is(#cmenu, #icard, #luxgift, #spotifypanel), html:root.menus body #skimenu .skibox { background: linear-gradient(165deg, rgba(62,40,132,.96), rgba(30,25,70,.96) 62%); }
+html:root.menus body #cmenu button.on, html:root.menus body #icard .ib button.on, html:root.menus body #skimenu li.sel { background: var(--m-hot); color: var(--m-ink); box-shadow: var(--m-pop); } html:root.menus body #cmenu button.on :is(u, small), html:root.menus body #skimenu li.sel span { color: rgba(27,23,64,.84); }
+html:root.menus body #minimap { box-shadow: 0 0 0 3px rgba(30,25,70,.86), 0 10px 28px rgba(20,10,60,.34); }
+
+@media (max-width: 1240px) { html:root.menus body .ptab .mico { display: none; } html:root.menus body .ptab { padding: 11px 11px; } #mclock { display: none; } html:root.menus body #pinfo { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 860px) {
+  html:root.menus body #pausetabs { flex-wrap: wrap; } #mchips, .mstage { display: none !important; } html:root.menus body #pausestrip .ppage:not(.ppmap) { grid-template-columns: 1fr; padding-top: 150px; } .mhead h2 { font-size: 44px; }
+  html:root.menus body #pinfo, .mcards, .mgrid.two { grid-template-columns: 1fr; } html:root.menus body #pstats { grid-template-columns: 1fr 1fr; }
+}
+body[data-reduced-motion="true"] :is(.mstage, .mhead, .mhead ~ *) { animation: none !important; } body[data-reduced-motion="true"] :is(.mline, .msun, .msky, .mobj) { transition: none; } body.noblur .mstage { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .mstage, .mhead, .mhead ~ * { animation: none !important; } .mline, .msun, .msky, .mobj { transition: none !important; } }

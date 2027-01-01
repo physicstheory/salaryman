@@ -98,7 +98,7 @@
   }
 
   // ---- the rows -----------------------------------------------------------------------------------------------------------------------------------
-  const CATS = [["display", "Display"], ["graphics", "Graphics"], ["audio", "Audio"], ["camera", "Camera"], ["controls", "Controls"], ["keyboard", "Keyboard"], ["subtitles", "Subtitles"], ["hud", "HUD"], ["gameplay", "Gameplay"]];
+  const CATS = [["display", "Display", "sun"], ["graphics", "Graphics", "photo"], ["audio", "Audio", "sound"], ["camera", "Camera", "film"], ["controls", "Controls", "pad"], ["keyboard", "Keyboard", "keys"], ["subtitles", "Subtitles", "chat"], ["hud", "HUD", "pin"], ["gameplay", "Gameplay", "star"]];
   const pct = v => Math.round(v * 100) + "%";
   const onOff = v => v ? "On" : "Off";
   const step = (v, d, lo, hi, s) => Math.round(Math.min(hi, Math.max(lo, v + d * s)) / s) * s;
@@ -175,7 +175,7 @@
   };
   const val = (l, v) => "<span class='sl'>" + l + "</span><span class='sv'>" + rich(String(v)) + "</span>";
   // the category row: every page of settings as a tab, the open one lit
-  const tabs = () => "<span class='sl'>" + CATS.map((c, i) => "<span class='chip" + (i === cat ? " on" : "") + "' data-c='" + i + "'>" + c[1] + "</span>").join("") + "</span>";
+  const tabs = () => "<span class='sl'>" + CATS.map((c, i) => "<span class='chip" + (i === cat ? " on" : "") + "' data-c='" + i + "'>" + (window.UIKIT ? UIKIT.icon(c[2]) : "") + c[1] + "</span>").join("") + "</span>";
   function decorate(b) {
     if (!b || b.id === "mcat" || b.classList.contains("cap")) return;
     if (b.firstElementChild && b.firstElementChild.className === "sl") return;
