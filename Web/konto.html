@@ -42061,13 +42061,26 @@ function pedSpawn() {
     if (!f) return false;
     Object.assign(p, f, { x: tmp.x, z: tmp.z, y: world.footY(tmp.x, tmp.z), yaw: tmp.yaw, sp: 1.15 + Math.random() * 0.5, state: "walk", t: 0, hp: 100, idleIn: 12 + Math.random() * 30, h: h, said: 0 });
     let left = null; p.holder.traverse(o => { if (!left && o.isBone && /L_Hand$/.test(o.name)) left = o; });      // (the right hand is for an umbrella)
-    if (Math.random() < 0.35 && left && !(p.look && p.look.kit.bag)) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.1), pbrMat("plastic", Math.random() < 0.5 ? 0x2a1e16 : 0x18191c, { roughness: 0.6 })); p.holder.updateMatrixWorld(true); bc.scale.setScalar(1 / (left.getWorldScale(new THREE.Vector3()).x || 1)); left.add(bc); }
+    const suit = (pplLib.ready.find(q => q.name === p.real) || {}).business;
+    if (Math.random() < (suit ? 0.5 : 0.06) && left && !(p.look && p.look.kit.bag)) {
+      const bc = new THREE.Group(), leather = pbrMat("plastic", Math.random() < 0.5 ? 0x120905 : 0x060608, { roughness: 0.6 });
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.28, 0.4), leather), grip = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.05, 0.13), leather); box.position.y = -0.17; grip.position.y = -0.01; box.castShadow = true; bc.add(box, grip);
+      left.children.forEach(o => { if (/L_Finger2$/.test(o.name)) bc.position.copy(o.position); });
+      p.holder.updateMatrixWorld(true); bc.scale.setScalar(1 / (left.getWorldScale(new THREE.Vector3()).x || 1)); left.add(bc); p.briefcase = bc; pedCaseHang(p);
+    }
     p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
     scene.add(p.holder); pedPlay(p, "walk", 0, p.sp / WALK_SPEED);
     peds.list.push(p);
     return true;
   }
   return false;
+}
+// a briefcase hangs straight down from the hand, its long side the way they face, however the arm swings
+const _pcA = new THREE.Quaternion(), _pcB = new THREE.Quaternion();
+function pedCaseHang(p) {
+  const c = p.briefcase, hand = c.parent; if (!hand) return;
+  p.holder.updateWorldMatrix(true, false); hand.updateWorldMatrix(true, false);
+  hand.getWorldQuaternion(_pcA); p.holder.getWorldQuaternion(_pcB); c.quaternion.copy(_pcA.invert().multiply(_pcB));
 }
 function pedRemove(p) {
   scene.remove(p.holder); p.mixer.stopAllAction();
@@ -42364,6 +42377,7 @@ function pedsTick(dt) {
       p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
       p.skip = ((p.skip || 0) + 1) % (d < 45 ? 1 : d < 80 ? 2 : 4);
       if (!p.skip) p.mixer.update(dt * (d < 45 ? 1 : d < 80 ? 2 : 4));
+      if (p.briefcase && d < 45) pedCaseHang(p);
     }
   }
   pedLockMark(gun.lock);

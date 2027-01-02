@@ -504,7 +504,7 @@ float npcPattern( float id, vec2 p ) {
     c.slot = 2; c.fin = 0; const hy = brow + 0.020;
     if (K.hat === "cap") { dome(hy, S.top, 0.004); brim(hy + 0.005, 0.082, 0.030, true); }
     else if (K.hat === "beanie") { dome(hy - 0.014, S.top + 0.010, 0.006); const g = new THREE.TorusGeometry(1, 0.075, 8, 26); g.rotateX(Math.PI / 2); c.add(g, at(0, hy - 0.004, zc, hw + 0.004, 0.30, hl + 0.004), head); }
-    else if (K.hat === "straw") { c.fin = 2; dome(hy + 0.006, S.top + 0.008, 0.006); brim(hy + 0.010, 0.125, 0.034); }
+    else if (K.hat === "straw") { c.fin = 2; dome(hy + 0.018, S.top + 0.014, 0.006); brim(hy + 0.022, 0.125, 0.026); }
     else if (K.hat === "sunhat") { dome(hy + 0.002, S.top + 0.004, 0.006); brim(hy + 0.006, 0.100, 0.042); }
     else if (K.hat === "bucket") { dome(hy, S.top + 0.004, 0.006); brim(hy + 0.006, 0.048, 0.040); }
     else if (K.hat === "beret") { c.add(new THREE.SphereGeometry(1, 20, 10), new THREE.Matrix4().compose(new V3(0.008, S.top - 0.020, zc + 0.010), new THREE.Quaternion().setFromEuler(new THREE.Euler(0.16, 0, 0.14)), new V3(hw + 0.016, 0.040, hl + 0.012)), head); dome(hy + 0.026, S.top - 0.01, 0.003); }
