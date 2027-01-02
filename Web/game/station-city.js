@@ -345,7 +345,7 @@
   }
   function ttBoards(R, list) {                                 // list: [x, y, z, ry, track index, w]; all of them one mesh
     const c = document.createElement("canvas"); c.width = 1024; c.height = 128 * R.tracks.length; const t = new T.CanvasTexture(c); t.c = c; t.encoding = T.sRGBEncoding; t.anisotropy = 4; R.ttBoard = t; const B = new SM.Batch(), n = R.tracks.length;
-    list.forEach(q => { const w = q[5] || 3.2, h = w / 8, uv = [0, 1 - (q[4] + 1) / n, 1, 1 - q[4] / n]; B.push(q[0], q[1], q[2], q[3]); B.quad("x", w, h, 0, 0, 0.085, uv); B.quad("x", w, h, 0, 0, -0.085, uv, { ry: PI }); B.pop(); });
+    list.forEach(q => { const w = q[5] || 3.2, h = w / 8, uv = SM.signed([0, 1 - (q[4] + 1) / n, 1, 1 - q[4] / n]); B.push(q[0], q[1], q[2], q[3]); B.quad("x", w, h, 0, 0, 0.085, uv); B.quad("x", w, h, 0, 0, -0.085, uv, { ry: PI }); B.pop(); });
     const m = SR.mat("goodslit").clone(); m.map = m.emissiveMap = t; m.emissiveIntensity = 1; m.userData = { shDry: true, pbrDone: true }; B.matOf = () => m; B.build(R.group, "platform boards"); R.owned.push(m, t);
   }
 

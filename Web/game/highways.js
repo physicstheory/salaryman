@@ -594,7 +594,7 @@
       } else if (s.how === "side" || s.how === "arm") {
         const p = s.panels[0], x1 = lx * (s.hw + 0.95), y = (s.how === "arm" ? 5.1 : 5.6) + p.h / 2, x0 = x1 - lx * (p.w + 0.35); mast(x1, y + p.h * 0.36, 0.2);
         for (const q of [-0.26, 0.26]) tube(B, o, yaw, [x1, y + p.h * q, -0.4], [x0 + lx * 0.3, y + p.h * q, -0.4], 0.085, G, 8); panel(x1 - lx * (p.w / 2 + 0.35), y, p);
-      } else if (s.how === "post") { const p = s.panels[0], x1 = lx * (s.hw + 0.75); mast(x1, 2.5 + p.h, 0.06); tube(B, o, yaw, [x1, 1.9 + p.h / 2, -0.4], [x1, 1.9 + p.h / 2, 0], 0.04, G, 6); plate(B, o, yaw, [x1, 1.9 + p.h / 2, -0.02], [p.w, p.h, 0.04], p.w / 2, grey, grey, 6); const c = Math.cos(yaw), n = Math.sin(yaw); p.face = { x: o[0] + x1 * c + 0.03 * n, y: o[1] + 1.9 + p.h / 2, z: o[2] - x1 * n + 0.03 * c, yaw: yaw, w: p.w, h: p.h, p: p }; HW.faces.push(p.face); }
+      } else if (s.how === "post") { const p = s.panels[0], x1 = lx * (s.hw + 0.75); mast(x1, 2.5 + p.h, 0.06); tube(B, o, yaw, [x1, 1.9 + p.h / 2, -0.4], [x1, 1.9 + p.h / 2, 0], 0.04, G, 6); plate(B, o, yaw, [x1, 1.9 + p.h / 2, -0.02], [p.w, p.h, 0.04], p.w / 2, grey, grey); const c = Math.cos(yaw), n = Math.sin(yaw); p.face = { x: o[0] + x1 * c + 0.03 * n, y: o[1] + 1.9 + p.h / 2, z: o[2] - x1 * n + 0.03 * c, yaw: yaw, w: p.w, h: p.h, p: p }; HW.faces.push(p.face); }
       else { const p = s.panels[0], x1 = lx * (s.hw + 1.5 + p.w / 2), y = 1.9 + p.h / 2; for (const q of [-0.3, 0.3]) mast(x1 + p.w * q, y + p.h * 0.45, 0.065); panel(x1, y, p); }
     });
     chunks.forEach(b => mesh(b, M.steel, 1700, true)); pool(); HW.at = -1;
@@ -624,7 +624,7 @@
     if (p.k === "exit" || p.k === "ahead") {
       let x = m; if (p.no) x += badge(x, 30) + 14; if (p.shield) { shield(g, x, 30, 54, p.shield); x += 92; }
       const tag = p.k === "exit" ? (p.shield ? ["方面", "FOR"] : ["出口", "EXIT"]) : null; if (tag) { fit(g, tag[0], x, 76, 130, 48, KJ, 700); fit(g, tag[1], x + 112, 76, 130, 36, RM, 700); } else { fit(g, p.dist, w - m, 82, 220, 62, RM, 700, "right"); }
-      const ax = p.arrow === "r" ? w - 76 : 76, tx = p.arrow === "r" ? m + 4 : 146, ic = p.icon ? h * 0.25 : 0, tw = w - 146 - m - (ic ? ic + 18 : 0), cy = p.also ? h * 0.56 : h * 0.64; arrow(g, ax, h * 0.62, h * 0.42, p.arrow || "u");
+      const ax = p.arrow === "r" ? w - 76 : 76, tx = p.arrow === "r" ? m + 4 : 146, ic = p.icon ? h * 0.25 : 0, tw = w - 146 - m - (ic ? ic + 18 : 0), cy = p.also ? h * 0.56 : h * 0.64; arrow(g, ax, h * 0.62, Math.min(h * 0.42, 116), p.arrow || "u");
       fit(g, p.jp, tx, cy - h * 0.02, tw, h * 0.215, KJ, 700); fit(g, p.en, tx, cy + h * 0.145, tw, h * 0.155, RM, 700); if (p.also) { fit(g, p.also.jp + "  " + p.also.en, tx, h * 0.90, w - 146 - m, h * 0.11, KJ, 700); }
       if (ic) icon(g, p.icon, (p.arrow === "r" ? w - 140 : w - m) - ic / 2, cy - h * 0.06, ic);
     } else if (p.k === "through") {

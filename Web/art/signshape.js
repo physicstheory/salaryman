@@ -14,7 +14,8 @@
   const S = globalThis.SignShape = { K: 0.22, SEG: 4 };
   S.radius = (w, h) => Math.min(w, h) * S.K;
   S.points = function (w, h, r, seg) {
-    r = Math.min(r === undefined ? S.radius(w, h) : r, w / 2, h / 2); seg = seg || S.SEG; const out = [], x = w / 2 - r, y = h / 2 - r;
+    r = Math.min(r === undefined ? S.radius(w, h) : r, w / 2, h / 2); seg = seg || (r > Math.min(w, h) * 0.49 ? 10 : S.SEG);      // (a disc needs more sides than a corner)
+    const out = [], x = w / 2 - r, y = h / 2 - r;
     for (let c = 0; c < 4; c++) for (let i = 0; i <= seg; i++) { const a = (c - 1 + i / seg) * Math.PI / 2, nx = Math.cos(a), ny = Math.sin(a); out.push([(c < 2 ? x : -x) + nx * r, (c === 1 || c === 2 ? y : -y) + ny * r, nx, ny]); }
     return out;
   };

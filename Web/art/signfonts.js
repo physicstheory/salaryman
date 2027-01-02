@@ -177,7 +177,7 @@
     switch (st.treatment) {
       case "outline": g.strokeStyle = lum(bg) > 140 === lum(ink) > 140 ? contrast : bg; g.lineWidth = Math.max(2, px * 0.12); run(g, t, x, y, st, px, "stroke"); g.fillStyle = ink; run(g, t, x, y, st, px); break;
       case "shadow": g.fillStyle = "rgba(0,0,0,0.45)"; run(g, t, x + px * 0.06, y + px * 0.07, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break;
-      case "neon": g.shadowColor = ink; g.shadowBlur = px * 0.35; g.fillStyle = ink; run(g, t, x, y, st, px); g.shadowBlur = px * 0.12; g.fillStyle = shade(ink, 0.65); run(g, t, x, y, st, px); break;
+      case "neon": g.shadowColor = ink; g.shadowBlur = px * 0.35; g.fillStyle = ink; run(g, t, x, y, st, px); g.shadowBlur = lum(bg) > 140 ? 0 : px * 0.12; g.fillStyle = lum(bg) > 140 ? ink : shade(ink, 0.65); run(g, t, x, y, st, px); break;
       case "emboss": g.fillStyle = shade(bg, -0.55); run(g, t, x + px * 0.03, y + px * 0.04, st, px); g.fillStyle = shade(bg, 0.5); run(g, t, x - px * 0.02, y - px * 0.025, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break;
       case "inline": g.strokeStyle = ink; g.lineWidth = Math.max(2, px * 0.16); run(g, t, x, y, st, px, "stroke"); g.fillStyle = bg; run(g, t, x, y, st, px); g.strokeStyle = ink; g.lineWidth = Math.max(1, px * 0.03); run(g, t, x, y, st, px, "stroke"); break;
       case "extrude": { const d = shade(ink, -0.6); g.fillStyle = d; for (let k = Math.max(2, Math.round(px * 0.08)); k > 0; k--) run(g, t, x + k * 0.8, y + k, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break; }

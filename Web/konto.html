@@ -21048,9 +21048,9 @@ const KANBAN_COLS = [["#c8202a", "#ffffff"], ["#ffffff", "#c8202a"], ["#141414",
 const dressTex = {};
 function kanbanTexture(v) {
   const key = "k" + v; if (dressTex[key]) return dressTex[key];
-  const cv = document.createElement("canvas"); cv.width = 128; cv.height = 1024; const g = cv.getContext("2d");
-  const n = 6, th = cv.height / n, R = 24;
-  g.fillStyle = "#1c1e21"; g.fillRect(0, 0, 128, cv.height);                   // the frame the tenants' boards sit in
+  const cv = document.createElement("canvas"); const SC = gfx.tier === "low" || (window.GPU_GUARD && GPU_GUARD.legacy) ? 1 : 2; cv.width = 128 * SC; cv.height = 1024 * SC; const g = cv.getContext("2d");
+  const n = 6, th = 1024 / n, R = 24; g.scale(SC, SC);                         // (read from the pavement: twice as sharp where there is the memory)
+  g.fillStyle = "#1c1e21"; g.fillRect(0, 0, 128, 1024);                   // the frame the tenants' boards sit in
   for (let i = 0; i < n; i++) {
     const r = rnd(v, i, 7717), col = KANBAN_COLS[Math.floor(r * KANBAN_COLS.length)], word = KANBAN_WORDS[Math.floor(rnd(i, v, 7719) * KANBAN_WORDS.length)];
     // every tenant's board has its own typeface and lettering (SignFonts), so a stack of six never looks stamped out
