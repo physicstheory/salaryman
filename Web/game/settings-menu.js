@@ -144,10 +144,10 @@
     mundo: "Puts back anything adaptive graphics changed.",
     muidensity: "How much room the menus and phone give each line.",
     muimotion: "Reduced: menus and cards appear without sliding or fading.",
-    mrumble: "Controller vibration for crashes, gunfire and the engine.",
+    mrumble: "Controller vibration for crashes, bumps and the engine.",
     mlook: "How fast the camera turns with the mouse or right stick.",
     minvert: "Push up to look down, like a flight stick.",
-    mvolmaster: "Everything together.", mvolsfx: "Footsteps, engines, doors, guns.", mvolamb: "The city around you: traffic, crowds, wind, birds, insects.",
+    mvolmaster: "Everything together.", mvolsfx: "Footsteps, engines, doors, crashes.", mvolamb: "The city around you: traffic, crowds, wind, birds, insects.",
     mvolmusic: "The radio in cars and the music in menus and cutscenes.", mvolvoice: "Voices in cutscenes and conversations.",
     mcat: "Left and right turn the page. Down goes into the list."
   };

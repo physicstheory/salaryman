@@ -26,6 +26,9 @@
   "use strict";
   const C = window.career, Q = window.quest, G = C && C.saga;
   if (!C || !Q || !G) { console.warn("[Yakuza] the story is not in this build"); return; }
+  // Seiko is no criminal (Duncan, 2027-01-02): none of this is in the normal game. ?lawful=0 brings all of it back, and a save keeps whatever
+  // he had here (story.career.yk) untouched. The Kurogane-kai still turn up in SOTI's own story, as the people Akio pays.
+  if (window.LAWFUL && LAWFUL.on) { console.log("[Yakuza] off: Seiko is a law-abiding man (?lawful=0 to bring it back)"); return; }
   const Y = C.yakuza = {};
   Y.version = "1.0.0";
 

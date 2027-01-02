@@ -283,7 +283,7 @@
       } else {
         storyPassed("The Chair", "Ending 2 of 2 · The Cardboard Box · Fired");
         story.step = "free"; storyClearBlips();
-        setTimeout(() => { storyObjective("Tōkonto is still out there", "No desk, no pass, a month's pay. There are other ways up in this city."); notify("Messages", "SOTI Human Resources", "Your employment ended today. Your flat is paid to the end of the lease. Please do not approach the tower.", 10); }, 6500);
+        setTimeout(() => { storyObjective("Tōkonto is still out there", window.LAWFUL && LAWFUL.on ? "No desk, no pass, a month's pay. Nobody in the street bows." : "No desk, no pass, a month's pay. There are other ways up in this city."); notify("Messages", "SOTI Human Resources", "Your employment ended today. Your flat is paid to the end of the lease. Please do not approach the tower.", 10); }, 6500);
       }
       saveGame("Saved.", true);
     });
