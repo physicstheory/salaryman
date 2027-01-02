@@ -120,6 +120,13 @@ def barks():
     m = re.search(r"/\*BARKS\*/(.*?)/\*END\*/", src, re.S)
     return json.loads(m.group(1)) if m else {}
 
+def talk():
+    """stopping to talk to someone: Web/game/talk-data.js, { npc: { situation: [line] }, seiko: { situation: [line] } }"""
+    p = os.path.join(ROOT, "Web/game/talk-data.js")
+    if not os.path.exists(p): return {"npc": {}, "seiko": {}}
+    m = re.search(r"/\*TALK\*/(.*?)/\*END\*/", open(p, encoding="utf-8").read(), re.S)
+    return json.loads(m.group(1))
+
 SKIP = {"This part of Seiko's story is being written. It arrives in the next update."}
 def voiced(spk, text):
     t = text.strip()
@@ -193,6 +200,12 @@ def plan():
     for ctx, arr in barks().items():
         for text in arr:
             for v in BARK_VOICES: put(f"{v}|{text}", v, text, "bark")
+    t = talk()
+    for arr in t["npc"].values():
+        for text in arr:
+            for v in BARK_VOICES: put(f"{v}|{text}", v, text, "bark")
+    for arr in t["seiko"].values():
+        for text in arr: put(f"Seiko|{text}", "Seiko", text, "talk")
     # the names bank: what the pieces are glued around (Tools/voice/names.json, written by the game's own data dump)
     np_ = os.path.join(ROOT, "Tools/voice/names.json")
     if os.path.exists(np_):

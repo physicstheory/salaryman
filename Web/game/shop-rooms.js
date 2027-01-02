@@ -720,6 +720,7 @@
     const px = player.pos.x - R.ox, pz = player.pos.z - R.oz; let plans = 2;
     if (R.clerkFig && !(typeof robbery === "object" && robbery && robbery.on)) { R.clerkT = (R.clerkT || 5) - dt; if (R.clerkT < 0 && /^(idle|browse|bow)$/.test(R.clerkFig.clip)) { R.clerkT = 3 + Math.random() * 6; pedPlay(R.clerkFig, R.line.length && Math.random() < 0.7 ? has(R.clerkFig, "browse") : "idle", 0.4); } }
     for (const w of R.folk) {
+      if (w.hold) { w.f.mixer.update(dt); continue; }   // talking to Seiko (talk.js)
       const far = Math.hypot(w.x - px, w.z - pz) > 9; w.acc = (w.acc || 0) + dt; if (far && w.acc < 0.05) continue; const step = w.acc; w.acc = 0;
       if (w.away > 0) { w.away -= step; if (w.away <= 0) { w.f.holder.visible = true; w.x = (Math.random() - 0.5) * 0.9; w.z = R.D / 2 + 0.9; w.seen = 0; w.path = [[w.x, R.D / 2 - 1.2]]; w.end = PI; w.mode = "in"; pedPlay(w.f, "walk", 0.1, w.sp / 1.4); } continue; }
       w.f.mixer.update(step);

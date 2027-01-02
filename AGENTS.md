@@ -23,6 +23,10 @@ Hyper-realistic world and hyper-realistic characters. No anime or toon assets. E
 
 The game's error engine (`Web/game/error-engine.js`, plus the "error engine" section of `Game/main.js`) shows codes like `SM-GPU-001-3FA2` with a Copy report button. When Duncan pastes one, look it up in `docs/ERROR_CODES.md` (where to look for each kind) and use the pasted report. Adding a code: add it to the `CODES` table in error-engine.js, then run `node Tools/qa/error-codes.mjs` to regenerate the doc (`--check` verifies it). Test: `node Game/tools/error-engine-test.cjs`.
 
+## Talking, eating, street food
+
+`Web/game/talk.js` (people answer: hold Z, then E talk, B bow, N disrespect, G offer food; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
+
 ## Stations
 
 `Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.

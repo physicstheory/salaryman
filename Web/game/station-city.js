@@ -440,6 +440,7 @@
     if (!R.folk) { begin(R); if (!R.folk) return; } for (let k = 0; k < 2 && R.todo.length; k++) { const q = R.todo.shift(); spawn(R, q[0], q[1]); }
     const inside = interior.active && interior.room === R, vx = (inside ? player.pos.x : camera.position.x) - R.ox, vz = (inside ? player.pos.z : camera.position.z) - R.oz, vy = inside ? R.curY || 0 : camera.position.y - interior.floorY - 2; R.here = hereIs(R); let plans = 2, moves = 1, turns = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); return a + d * k; };
     for (const w of R.folk) {
+      if (w.hold) { w.f.mixer.update(dt); continue; }   // talking to Seiko (talk.js)
       const dist = Math.hypot(w.x - vx, w.z - vz), dy = Math.abs(w.y - vy), seen = !w.gone && (dy < 3 ? dist < 62 : dy < 7.5 && dist < 30); if (w.f.holder.visible !== seen) w.f.holder.visible = seen;
       w.acc = (w.acc || 0) + dt; if (w.acc < (!seen ? 0.25 : dist > 24 ? 0.066 : dist > 11 ? 0.033 : 0)) continue; const st = w.acc; w.acc = 0; w.far = seen && dist < 45 ? 0 : (w.far || 0) + st; if (w.far > 2.5 && moves > 0 && !w.gone && !w.still) { moves--; if (bringNear(R, w)) continue; w.far = 1; } if (seen) w.f.mixer.update(st);
       if (w.sit || w.staff) { w.t -= st; if (w.t <= 0) { w.t = 4 + R.rnd() * 8; const a = w.sit ? (w.read ? ["sit"] : ["dine", "sit", "dine"]) : w.still ? ["idle", "folded", "browse"] : ["idle", "browse", "reach", "bow"]; if (seen) pedPlay(w.f, has(w.f, a[Math.floor(R.rnd() * a.length)], w.sit ? "sit" : "idle"), 0.5); } continue; }
