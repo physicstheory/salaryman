@@ -52,7 +52,7 @@ export class RainEngine {
     for (let i = 0; i < MAX_RAIN_LIGHTS; i++) { LP.push(new T.Vector4(0, -1e4, 0, 1)); LC.push(new T.Vector3()); LD.push(new T.Vector4(0, -1, 0, -2)); }
     // one uniform object shared by every rain material, so a frame's update is a handful of writes
     this.U = {
-      rOcc: S.rOcc, rOccInfo: S.rOccInfo, rOccOn: S.rOccOn,
+      rOcc: S.rOcc, rOccInfo: S.rOccInfo, rOccOn: S.rOccOn, rOccRes: S.rOccRes,
       rAmb: { value: new T.Vector3(0.2, 0.22, 0.25) }, rSun: { value: new T.Vector3() }, rSunDir: { value: new T.Vector3(0, 1, 0) },
       rFlash: { value: 0 }, rLP: { value: LP }, rLC: { value: LC }, rLD: { value: LD }, rLN: { value: 0 }, rDisplay: { value: 1 },
       uTime: { value: 0 }, uCenter: { value: new T.Vector3() }, uWind: { value: new T.Vector2() }, uWindOff: { value: new T.Vector2() },

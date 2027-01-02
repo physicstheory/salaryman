@@ -28,7 +28,7 @@ export function makeSplashes(T, count, shared) {
       uniform float uTime; uniform vec3 uCenter; uniform float uAmount; uniform float uR; uniform float uPix;
       uniform float uGround; uniform float uIntensity; uniform float uSplashK;
       attribute vec4 aSeed;
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         if (aSeed.w > uAmount) { ${COLLAPSE} return; }
         float period = 0.22 + aSeed.z * 0.5;
@@ -56,13 +56,14 @@ export function makeSplashes(T, count, shared) {
         float cover = s / max(s, sPix);
         s = max(s, sPix);
         vUv = position.xy * vec2(1.0, 1.4);
+        vPx = uPix * d / s;         // one pixel, in the card's own units
         vec3 wp = c + side * position.x * s + vec3(0.0, 1.0, 0.0) * position.y * s * 1.4;
         vA = uIntensity * cover * (1.0 - smoothstep(uR * 0.55, uR, d)) * smoothstep(0.3, 1.0, d);
         vCol = rDropLight(c + vec3(0.0, 0.05, 0.0), -toCam / max(d, 1e-4), 1.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
     fragmentShader: RAIN_COMMON + `
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         float ph = clamp(vPh, 0.0, 1.0);
         float x = abs(vUv.x), y = vUv.y;
@@ -72,11 +73,14 @@ export function makeSplashes(T, count, shared) {
         float rim = 0.25 + 0.55 * grow;
         float yy = clamp(y / max(hgt, 1e-3), 0.0, 1.0);
         float cupX = mix(rim * 0.55, rim, yy * yy);
-        float wall = smoothstep(0.07, 0.0, abs(x - cupX)) * step(y, hgt) * (0.25 + 0.75 * yy);
+        // A splash is a dozen pixels across from a few steps away. Lines thinner than a pixel came out as broken white dashes, so each
+        // is drawn at least a pixel and a half wide, and that much fainter.
+        float aw = max(vPx * 1.5, 0.001), wW = max(0.07, aw), wS = max(0.06, aw), wD = max(0.075, aw);
+        float wall = smoothstep(wW, 0.0, abs(x - cupX)) * (0.07 / wW) * step(y, hgt) * (0.25 + 0.75 * yy);
         // spikes along the rim that pinch off into droplets
-        float spikes = smoothstep(0.06, 0.0, abs(y - hgt)) * step(x, rim + 0.04) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId));
+        float spikes = smoothstep(wS, 0.0, abs(y - hgt)) * (0.06 / wS) * smoothstep(rim + 0.04 + aw, rim + 0.04, x) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId) * smoothstep(0.08, 0.03, vPx));
         // the flat spray sheet skimming outwards at the base
-        float base = smoothstep(0.06, 0.0, y) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
+        float base = smoothstep(wS, 0.0, y) * (0.06 / wS) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
         // secondary droplets thrown up and out on ballistic paths
         float drops = 0.0;
         for (int i = 0; i < 6; i++) {
@@ -85,7 +89,7 @@ export function makeSplashes(T, count, shared) {
           float spd = 0.6 + 0.6 * rHash(vId * 1.3 + fi * 7.1);
           vec2 dp = vec2(cos(ang) * spd * ph * 1.3, (1.7 * spd * ph - 1.9 * ph * ph) * 1.1 + 0.15 * ph);
           float dd = length(vUv - dp);
-          drops += smoothstep(0.075, 0.02, dd) * step(0.0, dp.y);
+          drops += smoothstep(wD, min(0.02, wD * 0.27), dd) * (0.075 * 0.075) / (wD * wD) * step(0.0, dp.y);
         }
         float a = (wall * 1.2 + spikes * 0.8 + base * 0.6 + drops * 1.4) * pow(1.0 - ph, 1.2) * vA;
         if (a < 0.003) discard;

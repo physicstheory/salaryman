@@ -10902,12 +10902,14 @@ function buildScene(w) {
       const m = city.moat;
       const outer = m.inner + m.width;
       const water = new THREE.Mesh(
-        new THREE.PlaneGeometry(outer * 2, outer * 2, 1, 1),
-        waterMaterial(Math.max(m.waterY, 0.12), 0x0a1f1a, 0x1a362b, 0.98, { env: 0.14, rough: 0.28, ring: { cx: m.centre[0], cz: m.centre[1], rot: -m.yaw * Math.PI / 180, inner: m.inner } })
+        new THREE.PlaneGeometry((outer - 6) * 2, (outer - 6) * 2, 1, 1),      // to the waterline on the outer wall, which leans (buildCastle); any further and it shows behind the wall, by the road
+        waterMaterial(Math.max(m.waterY, 0.12), 0x0a1f1a, 0x1a362b, 0.98, { env: 0.14, rough: 0.28, ring: { cx: m.centre[0], cz: m.centre[1], rot: m.yaw * Math.PI / 180, inner: m.inner } })
       );
       water.geometry.rotateX(-Math.PI / 2);
       water.position.set(m.centre[0], Math.max(m.waterY, 0.12), m.centre[1]);      // always over the sea's sheet, which runs under everything
-      water.rotation.y = -m.yaw * Math.PI / 180;
+      // the same way round as toRectLocal, which the moat was dug by: turned the other way, the sheet lay 34 degrees off its own moat and its
+      // corners flooded the low streets to the north and south of the palace to the shin
+      water.rotation.y = m.yaw * Math.PI / 180;
       root.add(water);
     }
   });
