@@ -93,6 +93,23 @@ const b = await ask(() => {
 });
 check(b.n && !b.through.length && b.edge > 30 && b.mid > 30, "the barriers hold a car at the edge and at the median", b);
 
+// ---- 6. the same with the game's own driving: a car steered off the road at speed, and one sent through each lane of a toll plaza
+const d = await ask(async () => {
+  setTitle(false); title.on = false; title.started = true; story.step = "free"; cut.active = false; setPaused(false); setMode("walk"); player.placed = true; window.present = () => {};
+  const L = HIGHWAYS.lines.find(l => l.key === "ring"), out = { held: 0, n: 0, lost: [], toll: [] }, S = world.cities[0].scramble.at, put = (x, z) => placeSeiko(new THREE.Vector3(x, world.surfaceY(x, z), z));
+  put(S[0] + 12, S[1] + 12); for (let i = 0; i < 60; i++) { clock += 1 / 30; updateTraffic(1 / 30, player.pos); }
+  const idx = LIVING.near.find(i => { const c = traffic.cars[i]; return c.live && c.at && !c.dispatch && /sedan|taxi|kei|hatch|coupe|wagon|suv/i.test(CAR_KINDS[c.kind].name); }) ?? LIVING.near.find(i => traffic.cars[i].live && traffic.cars[i].at); put(traffic.cars[idx].at.x + 2, traffic.cars[idx].at.z); enterCar(idx, true); const c = drive.car; if (!c) return { error: "no car" };
+  const set = (x, y, z, yaw, v) => { c.pos.set(x, y + 0.1, z); c.yaw = yaw; c.speed = v; if (c.vel) { if (c.vel.isVector2) c.vel.set(Math.sin(yaw) * v, Math.cos(yaw) * v); else if (c.vel.isVector3) c.vel.set(Math.sin(yaw) * v, 0, Math.cos(yaw) * v); } c._hwy = null; };
+  for (const i of [300, 900, 1500, 2200, 2800]) { let k = i; while (L.gap[0][k] || L.gap[1][k] || L.mid[k] || L.gap[0][k + 4] || L.mid[k + 4]) k++; const q = L.at(L.cum[k]); out.n++; const lf = [q.t[1], -q.t[0]], o = 9; set(q.x + lf[0] * o, q.y, q.z + lf[1] * o, Math.atan2(q.t[0] + lf[0] * 0.35, q.t[1] + lf[1] * 0.35), 26);
+    let far = 0; for (let s = 0; s < 50; s++) { tick(0.033); const u = HIGHWAYS.under(c.pos.x, c.pos.z, c.pos.y); far = Math.max(far, u ? Math.abs(u[2]) : 99); } if (far < L.hw) out.held++; else out.lost.push([k, +far.toFixed(1), c.pos.y - q.y]); }
+  const t = tolls.list[0]; wallet.toll = Object.assign(wallet.toll || {}, { active: true, bal: 20000 });
+  for (const l of t.lanes) { const along = l.dir !== undefined ? l.dir : 1, x0 = l.x; for (const way of [1, -1]) { const yw = Math.atan2(t.dir[0] * way, t.dir[1] * way), at = [t.x + t.dir[1] * x0 - t.dir[0] * 45 * way, t.z - t.dir[0] * x0 - t.dir[1] * 45 * way]; const u = HIGHWAYS.under(at[0], at[1], t.y); if (!u) continue; const tn = u[0].tan(u[1]), onLeft = u[2] * (tn[0] * t.dir[0] * way + tn[1] * t.dir[1] * way > 0 ? 1 : -1) < 0; if (!onLeft) continue;
+      t.paid = false; t.hold = 0; const b0 = wallet.toll.bal; set(at[0], t.y, at[1], yw, 11); let past = false; for (let s = 0; s < 420 && !past; s++) { c.speed = Math.max(c.speed, l.kind === "etc" ? 9 : 0); if (l.kind !== "etc" && t.paid) c.speed = Math.max(c.speed, 6); tick(0.033); past = ((c.pos.x - t.x) * t.dir[0] + (c.pos.z - t.z) * t.dir[1]) * way > 12; } out.toll.push([l.kind, way, past, b0 - wallet.toll.bal]); } }
+  leaveCar(); return out;
+});
+check(d.n && d.held === d.n, "a car steered off at ninety is turned back by the rail", d);
+check(d.toll && d.toll.length === 6 && d.toll.filter(t => t[0] === "etc").every(t => t[2] && t[3] > 0), "the toll plaza lets a car with a card through every fast lane, and charges it", d);
+
 console.log(bad ? bad + " failed" : "all passed");
 if (game) { fs.writeFileSync(path.join(DIR, "cmd.js"), "quit"); await wait(1500); game.kill(); }
 process.exit(bad ? 1 : 0);
