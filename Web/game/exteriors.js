@@ -73,6 +73,9 @@
   const seedOf = b => (Math.imul(Math.round(b.c[0] * 4), 73856093) ^ Math.imul(Math.round(b.c[1] * 4), 19349663)) >>> 0;
   const pick = (r, a) => a[Math.min(a.length - 1, Math.floor(r() * a.length))];
   const mul = (c, k) => c.map(v => Math.max(0, Math.min(1, v * k)));
+  // The massing stands on the land, and the pavement is laid over it, so this much of every ground floor is under the street. Left out, the first
+  // windows came down behind the shops' name boards and the doors were a metre too low.
+  const FOOT = 1.05;
   const NORMALS = [[0, 1], [0, -1], [1, 0], [-1, 0]];      // sides: 0 front +z, 1 back -z, 2 right +x, 3 left -x
 
   // the design of one building, kept on its box (b.ex)
@@ -97,8 +100,8 @@
     D.gclad = D.clad === STUCCO || D.clad === CONCRETE ? D.clad : STONE;
     D.gcol = r() < .25 ? mul(C.char, 1.15) : mul(C[pick(r, ["taupe", "grey", "sand", "pale", "beige"])], .9);
     D.ground = !plant && b.tier !== 2;
-    D.gh = D.ground ? Math.min(H, b.style === "shop" ? 3.9 : b.style === "flats" ? 3.3 : b.style === "glass" ? 5.6 : 4.4) : 0;
-    D.n = Math.max(0, Math.round((H - D.gh) / T.floor)); if (D.n === 0) D.gh = H;
+    D.gh = D.ground ? Math.min(H, FOOT + (b.style === "shop" ? 3.7 : b.style === "flats" ? 3.1 : b.style === "glass" ? 5.4 : 4.2)) : 0;
+    D.n = Math.max(0, Math.round((H - D.gh) / T.floor)); if (D.n === 1 && H - D.gh < 2.2) D.n = 0; if (D.n === 0) D.gh = H;
     D.fh = D.n ? (H - D.gh) / D.n : 1;
     D.ww = T.ww; D.wh = T.wh; D.sill = T.sill; D.mull = T.mull;
     if (T.ww < 1) D.ww = Math.max(.4, Math.min(.9, T.ww + (r() - .5) * .14));
@@ -143,7 +146,10 @@
           const top = hit(b.c[0] + lx * c + lz * s, b.c[1] - lx * s + lz * c, b);
           if (top > b.y + b.h * .55) near++; else if (top > b.y + 1) low++;
         }
-        return near >= 3 ? 0 : near + low >= 2 ? 2 : 1;
+        if (near >= 3) return 0;
+        // the next building comes across one end of this wall: a window there would be cut in two, so the wall is blank
+        for (let i = 0; i < 12; i++) { const u = ((i + .5) / 12 - .5) * len, lx = n[0] ? n[0] * (off + .12) : u, lz = n[0] ? u : n[1] * (off + .12); if (hit(b.c[0] + lx * c + lz * s, b.c[1] - lx * s + lz * c, b) > b.y + 5) return 0; }
+        return near + low >= 2 ? 2 : 1;
       });
       if (b.exOpen.every(v => v !== 1)) { const k = b.exOpen.indexOf(2); if (k >= 0) b.exOpen[k] = 1; }
       b.ex = null; EX.design(b);
@@ -242,7 +248,7 @@ vec3 exAge(vec3 col, vec2 p, float drop, float seed) {
   #endif`;
 
   function dress(m, vertHead, vertBody, body, key) {
-    m.defines = Object.assign(m.defines || {}, { CLAY_OFF: "" });
+    m.defines = Object.assign(m.defines || {}, { CLAY_OFF: "", EX_FOOT: FOOT.toFixed(2) });
     try { if (!gfx.high || (window.GPU_GUARD && GPU_GUARD.legacy)) m.defines.EX_LITE = ""; } catch (e) { /* full */ }
     m.onBeforeCompile = sh => {
       Object.assign(sh.uniforms, U, { exRooms: { value: rooms("work") }, exHomes: { value: rooms("home") } });
@@ -343,22 +349,23 @@ vec3 exInside(vec2 l, vec2 wm, vec3 id, float home, float px, float sun) {
 }`, main: `
   exGlass = 0.; exCoat = .05; exEmit = vec3(0.); exTilt = vec2(0.);
   {
-    highp vec2 p = vExUv; vec2 w = max(fwidth(p), vec2(1e-4)); w = min(w, vec2(60.)); float px = max(w.x, w.y);
+    highp vec2 p = vExUv, pa = p; vec2 w = max(fwidth(p), vec2(1e-4)); w = min(w, vec2(60.)); float px = max(w.x, w.y);
     float L = vExS.x, H = vExS.y, state = vExS.z, n = vExA.x, gh = vExA.y, fh = vExA.z, seed = fract(vExA.w), mull = floor(vExA.w), kind = vExK.w;
     float nb = vExB.x, ww = vExB.y, wh = vExB.z, sill = vExB.w, bw = L / nb, home = step(1.5, kind) * step(kind, 2.5);
     bool ground = p.y < gh, blank = state < .5 || kind > 2.5;
+    float foot = gh > 0. ? EX_FOOT : 0.; pa.y -= foot;                 // (pa: height over the pavement, which the ground floor starts below)
     vec3 sl = vec3(0.); float sunny = .5;                              // the sun in the wall's frame: along, up, out
   #if defined(STANDARD) && NUM_DIR_LIGHTS > 0
     { vec3 s = inverseTransformDirection(directionalLights[0].direction, viewMatrix); sl = vec3(dot(s, vExT), s.y, dot(s, vExN)); sunny = smoothstep(0., .12, sl.z) * clamp(directionalLights[0].color.g, 0., 1.); }
   #endif
     vec3 col; float drop = H - p.y;
-    if (blank) { col = exClad(vExK.y, p, w, vExParty, seed); if (kind < 2.5) col = exAge(col, p, drop, seed); }
+    if (blank) { col = exClad(vExK.y, p, w, vExParty, seed); if (kind < 2.5) col = exAge(col, pa, drop, seed); }
     else {
       // the opening this pixel is in: x0..x1 of its bay, y0..y1 of its storey, in metres from the bay's left and the storey's foot
       float y = ground ? p.y : p.y - gh, sh = ground ? gh : fh, j = ground ? -1. : floor(y / fh); if (!ground) y -= j * fh;
       float bx = p.x / bw + .5 * nb, k = floor(bx), lx = (bx - k) * bw;
       float x0 = .5 * (1. - ww) * bw, x1 = bw - x0, y0 = sill * sh, y1 = (sill + wh) * sh, mu = mull, proud = .2;
-      if (ground) { x0 = min(.22, .1 * bw); x1 = bw - x0; y0 = home > .5 ? .9 : .12; y1 = gh - (home > .5 ? .9 : .75); mu = max(1., floor(bw / 1.5 + .5)); if (home > .5) { x0 = .22 * bw; x1 = .78 * bw; } }
+      if (ground) { x0 = min(.22, .1 * bw); x1 = bw - x0; y0 = foot + (home > .5 ? .9 : .12); y1 = min(gh - (home > .5 ? .9 : .75), foot + 4.9); mu = max(1., floor(bw / 1.5 + .5)); if (home > .5) { x0 = .22 * bw; x1 = .78 * bw; } }
       if (ground && home > .5 && exH1(vec2(k, vExS.w) + seed * 61.) < .42) y1 = y0;          // a bin store, a meter room, the back of the lobby: no window
       if (state > 1.5) { x0 = .36 * bw; x1 = .64 * bw; y0 = .36 * sh; y1 = .68 * sh; mu = 1.; if (ground) y1 = y0; }      // a few small windows over the neighbour's roof
       vec2 o = vec2(x1 - x0, y1 - y0);
@@ -372,7 +379,7 @@ vec3 exInside(vec2 l, vec2 wm, vec3 id, float home, float px, float sun) {
         col = vExWall * vec3(.34, .38, .42) * (1. + (exH1(vec2(k, j) + seed * 9.) - .5) * .12); exBump = vec2(0.); exRough = .16; exGlass = .75; exCoat = .09;
       } else {
         col = exClad(wid, p, w, wc, seed);
-        col = exAge(col, p, ground ? 9. : min(drop, cx > .2 && y < y0 ? y0 - y + .25 : 9.), seed);
+        col = exAge(col, pa, ground ? 9. : min(drop, cx > .2 && y < y0 ? y0 - y + .25 : 9.), seed);
       }
       // flats: the balcony's front, when nothing is built in front of it
       float band = 0.;
@@ -387,7 +394,7 @@ vec3 exInside(vec2 l, vec2 wm, vec3 id, float home, float px, float sun) {
         if (ww > .99 && !ground && state < 1.5) edge = min(q.y, o.y - q.y);
         float bars = exPu(q.x / o.x * mu + .5, .5 - .5 * t * mu / o.x, .5 + .5 * t * mu / o.x, w.x * mu / o.x);
         float fr = clamp(max(bars, 1. - smoothstep(t - .5 * px, t + .5 * px, edge) * step(px, o.y * .5)), 0., 1.);
-        if (ground && home < .5) fr = max(fr, smoothstep(.04 + w.y, .04, abs(y - 2.45)));
+        if (ground && home < .5) fr = max(fr, smoothstep(.04 + w.y, .04, abs(y - foot - 2.45)));
         fr = mix(fr, 2. * t / o.x * mu, smoothstep(.3, .8, px));
         // the reveal's shadow: the head and the jamb stand proud of the glass and the sun comes past them
         float sun = sunny;
@@ -453,7 +460,7 @@ varying highp vec2 vExUv; varying highp vec3 vExW; flat varying vec3 vExT; flat 
     highp vec2 p = vExUv; vec2 w = max(fwidth(p), vec2(1e-4)); float id = mod(vExK.x, 16.);
     if (id > 14.5) { diffuseColor.rgb = vExC; exRough = .42; exBump = vec2(0.); }                              // a frame, a rail, a fin
     else if (id > 13.5) { diffuseColor.rgb = vExC * .25; exRough = .12; exBump = vec2(0.); exGlass = 1.; exCoat = .08; }  // the glass front of a balcony
-    else { diffuseColor.rgb = exAge(exClad(id, p, w, vExC, vExK.y), p, 9., vExK.y); }
+    else { diffuseColor.rgb = exAge(exClad(id, p, w, vExC, vExK.y), p - vec2(0., EX_FOOT), 9., vExK.y); }
   }` };
   const PLAIN = 15, GLASSY = 14;
   let nearMat = null, nearHigh = null, boxGeo = null;
@@ -493,11 +500,17 @@ varying highp vec2 vExUv; varying highp vec3 vExW; flat varying vec3 vExT; flat 
     const d = EX.design(b), W = b.size[0], D = b.size[1], H = b.h, B = { b: [], c: [] }, r = rng(seedOf(b) ^ 0x5bd1e995), P = d.proud, lean = low();
     const box = (x, y, z, sx, sy, sz, c, id) => { B.b.push(x, y, z, Math.abs(sx), Math.abs(sy), Math.abs(sz)); B.c.push(c[0], c[1], c[2], id); };
     // on a side: u along it, y up, from d0 to d1 out of the face
-    const put = (s, u, y, wide, tall, d0, d1, c, id) => {
+    const lay = (s, u, y, wide, tall, d0, d1, c, id) => {
       const n = NORMALS[s], off = (n[0] ? W : D) / 2 + (d0 + d1) / 2, dn = d1 - d0;
       if (n[0]) box(n[0] * off, y, u, dn, tall, wide, c, id); else box(u, y, n[1] * off, wide, tall, dn, c, id);
     };
-    const { n, gh, fh, wall, clad, trim, frame } = d, floorY = j => gh + j * fh;
+    const { n, gh, fh, wall, clad, trim, frame } = d, floorY = j => gh + j * fh, foot = d.ground ? FOOT : 0;
+    // along a side a piece ends at the corner: with the relief of the side round it, or flush where that one is built against next door
+    const ends = [0, 1, 2, 3].map(s => (s < 2 ? [3, 2] : [1, 0]).map(k => d.open[k] ? P + .05 : .03));
+    const put = (s, u, y, wide, tall, d0, d1, c, id) => {
+      const L = (s < 2 ? W : D) / 2, a = Math.max(u - wide / 2, -L - ends[s][0]), z = Math.min(u + wide / 2, L + ends[s][1]);
+      if (z - a > .01) lay(s, (a + z) / 2, y, z - a, tall, d0, d1, c, id);
+    };
     for (let s = 0; s < 4; s++) {
       const st = d.open[s], len = s < 2 ? W : D, nb = s < 2 ? d.nW : d.nD, bw = len / nb, at = k => -len / 2 + k * bw;
       // the parapet and its metal cap, all round
@@ -507,9 +520,9 @@ varying highp vec2 vExUv; varying highp vec3 vExW; flat varying vec3 vExT; flat 
       // the ground floor: a stone pier at every bay, a beam over the glass
       if (d.ground && b.style !== "shop" && !b.shopRef) {
         for (let k = 0; k <= nb; k += d.kind === 1 ? 3 : 1) put(s, at(k), gh / 2, d.kind === 1 ? .5 : Math.min(.62, bw * .2), gh, -.05, Math.max(.12, P * .8), d.gcol, d.gclad);
-        put(s, 0, gh - .3, len + .2, .55, -.05, P + .04, d.gcol, d.gclad); put(s, 0, .14, len + .1, .28, -.05, .1, mul(d.gcol, .7), STONE);
+        put(s, 0, gh - .3, len + .2, .55, -.05, P + .04, d.gcol, d.gclad); put(s, 0, foot / 2 + .14, len + .1, foot + .28, -.05, .1, mul(d.gcol, .7), STONE);
         if (s === d.front) {                                            // the way in, under a canopy (held from above: posts would stand in the lane)
-          const cw = Math.min(5.2, len * .5), cy = Math.min(gh - .7, 3.1), u = at(Math.floor(nb / 2)) + bw / 2;
+          const cw = Math.min(5.2, len * .5), cy = Math.min(gh - .7, foot + 3.1), u = at(Math.floor(nb / 2)) + bw / 2;
           put(s, u, cy, cw, .16, 0, 1.1, mul(frame, 1.05), PLAIN); put(s, u, cy - .09, cw - .3, .02, .1, 1.0, [.95, .92, .84], PLAIN);
         }
       }
@@ -533,13 +546,13 @@ varying highp vec2 vExUv; varying highp vec3 vExW; flat varying vec3 vExT; flat 
           else { put(s, 0, y + .50, lw, 1.0, deep - .12, deep, trim, clad === STUCCO ? STUCCO : d.T.id === "danchi" ? CONCRETE : clad); put(s, 0, y + 1.06, lw, .05, deep - .1, deep - .03, frame, PLAIN); }
           for (const q of [-1, 1]) put(s, q * (lw / 2 - .05), y + .5, .1, 1.05, .1, deep, trim, STUCCO);
           for (let k = 0; k < nb; k += unit) {
-            const u = at(k), m = r();
+            const u = at(k), m = r(), full = k + unit <= nb;          // (an odd bay at the end is half a home: no room for a pole)
             if (k) put(s, u, y + 1.1, .05, 2.1, P, deep - .14, [.82, .83, .80], PLAIN);          // the screen between two homes
             if (lean) continue;
             if (m < .75) put(s, u + .62, y + .38, .78, .56, P + .1, P + .4, [.86, .87, .85], PLAIN);           // the outdoor unit
-            if (m > .3) { put(s, u + bw, y + 1.62, bw * 1.5, .03, deep - .5, deep - .47, [.75, .76, .77], PLAIN);           // the laundry pole, and the day's washing
+            if (full && m > .3) { put(s, u + bw, y + 1.62, bw * 1.5, .03, deep - .5, deep - .47, [.75, .76, .77], PLAIN);           // the laundry pole, and the day's washing
               if (m > .62) for (let q = 0; q < 4; q++) if (r() < .7) put(s, u + bw * .5 + q * .55, y + 1.32, .42, .56 + r() * .2, deep - .5, deep - .47, pick(r, [[.92, .92, .9], [.55, .66, .78], [.84, .60, .58], [.35, .38, .46], [.93, .88, .72]]), STUCCO); }
-            if (m > .2 && m < .3) put(s, u + bw, y + .78, 1.4, .8, deep - .02, deep + .1, pick(r, [[.90, .84, .86], [.84, .89, .93], [.94, .92, .84]]), STUCCO);      // a futon airing over the front
+            if (full && m > .2 && m < .3) put(s, u + bw, y + .78, 1.4, .8, deep - .02, deep + .1, pick(r, [[.90, .84, .86], [.84, .89, .93], [.94, .92, .84]]), STUCCO);      // a futon airing over the front
           }
         }
         continue;

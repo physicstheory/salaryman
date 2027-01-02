@@ -26,6 +26,11 @@ const res = await page.evaluate(async () => {
   for (const q of boxes) { const d = q.ex; ok(Math.abs(d.gh + d.n * d.fh - q.h) < .01, "storeys do not add up to the height"); ok(d.n === 0 || (d.fh > 2 && d.fh < 6.2), d.id + ": a storey of " + d.fh.toFixed(1) + " m"); ok(q.exOpen[d.front] === 1, "the front door faces a wall"); ok(d.sill + d.wh <= 1, "a window taller than its storey"); }
   const first = JSON.stringify(boxes[3].ex); boxes[3].ex = null; ok(JSON.stringify(EXTERIORS.design(boxes[3])) === first, "a building's design should not change");
   ok(new Set(boxes.map(q => q.ex.wall.join())).size > 20, "the walls are all one colour");
+  // nothing of the built half may reach past a corner into next door, or leave a first window lower than a shop's name board (4.3 m over the street)
+  for (const q of boxes) { const d = q.ex, m = EXTERIORS.build(q).children[0]; if (!m) continue; const o = m.geometry.attributes.iOff.array, z = m.geometry.attributes.iSize.array, side = [[2, 3], [0, 1]];
+    for (let i = 0; i < o.length; i += 3) { const ax = Math.abs(o[i]) + z[i] / 2 - q.size[0] / 2, az = Math.abs(o[i + 2]) + z[i + 2] / 2 - q.size[1] / 2; if (Math.min(ax, az) > d.proud + .08) { ok(false, d.id + ": a piece sticks out past the corner"); break; }
+      if (d.open[2] === 0 && o[i] + z[i] / 2 - q.size[0] / 2 > .1 || d.open[3] === 0 && -o[i] + z[i] / 2 - q.size[0] / 2 > .1) { ok(false, d.id + ": a piece reaches into the building next door"); break; } }
+    if (q.style === "shop" && d.n) ok(d.gh + d.sill * d.fh > 1.05 + 4.2, d.id + ": the first windows are behind the shop's sign"); }
   const S = new T.Scene(); S.background = new T.Color(0x8fb4d8); S.fog = new T.Fog(0x8fb4d8, 200, 2000);
   const sun = new T.DirectionalLight(0xfff2dd, 1); sun.position.set(-50, 80, 90); S.add(sun, new T.HemisphereLight(0xa8c6e0, 0x6b665b, .5)); R.outputEncoding = T.sRGBEncoding;
   const env = new T.Scene(); env.background = new T.Color(0x9fc0e0); const sky = new T.PMREMGenerator(R).fromScene(env).texture;

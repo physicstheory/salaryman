@@ -113,11 +113,25 @@
   F.zoom = function (d) { gameSet.camZoom = clamp((gameSet.camZoom || 1) * (d > 0 ? 1.1 : 0.91), 0.7, 1.6); clearTimeout(F.zoomT); F.zoomT = setTimeout(saveSettings, 800); };
 
   // ---- the camera that follows ------------------------------------------------------------------------------------------------------------
-  const rig = { last: new V3(1e9, 0, 0), at: new V3(1e9, 0, 0), lag: new V3(), off: new V3(), dist: 0, bob: 0, bobV: 0 };
-  const _dir = new V3(), _piv = new V3(), _out = new V3(), _tgt = new V3();
+  const rig = { last: new V3(1e9, 0, 0), at: new V3(1e9, 0, 0), lag: new V3(), off: new V3(), dist: 0, swing: 0, side: 0, bob: 0, bobV: 0 };
+  const _dir = new V3(), _way = new V3(), _piv = new V3(), _out = new V3(), _tgt = new V3();
   // The trail behind something moving at v: worked out exactly, so it is the same length at every frame rate.
   const trail = (lag, v, tau, dt) => { const e = Math.exp(-dt / tau); return lag * e - v * tau * (1 - e); };
   F.near = function (v) { if (Math.abs(camera.near - v) > v * 0.06) { camera.near = v; camera.updateProjectionMatrix(); } };
+  // What is nearer than the near plane is not drawn. Walking along a shop that plane cut through the windows beside him and showed the inside
+  // of the building, so it comes in until all of it (its corners, edges and middle) is clear of every wall and shopfront.
+  const _c = new V3(), _r = new V3(), _u = new V3(), _f = new V3();
+  F.clearNear = function (n) {
+    if (typeof wallAt !== "function") return n;
+    camera.updateMatrixWorld(); camera.matrixWorld.extractBasis(_r, _u, _f);
+    const ty = Math.tan(camera.fov * Math.PI / 360), tx = ty * camera.aspect, o = camera.position;
+    for (; n > 0.13; n *= 0.7) {
+      let hit = false;
+      for (let i = -1; i <= 1 && !hit; i++) for (let j = -1; j <= 1 && !hit; j++) { _c.copy(o).addScaledVector(_f, -n).addScaledVector(_r, i * tx * n).addScaledVector(_u, j * ty * n); hit = wallAt(_c.x, _c.z, 0.03, _c.y); }
+      if (!hit) return n;
+    }
+    return 0.12;
+  };
   // tgt: what to look at; o: dist, tau (trail seconds), maxTrail, side (over the right shoulder), minDist, refY (which deck it stands on)
   F.follow = function (dt, tgt, o) {
     dt = Math.max(dt, 1e-4);
@@ -134,11 +148,26 @@
     rig.bobV += (-rig.bob * 190 - rig.bobV * 20) * Math.min(dt, 0.033); rig.bob += rig.bobV * Math.min(dt, 0.033);
     _dir.set(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
     _piv.copy(tgt).add(rig.lag); _piv.y += rig.bob;
-    _piv.x += Math.cos(yaw) * (o.side || 0); _piv.z -= Math.sin(yaw) * (o.side || 0);
-    const free = Math.max(o.minDist || 0, cameraReach(_piv, _dir, o.dist));
+    // over the right shoulder, unless a wall is there: then straight behind him, or over the left
+    const px = _piv.x, pz = _piv.z, over = s => { _piv.x = px + Math.cos(yaw) * s; _piv.z = pz - Math.sin(yaw) * s; }; let side = o.side || 0;
+    if (side && !interior.active) for (const s of [side, side * 0.4, -side * 0.4, -side]) { over(s); if (!wallAt(_piv.x, _piv.z, 0.28, _piv.y)) { side = s; break; } }
+    rig.side = cutTo || interior.active ? side : rig.side + (side - rig.side) * expo(0.1, dt); over(rig.side);
+    // Beside a wall it swings out round him, as little as it takes, rather than squeezing in between him and the glass.
+    _way.copy(_dir);
+    if (!interior.active && o.dist > 2.6) {
+      const at = a => _way.set(_dir.x * Math.cos(a) + _dir.z * Math.sin(a), _dir.y, _dir.z * Math.cos(a) - _dir.x * Math.sin(a)), get = a => cameraReach(_piv, at(a), o.dist);
+      let want = 0, most = get(0) + 0.3;
+      if (most < o.dist * 0.9) for (const a of [0.14, 0.28, 0.45, 0.65]) { const l = get(a), r = get(-a); if (Math.max(l, r) > most) { most = Math.max(l, r); want = l > r ? a : -a; } if (most > o.dist * 0.85) break; }
+      rig.swing = cutTo ? want : rig.swing + (want - rig.swing) * expo(0.16, dt);
+      at(Math.abs(rig.swing) < 0.002 ? 0 : rig.swing);
+    } else rig.swing = 0;
+    // Backed against a wall there is no room behind him: the camera comes in as far as the wall lets it and rises to look over him, where it
+    // used to keep its distance and go through the wall.
+    const free = interior.active ? Math.max(o.minDist || 0, cameraReach(_piv, _way, o.dist)) : Math.max(0.3, cameraReach(_piv, _way, o.dist)), room = o.minDist || 1.1;
     // in off a wall at once, or the camera is inside it while it eases; back out gently
     rig.dist = !rig.dist || free < rig.dist ? free : rig.dist + (free - rig.dist) * expo(0.28, dt);
-    _out.copy(_piv).addScaledVector(_dir, -rig.dist);
+    _out.copy(_piv).addScaledVector(_way, -rig.dist);
+    if (!interior.active && rig.dist < room) { const y = _out.y; for (let up = (room - rig.dist) * 0.55; up > 0.05; up *= 0.6) { _out.y = y + up; if (!wallAt(_out.x, _out.z, 0.15, _out.y)) break; _out.y = y; } }
     const ground = world.surfaceY(clamp(_out.x, 0, WORLD_X), clamp(_out.z, 0, WORLD_Z), o.refY);
     if (interior.active) { _out.y = Math.min(_out.y, interior.floorY + ((interior.room && interior.room.curY) || 0) + 3.1); interiorClampCam(_out); }
     else _out.y = Math.max(_out.y, ground + 0.5);
@@ -148,7 +177,7 @@
     camPos.copy(_out).add(rig.off); rig.last.copy(camPos);
     camera.position.copy(camPos);
     camera.lookAt(_tgt.copy(camPos).add(_dir).addScaledVector(rig.off, -1 / Math.max(1, rig.dist)));
-    if (!interior.active) F.near(clamp(rig.dist * 0.35, 0.45, 2));
+    if (!interior.active) F.near(F.clearNear(clamp(rig.dist * 0.35, 0.2, 2)));
     return rig.dist;
   };
   F.dip = v => { rig.bobV -= v; };
