@@ -309,6 +309,7 @@
         if (!interiorSupports(s)) return;
         const kind = s.station ? "station" : s.mall ? "mall" : s.plaza ? "plaza" : s.brand;
         const key = WHOLE ? (s.brand === "airport" ? "airport:" + (s.ap ? s.ap.code : "x") + ":" + (s.term || 1) : kind + ":" + (s.station || s.mall || s.plaza ? s.name || s.door.join(",") : s.city || "local")) : kind;
+        if (s.ap && s.ap.big && s.term > 1 && window.AirportCity && AirportCity.ready) return;   // (the other terminals are as big as a station each: built when you go in)
         if ((WHOLE || s.brand !== "airport") && !seen[key]) { seen[key] = 1; list.push(s); }
       });
       let built = 0, failed = [];
@@ -318,7 +319,7 @@
         try {
           const levels = interiorLevels(s);
           if (levels) { for (let f = 0; f < levels.floors.length; f++) { hide(levels.make(f)); await ctx.slice(); } }
-          else { const room = interiorRoom(s); hide(room); if (s.brand === "airport" && room && typeof airAirside === "function") hide(airAirside(room)); }
+          else { const room = interiorRoom(s); hide(room); if (s.brand === "airport" && room && !room.airCity && typeof airAirside === "function") hide(airAirside(room)); }
         }
         catch (e) { failed.push(s.brand); }
         ctx.progress((i + 1) / list.length);

@@ -4854,7 +4854,7 @@ function planAirports(world) {
   const nearHwy = (x, z) => hwy.has(Math.floor(x / 200) + "," + Math.floor(z / 200));
   AIRPORT_SPECS.forEach(sp => {
     const city = world.cities.find(c => c.name === sp.near) || world.cities[0], cc = city.centre;
-    const big = !!sp.big, sx0 = sp.len + 260, sz0 = big ? 560 : 400;           // the site, in the airport's frame: x from -sx0/2 to sx0/2, z from -90 to 470
+    const big = !!sp.big, sx0 = sp.len + 260, sz0 = big ? 760 : 400, szFind = big ? 560 : 400;   // the site, in the airport's frame: x from -sx0/2 to sx0/2, z from -90 to sz0 - 90. The big one is searched for at its old depth, so no airfield moves; the rest is reclaimed from the bay
     let best = null, fallback = null; const why = { tries: 0, water: 0, city: 0, hwy: 0, other: 0, rough: 0 };
     // look for the flattest site; if the island has none that flat, accept a rougher one in steps (the grading below evens it out)
     for (const limit of (big ? [8, 16, 28, 45] : [16, 28, 50, 80])) {
@@ -4866,7 +4866,7 @@ function planAirports(world) {
           why.tries++;
           const yaw = ang + rng() * 10;
           let lo = 1e9, hi = -1e9, sum = 0, n = 0, bad = "";
-          for (let lx = -sx0 / 2; lx <= sx0 / 2 && !bad; lx += 120) for (let lz = -90; lz <= sz0 - 90; lz += 120) {
+          for (let lx = -sx0 / 2; lx <= sx0 / 2 && !bad; lx += 120) for (let lz = -90; lz <= szFind - 90; lz += 120) {
             const p = fromRectLocal(lx, lz, cx, cz, yaw), h0 = world.sampleHeight(p[0], p[1]), h = big ? Math.max(0, h0) : h0;   // the big one may be built out into the bay, on reclaimed land
             if (!big && h < 1.6) { bad = "water"; break; }
             if (inCity(p[0], p[1], 200)) { bad = "city"; break; }
@@ -4895,6 +4895,9 @@ function planAirports(world) {
       const i = gz * GRID_X + gx, k = dd <= 0 ? 1 : 1 - (dd / feather), s = k * k * (3 - 2 * k);
       H[i] = H[i] * (1 - s) + y * s;
     }
+    // The international airport looks at the mainland: the same rectangle turned round, so that its terminals, its car parks and its road are on
+    // the side of the coastal expressway and the runway is out towards the open sea, as at Haneda.
+    if (big) { const c = fromRectLocal(0, sz0 - 180, best.cx, best.cz, best.yaw); best.cx = c[0]; best.cz = c[1]; best.yaw = (best.yaw + 180) % 360; }
     list.push({ name: sp.name, code: sp.code, len: sp.len, wid: sp.wid, big: big, cx: best.cx, cz: best.cz, yaw: best.yaw, y: y, sx: sx0, sz: sz0, spread: best.spread });
   });
   // An airfield is called after the town it is actually beside. The sites are wherever the island had flat ground, which put "Mizuho Airstrip" at
@@ -40389,7 +40392,7 @@ function airSecurity(room) {
   if (!airTicketOk()) { say("Security: “Boarding pass, please.” You need a ticket for a flight from here. Buy one at the office or on Expedio.", 5); return; }
   if (room.letter && air.ticket.gate && air.ticket.gate[0] !== room.letter) { const tn = "ABC".indexOf(air.ticket.gate[0]) + 1; say("Security: “Your gate is " + air.ticket.gate + ", in Terminal " + tn + ". This is Terminal " + (room.term || 1) + ".”", 6); return; }
   if (baton) { try { if (bag.gear) bag.gear.baton = 0; if (bag.counts) bag.counts.baton = 0; } catch (e) { /* none */ } }
-  airGoto(airAirside(room), { x: -24, z: 4 }, Math.PI / 2, baton ? "The X-ray finds a baton in your bag. It is kept, and noted. Airside: your gate is " + air.ticket.gate + "." : "Through security. Airside: your gate is " + air.ticket.gate + ".");
+  const airS = airAirside(room); airGoto(airS, airS.entryAt || { x: -24, z: 4 }, airS.entryAt ? Math.PI : Math.PI / 2, baton ? "The X-ray finds a baton in your bag. It is kept, and noted. Airside: your gate is " + air.ticket.gate + "." : "Through security. Airside: your gate is " + air.ticket.gate + ".");
 }
 function airGate(room, gate) {
   if (!airTicketOk()) { say("You need a boarding pass for a flight from here.", 3.5); return; }
@@ -43896,7 +43899,7 @@ function interiorSpotAct(sp) {
   if (sp.act === "kiosk") { player.speed = 0; interior.prompt.classList.remove("on"); expedioOpen("app", air.at); return; }
   if (sp.act === "security") { sp.cool = clock + 4; player.speed = 0; interior.prompt.classList.remove("on"); airSecurity(interior.room); return; }
   if (sp.act === "gate") { sp.cool = clock + 4; player.speed = 0; interior.prompt.classList.remove("on"); airGate(interior.room, sp.gate); return; }
-  if (sp.act === "landside") { sp.cool = clock + 4; airGoto(interior.room.land, { x: 19, z: 4 }, -Math.PI / 2, "Back in the hall. The security lanes are behind you."); return; }
+  if (sp.act === "landside") { sp.cool = clock + 4; const back = interior.room.land.backAt; airGoto(interior.room.land, back || { x: 19, z: 4 }, back ? 0 : -Math.PI / 2, "Back in the hall. The security lanes are behind you."); return; }
   if (sp.act === "plane_seat") { sp.cool = clock + 4; if (!air.ticket) { say("This is not your flight.", 3); return; } player.speed = 0; interior.prompt.classList.remove("on"); ifeStart(air.ticket.from, air.ticket.to); return; }
   if (sp.act === "sit") { interiorSit(sp); return; }
   if (sp.act === "police") { interior.modal = { kind: "desk", sel: 0 }; player.speed = 0; interior.prompt.classList.remove("on"); interiorModalDraw(); return; }
