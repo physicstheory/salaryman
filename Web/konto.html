@@ -4777,7 +4777,28 @@ function streetPen(wd, x, z, noFoot) {
   return Math.max(ext(k0) - Math.abs(l[0] - k0 * wd.sx), ext(k1) - Math.abs(l[1] - k1 * wd.sz));
 }
 // Is a street tree at (x, z), planted on the verge of `own`, actually standing in another road: a crossing arterial, or the scramble?
+// Is (x, z) under a viaduct or a ramp with less than `room` metres over the ground? A street tree there grew up through the deck.
+function underDeck(x, z, room) {
+  if (world._decksN !== world.cities.length || !world._decks) {
+    world._decksN = world.cities.length;
+    world._decks = world.cities.reduce((a, c) => a.concat(c.roads, c.rails || []), []).filter(p => p.elevated && p.pts);
+  }
+  let g = null;
+  for (const r of world._decks) {
+    const P = r.pts, n = P.length, hw = (r.halfWidth || 5) + 3;       // and the crown beside it
+    for (let i = 0; i < (r.loop ? n : n - 1); i++) {
+      const a = P[i], b = P[(i + 1) % n];
+      if (Math.min(a[0], b[0]) - hw > x || Math.max(a[0], b[0]) + hw < x || Math.min(a[2], b[2]) - hw > z || Math.max(a[2], b[2]) + hw < z) continue;
+      const dx = b[0] - a[0], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (z - a[2]) * dz) / (dx * dx + dz * dz || 1), 0, 1);
+      if (Math.hypot(a[0] + dx * t - x, a[2] + dz * t - z) > hw) continue;
+      if (g === null) g = world.sampleHeight(x, z);
+      if (a[1] + (b[1] - a[1]) * t - 1.4 - g < room) return true;
+    }
+  }
+  return false;
+}
 function streetTreeOnRoad(city, own, x, z) {
+  if (underDeck(x, z, 16)) return true;
   // every town's roads, not just this one's: where two towns meet, one's verge can be the other's carriageway
   for (const c of world.cities) { const sc = c.scramble; if (sc && Math.hypot(x - sc.at[0], z - sc.at[1]) < (sc.radius || 24) + 8) return true; }
   const all = (world._allRoadsN === world.cities.length && world._allRoads) || (world._allRoadsN = world.cities.length, world._allRoads = world.cities.reduce((a, c) => a.concat(c.roads), []));
@@ -14711,6 +14732,48 @@ function streamFrame() {
   STREAM.tick = (STREAM.tick || 0) + 1;
   if (STREAM.tick % 30 === 0) realCarLotTick();
   if (STREAM.tick % 2 === 0) detailTick();
+  farSmallTick();
+}
+// Small things a long way off. An airport five kilometres away was 1,200 draws a frame, and a shed or a parked plane another twenty each, all of it
+// a few pixels wide. Each thing standing in the world is measured once, and one that would be under about a dozen pixels across is left out until
+// you come nearer (a narrow lens brings it back). It is done with the meshes' layers, so whatever else shows and hides them is not disturbed.
+const FAR_SMALL = { i: 0, size: new WeakMap(), gone: new Set(), mask: new WeakMap(), on: !/[?&]farsmall=0/.test(location.search) };
+function farSmallSize(o) {                  // how far it reaches from its own origin; Infinity for what cannot be measured this way
+  let ok = !o.isLight && !o.isSprite;
+  o.traverse(k => { if (k.isInstancedMesh || k.isSkinnedMesh || k.isLight || k.isSprite || k.frustumCulled === false || (k.geometry && k.geometry.isInstancedBufferGeometry)) ok = false; });
+  if (!ok) return Infinity;
+  const b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return Infinity;
+  const q = b.getBoundingSphere(new THREE.Sphere()), e = o.matrixWorld.elements;
+  return Math.hypot(q.center.x - e[12], q.center.y - e[13], q.center.z - e[14]) + q.radius;
+}
+function farSmallShow(o, on) {
+  o.traverse(k => {
+    if (!k.isMesh) return;
+    if (!on) { if (!FAR_SMALL.mask.has(k)) { FAR_SMALL.mask.set(k, k.layers.mask); k.layers.mask = 0; } }
+    else if (FAR_SMALL.mask.has(k)) { k.layers.mask = FAR_SMALL.mask.get(k); FAR_SMALL.mask.delete(k); }
+  });
+  if (on) FAR_SMALL.gone.delete(o); else FAR_SMALL.gone.add(o);
+}
+function farSmallTick() {
+  if (!FAR_SMALL.on || !worldRoot || !worldRoot.visible || (title && title.on)) return;      // the title is when everything is sent to the card: nothing held back from it
+  const c = camera.position, k = 62 / Math.max(5, camera.fov || 62);
+  const look = o => {
+    const e = o.matrixWorld.elements, d = Math.hypot(e[12] - c.x, e[13] - c.y, e[14] - c.z), gone = FAR_SMALL.gone.has(o);
+    if (!gone && d < 500) return;
+    let r = FAR_SMALL.size.get(o); if (r === undefined) FAR_SMALL.size.set(o, r = farSmallSize(o));
+    if (r === Infinity) return;
+    const reach = (r * 160 + 300) * k;
+    if (gone ? d < reach : d > reach * 1.08) {
+      if (!gone) { FAR_SMALL.size.set(o, r = farSmallSize(o)); if (d <= (r * 160 + 300) * k * 1.08) return; }      // it may have changed since
+      farSmallShow(o, gone);
+    }
+  };
+  const L = worldRoot.children, A = (world.airports || []).map(a => a.group).filter(Boolean), n = L.length + A.reduce((q, g) => q + g.children.length, 0);
+  for (let m = Math.min(n, 220); m > 0; m--) {
+    let i = FAR_SMALL.i = (FAR_SMALL.i + 1) % n, o = null;
+    if (i < L.length) o = L[i]; else { i -= L.length; for (const g of A) { if (i < g.children.length) { o = g.children[i]; break; } i -= g.children.length; } }
+    if (o && !A.includes(o)) look(o);
+  }
 }
 // What this camera can see. The frame's work runs before the camera is put in place, so present() asks again once it is: judged by last frame's
 // view, a quick turn or a cut left the buildings coming into view undrawn while the plant on their roofs, which is always drawn, hung in the sky.
@@ -17030,12 +17093,13 @@ function solidMesh(collide) {
                  [cx + bx, cy - hy, cz + bz + bs], [cx - bx, cy - hy, cz + bz + bs]];
       const T = [[cx - tx, cy + hy, cz - tz + ts], [cx + tx, cy + hy, cz - tz + ts],
                  [cx + tx, cy + hy, cz + tz + ts], [cx - tx, cy + hy, cz + tz + ts]];
-      if (!o.noBottom) quad(B[3], B[2], B[1], B[0]);
-      if (!o.noTop) quad(T[0], T[1], T[2], T[3]);
-      quad(B[2], B[3], T[3], T[2]);                 // +Z, the nose
-      quad(B[0], B[1], T[1], T[0]);                 // -Z, the tail
-      quad(B[1], B[2], T[2], T[1]);                 // +X
-      quad(B[3], B[0], T[0], T[3]);                 // -X
+      // wound so each face looks outwards: the other way round, the street furniture (drawn one-sided) showed the insides of its far walls
+      if (!o.noBottom) quad(B[0], B[1], B[2], B[3]);
+      if (!o.noTop) quad(T[3], T[2], T[1], T[0]);
+      quad(B[3], B[2], T[2], T[3]);                 // +Z, the nose
+      quad(B[1], B[0], T[0], T[1]);                 // -Z, the tail
+      quad(B[2], B[1], T[1], T[2]);                 // +X
+      quad(B[0], B[3], T[3], T[0]);                 // -X
       return this;
     },
     // A sloping plane, for a tiled shrine roof or a shelter canopy: a quad
@@ -17075,10 +17139,10 @@ function solidMesh(collide) {
         const a0 = i / S * 6.2831853, a1 = (i + 1) / S * 6.2831853;
         const x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r;
         const x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
-        quad([x0, cy, z0], [x1, cy, z1], [x1, cy + h, z1], [x0, cy + h, z0]);
+        quad([x1, cy, z1], [x0, cy, z0], [x0, cy + h, z0], [x1, cy + h, z1]);
       }
-      quad([cx - r, cy + h, cz - r], [cx + r, cy + h, cz - r],
-           [cx + r, cy + h, cz + r], [cx - r, cy + h, cz + r]);
+      quad([cx - r, cy + h, cz + r], [cx + r, cy + h, cz + r],
+           [cx + r, cy + h, cz - r], [cx - r, cy + h, cz - r]);
       return this;
     },
     // A round pole, smooth-shaded, from a profile of [radius, height] pairs: a street lamp's stepped column, a signal post. Solid like box().
@@ -21823,7 +21887,21 @@ function buildStreetFurniture(w, city, root, boxes) {
 
     // The dog. He waited nine years, which the plaque says and the statue does
     // not need to.
-    const dx = r * 1.18, dz = -r * 1.18;
+    // His corner is wherever the pavement really is: the arms of the junction are not square, and the fixed corner was a carriageway.
+    let dx = r * 1.18, dz = -r * 1.18;
+    {
+      let best = 1e9;
+      for (let a = 0; a < 48; a++) for (let R = r * 1.1; R < r * 2.6; R += 1.5) {
+        const lx = Math.cos(a * Math.PI / 24) * R, lz = Math.sin(a * Math.PI / 24) * R, d = Math.hypot(lx - r * 1.18, lz + r * 1.18);
+        if (d >= best || Math.hypot(lx + r * 1.22, lz + r * 1.22) < 8) continue;          // not in the police box
+        const wx = sc.at[0] + lx * Math.cos(yaw) + lz * Math.sin(yaw), wz = sc.at[1] - lx * Math.sin(yaw) + lz * Math.cos(yaw);
+        if (roadEdgeDist(city, wx, wz) < 2 || onLocalStreet(wx, wz, 2) || insideBuilding(wx, wz, 2)) continue;
+        best = d; dx = lx; dz = lz;
+      }
+      const wx = sc.at[0] + dx * Math.cos(yaw) + dz * Math.sin(yaw), wz = sc.at[1] - dx * Math.sin(yaw) + dz * Math.cos(yaw);
+      sc.dog = [wx, wz];
+      const gy = groundAt(wx, wz); solid.frame(sc.at[0], gy, sc.at[1], yaw); badges.frame(sc.at[0], gy, sc.at[1], yaw);
+    }
     solid.colour(FURN.stone).box(dx, 0.60, dz, 1.70, 1.20, 1.70, { tx: 0.86 });
     solid.colour(FURN.bronze);
     solid.box(dx, 1.52, dz, 0.52, 0.64, 1.00, { tz: 0.9 });
