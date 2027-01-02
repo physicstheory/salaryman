@@ -2902,6 +2902,7 @@ const WORLD_Z = 10240;          // metres, north-south
 const GRID_X = 640;             // heightfield samples
 const GRID_Z = 534;
 const CELL = WORLD_X / (GRID_X - 1);     // ~19 m per sample
+const GROUND_Z = CELL * (GRID_Z - 1);    // the heightfield's own length: ten metres past WORLD_Z, because its squares are square
 const MAX_HEIGHT = 1520;
 const SEA_DEPTH = 140;
 // The lowest a road or a railway is allowed to sit. The sea is drawn as a sheet
@@ -3277,8 +3278,10 @@ function makeWorld(seed, report) {
     if (z0 > GRID_Z - 2) z0 = GRID_Z - 2;
     const tx = fx - x0, tz = fz - z0;
     const ha = f[idx(x0, z0)], hb = f[idx(x0, z0 + 1)], hc = f[idx(x0 + 1, z0 + 1)], hd = f[idx(x0 + 1, z0)];
-    return tx + tz <= 1 ? ha + tx * (hd - ha) + tz * (hb - ha)
-                        : hc + (1 - tx) * (hb - hc) + (1 - tz) * (hd - hc);
+    const y = tx + tz <= 1 ? ha + tx * (hd - ha) + tz * (hb - ha)
+                           : hc + (1 - tx) * (hb - hc) + (1 - tz) * (hd - hc);
+    // along the sea the ground is drawn rounded off (game/shore.js)
+    return world.shoreCell && world.shoreCell[idx(x0, z0)] ? SHORE.lift(world, x0, z0, tx, tz, y) : y;
   }
 
   // ---- site frames -------------------------------------------------------
@@ -3996,6 +3999,7 @@ function makeWorld(seed, report) {
   planCountry(world);
   planAirportRoute(world);
   planDestinations(world);
+  if (window.SHORE) SHORE.plan(world, roadCorridors(world));      // last: it rounds off the beaches nothing was built on
   return world;
 }
 
@@ -7478,6 +7482,7 @@ uniform float tReady;
 uniform vec2 tSeaK, tSeaN;
 // the relief the photographs' normal maps add, in world x/z, handed from the colour pass to the normal pass
 vec2 tgRelief = vec2(0.0);
+float tgWet = 0.0;      // and how wet the sand is, for its sheen
 uniform vec3 tAvg;
 varying vec3 vTW, vTN;
 varying vec4 vSplat;
@@ -7492,6 +7497,8 @@ vec3 tri(sampler2D t, vec3 p, vec3 bw, float s) { return tx(t, p.zy / s) * bw.x 
 #define TWO(t, a, b, k) mix(tx(t, a), tx(t, b), k)
 #endif
 float lum(vec3 c) { return dot(c, vec3(0.30, 0.59, 0.11)); }
+float sandH(vec2 i) { vec3 q = fract(vec3(i.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
+float sandN(vec2 p) { vec2 i = floor(p), f = p - i; f = f * f * (3.0 - 2.0 * f); return mix(mix(sandH(i), sandH(i + vec2(1.0, 0.0)), f.x), mix(sandH(i + vec2(0.0, 1.0)), sandH(i + 1.0), f.x), f.y); }
 vec3 terrainGround(vec3 tint) {
   vec2 p = vTW.xz;
   vec3 n = normalize(vTN);
@@ -7517,21 +7524,44 @@ vec3 terrainGround(vec3 tint) {
   { vec2 gn = texture2D(tGrassN, p / 9.0).rg * 2.0 - 1.0; tgRelief = gn * 0.55 * (1.0 - far); }
 #endif
   // The beach, worked out per pixel from the height of the ground itself rather than from the nineteen-metre colour map, so the line where
-  // the sand starts runs smooth along the shore instead of in steps: dry sand up to a metre or two above the sea, darker wet sand at the
-  // water's edge, broken up a little so it is not ruled with a pencil. The colour map's own sand still lies where it says.
-  float shoreN = texture2D(tGrass2, p / 37.0).g - 0.5;
+  // the sand starts runs smooth along the shore instead of in steps, and is broken up so it is not ruled with a pencil. The colour map's
+  // own sand still lies where it says. From the sea up: wet sand with a sheen, in lobes as the last waves left it; damp sand; the tide's
+  // lines of weed and broken shell; dry sand, blown into ripples, with drifts of pebbles. One coast is paler or greyer than the next.
+  // (shoreN: a few metres across, shoreM: a hundred; both about -0.4 to 0.4)
+  float shoreN = 0.0, shoreM = 0.0;
   float seaNear = texture2D(tSeaNear, ((vTW.xz + tSeaK) / (tSeaK * 2.0) * (tSeaN - 1.0) + 0.5) / tSeaN).b;
-  float beach = (1.0 - smoothstep(1.3, 2.6, vTW.y + shoreN * 1.4)) * (1.0 - smoothstep(0.18, 0.34, slope)) * step(-4.0, vTW.y) * seaNear;
-  float sandW = clamp(max(vSplat.x, beach), 0.0, 1.0);
+  if (max(seaNear, vSplat.x) > 0.01) { shoreN = sandN(p / 9.0) * 0.6 + sandN(p / 3.7) * 0.4 - 0.5; shoreM = sandN(p / 118.0) * 0.55 + sandN(p / 41.0 + 7.0) * 0.45 - 0.5; }
+  float beach = (1.0 - smoothstep(1.5, 2.3, vTW.y + shoreN * 1.6 + shoreM * 2.2)) * (1.0 - smoothstep(0.18, 0.34, slope)) * step(-4.0, vTW.y) * seaNear;
+  float laid = smoothstep(0.38, 0.56, vSplat.x + (shoreN * 1.1 + shoreM * 0.8) * (1.0 - vSplat.x));
+  float sandW = clamp(max(laid, beach), 0.0, 1.0);
   if (sandW > 0.01) {
-    vec3 dry = TWO(tSand, p / 7.0, p / 31.0, 0.4) * 1.02;
+    float y = vTW.y, shoreY = seaNear * (1.0 - smoothstep(3.0, 6.0, y));
+    float coastN = sandN(p / 1900.0 + 3.0), drift = sandN(p / 23.0 + 5.0);
+    vec3 tone = mix(vec3(1.34, 1.22, 1.00), vec3(1.10, 1.02, 0.90), smoothstep(0.30, 0.75, coastN));
+    vec3 dry = TWO(tSand, p / 7.0, p / 31.0, 0.4) * tone * (0.82 + 0.36 * drift) * (1.0 + shoreM * 0.6 + shoreN * 0.26);
+    float wetY = y + shoreN * 0.30 + shoreM * 0.35, wet = (1.0 - smoothstep(0.22, 0.42, wetY)) * shoreY, damp = (1.0 - smoothstep(0.35, 0.95, wetY)) * shoreY;
 #ifdef TERRAIN_LEAN
-    vec3 sandC = dry;
+    vec3 sandC = dry * mix(1.0, 0.62, max(wet, damp * 0.5));
 #else
-    float wet = 1.0 - smoothstep(0.25, 0.85, vTW.y + shoreN * 0.5);
-    vec3 sandC = mix(dry, tx(tSandWet, p / 6.0) * 0.82, wet);
+    float close = 1.0 - smoothstep(30.0, 190.0, vTDist);
     vec2 sn = texture2D(tSandN, p / 5.0).rg * 2.0 - 1.0;
-    tgRelief = mix(tgRelief, sn * 0.7 * (1.0 - far), sandW);
+    // ripples the wind has drawn, a foot apart, in fields that come and go; broad soft humps under them
+    float field_ = smoothstep(-0.05, 0.12, shoreM + shoreN * 0.3) * (1.0 - damp), bend = sandN(p / 4.1) * 7.0 + sandN(p / 1.3) * 2.0;
+    float rip = sin(dot(p, vec2(17.3, 10.6)) + bend), ripK = field_ * close * close * (1.0 - smoothstep(0.5, 1.6, fwidth(dot(p, vec2(17.3, 10.6)))));
+    dry *= 1.0 + rip * 0.05 * ripK;
+    vec2 hump = vec2(cos(p.x * 0.83 + bend * 0.5) + 0.6 * cos(p.y * 0.47 + p.x * 0.31), cos(p.y * 0.71 - bend * 0.4) + 0.6 * cos(p.x * 0.39 - p.y * 0.52)) * 0.05 * close;
+    tgRelief = mix(tgRelief, (sn * 0.7 + vec2(0.85, 0.52) * cos(dot(p, vec2(17.3, 10.6)) + bend) * 0.30 * ripK + hump * (1.0 - damp)) * (1.0 - far) * (1.0 - wet * 0.75), sandW);
+    vec3 sandC = mix(dry, dry * vec3(0.66, 0.64, 0.62), damp * 0.75);
+    sandC = mix(sandC, tx(tSandWet, p / 6.0) * mix(vec3(0.96, 0.92, 0.86), vec3(0.80), smoothstep(0.30, 0.75, coastN)), wet);
+    sandC = mix(sandC, dry * vec3(0.86, 0.90, 0.88), 1.0 - smoothstep(-1.1, -0.15, y));      // the bed under the water is clean and pale
+    // drifts of pebbles and shell grit, and what the tide left along its last three lines
+    float grit = texture2D(tScree, p / 9.0).g, stones = smoothstep(0.14, 0.24, shoreM - shoreN * 0.35 + (grit - 0.51) * 0.35) * (1.0 - smoothstep(1.2, 2.4, y)) * shoreY;
+    sandC = mix(sandC, tx(tScree, p / 2.3) * 1.15 * mix(1.0, 0.6, damp), stones * 0.75);
+    float ly = y + shoreN * 0.13 + shoreM * 0.25 + (sandN(p * 2.1) - 0.5) * 0.03, fw = fwidth(ly) + 0.013, weed = 0.0, bits = sandN(p * 7.3) * 0.45 + sandN(p * 2.6) * 0.35 + sandN(p * 0.8) * 0.2;
+    for (int i = 0; i < 3; i++) { float q = (ly - (0.52 + 0.33 * float(i))) / fw; weed += exp(-q * q) * min(1.0, 0.035 / fw) * (1.0 - 0.25 * float(i)); }
+    weed *= smoothstep(0.50, 0.58, bits) * smoothstep(0.35, 0.65, sandN(p / 27.0 + 11.0)) * shoreY;
+    sandC = mix(sandC, mix(vec3(0.035, 0.030, 0.018), vec3(0.42, 0.39, 0.33), step(0.60, grit) * 0.6), clamp(weed, 0.0, 1.0) * 0.85);
+    tgWet = wet * sandW * (1.0 - stones);
 #endif
     col = mix(col, sandC, sandW);
   }
@@ -7569,7 +7599,7 @@ function terrainMaterial() {
   m.onBeforeCompile = shader => {
     Object.assign(shader.uniforms, { tGrass: { value: T.grass }, tGrass2: { value: T.grass2 }, tRock: { value: T.rock }, tMoss: { value: T.rock_moss }, tSnow: { value: T.snow }, tSand: { value: T.sand }, tScree: { value: T.scree },
       tSandWet: { value: T.sand_wet }, tGrassN: { value: T.grass_nor }, tSandN: { value: T.sand_nor }, tReady: TERRAIN_TEX.ready, tAvg: TERRAIN_TEX.avg, gdetail: { value: groundDetail() }, detailMap: { value: grain },
-      tSeaNear: { get value() { return waterHeightTexture(); } }, tSeaK: { value: new THREE.Vector2(WORLD_X * 0.5, WORLD_Z * 0.5) }, tSeaN: { value: new THREE.Vector2(GRID_X, GRID_Z) } });
+      tSeaNear: { get value() { return waterHeightTexture(); } }, tSeaK: { value: new THREE.Vector2(WORLD_X * 0.5, GROUND_Z * 0.5) }, tSeaN: { value: new THREE.Vector2(GRID_X, GRID_Z) } });
     shader.vertexShader = shader.vertexShader
       .replace("#include <common>", "#include <common>\nattribute vec4 splat;\nvarying vec3 vTW, vTN;\nvarying vec4 vSplat;\nvarying float vTDist;")
       .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTW = position; vTN = normal; vSplat = splat;")
@@ -7577,9 +7607,10 @@ function terrainMaterial() {
     shader.fragmentShader = (gfx.tier === "low" || perf.potato ? "#define TERRAIN_LEAN\n" : "") + shader.fragmentShader
       .replace("#include <common>", "#include <common>\n" + GDETAIL_GLSL + TERRAIN_GLSL)
       .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (tReady > 0.5) normal = normalize(normal + (viewMatrix * vec4(tgRelief.x, 0.0, tgRelief.y, 0.0)).xyz);")
+      .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.34, tgWet * 0.8);")
       .replace("#include <color_fragment>", "#include <color_fragment>\n  {\n    vec3 tint = diffuseColor.rgb;\n    if (tReady > 0.5) diffuseColor.rgb = terrainGround(tint);\n    else diffuseColor.rgb = tint * gdLuma(vTW.xz, tint, (1.0 - clamp(normalize(vTN).y, 0.0, 1.0)) * 1.6, 0.0);\n  }");
   };
-  m.customProgramCacheKey = () => "konto-terrain-photo" + (gfx.tier === "low" || perf.potato ? "-lean" : "");
+  m.customProgramCacheKey = () => "konto-terrain-photo2" + (gfx.tier === "low" || perf.potato ? "-lean" : "");
   return m;
 }
 
@@ -10270,7 +10301,7 @@ function buildScene(w) {
   worldRoot = root;
 
   // ---- terrain
-  const geo = new THREE.PlaneGeometry(WORLD_X, WORLD_Z, GRID_X - 1, GRID_Z - 1);
+  const geo = new THREE.PlaneGeometry(WORLD_X, GROUND_Z, GRID_X - 1, GRID_Z - 1);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position;
   const colours = new Float32Array(pos.count * 3), splats = new Float32Array(pos.count * 4);
@@ -10296,7 +10327,7 @@ function buildScene(w) {
   // share the same vertices, only the squares in front of the camera are drawn,
   // which is about a fifth of it.
   const terrain = new THREE.Group();
-  terrain.position.set(WORLD_X * 0.5, 0, WORLD_Z * 0.5);
+  terrain.position.set(WORLD_X * 0.5, 0, GROUND_Z * 0.5);
   {
     const CH = 64, cellsX = GRID_X - 1, cellsZ = GRID_Z - 1, srcIdx = geo.index.array;
     const P = geo.attributes.position;
@@ -10305,6 +10336,7 @@ function buildScene(w) {
       const idx = new Uint32Array((cx1 - cx0) * (cz1 - cz0) * 6);
       let n = 0;
       for (let z = cz0; z < cz1; z++) for (let x = cx0; x < cx1; x++) {
+        if (window.SHORE && SHORE.has(w, z * GRID_X + x)) continue;      // drawn finer, below
         const at = (z * cellsX + x) * 6;
         for (let k = 0; k < 6; k++) idx[n++] = srcIdx[at + k];
       }
@@ -10315,7 +10347,7 @@ function buildScene(w) {
       }
       const g = new THREE.BufferGeometry();
       Object.keys(geo.attributes).forEach(k => g.setAttribute(k, geo.attributes[k]));
-      g.setIndex(new THREE.BufferAttribute(idx, 1));
+      g.setIndex(new THREE.BufferAttribute(n < idx.length ? idx.slice(0, n) : idx, 1));
       g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2),
         Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2 + 1);
       const chunk = new THREE.Mesh(g, terrainMat);
@@ -10323,6 +10355,7 @@ function buildScene(w) {
       terrain.add(chunk);
     }
   }
+  if (window.SHORE) SHORE.build(w, geo, terrain, terrainMat);
   root.add(terrain);
 
   // ---- sea
@@ -12752,7 +12785,7 @@ const water = { mats: [], heightTex: null, normTex: null, t: 0 };
 function waterGroundAt(H, x, z, i) {
   const h = H[world.idx ? world.idx(x, z) : i];
   if (typeof DEST === "undefined" || !DEST.sites.length) return h;
-  const wx = x * CELL, wz = z * WORLD_Z / (GRID_Z - 1);      // (where the ground's own mesh has this sample: its rows are a hair closer than its columns)
+  const wx = x * CELL, wz = z * CELL;
   for (const s of DEST.sites) if (Math.abs(wx - s.cx) < s.hx && Math.abs(wz - s.cz) < s.hz) return s.h(wx - s.cx, wz - s.cz);
   return h;
 }
@@ -12789,7 +12822,11 @@ function waterHeightTexture() {
 function waterHeightTextureF() {
   if (water.heightTexF && water.heightForF === world) return water.heightTexF;
   const H = world.height, data = new Float32Array(GRID_X * GRID_Z * 4);
-  for (let z = 0; z < GRID_Z; z++) for (let x = 0; x < GRID_X; x++) { const i = z * GRID_X + x; data[i * 4] = waterGroundAt(H, x, z, i); data[i * 4 + 3] = 1; }
+  for (let z = 0; z < GRID_Z; z++) for (let x = 0; x < GRID_X; x++) {
+    const i = z * GRID_X + x, h = data[i * 4] = waterGroundAt(H, x, z, i); data[i * 4 + 3] = 1;
+    // how far the ground is rounded off here (game/shore.js). A holiday island's ground is smooth as it stands, without the horns.
+    if (h !== H[i]) data[i * 4 + 1] = 1; else if (world.shoreW) data[i * 4 + 1] = data[i * 4 + 2] = world.shoreW[i];
+  }
   const t = new THREE.DataTexture(data, GRID_X, GRID_Z, THREE.RGBAFormat, THREE.FloatType);
   t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   water.heightTexF = t; water.heightForF = world;
@@ -13034,7 +13071,8 @@ function buildBeaches(root, w) {
   const mesh = (geo, mat, x, y, z, ry) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.y = ry || 0; m.castShadow = true; m.receiveShadow = true; G.add(m); return m; };
   beaches.list.forEach((b, bi) => {
     const tx = -b.nz, tz = b.nx, R = k => rnd(Math.round(b.x) + k, Math.round(b.z), 8801 + bi);
-    const at = (along, inland) => { const x = b.x + tx * along + b.nx * inland, z = b.z + tz * along + b.nz * inland; return [x, world.surfaceY(x, z), z]; };
+    // (the waterline comes and goes along a beach: whatever would stand in the wash is moved up to the dry sand)
+    const at = (along, inland) => { for (let up = 0; ; up++) { const x = b.x + tx * along + b.nx * (inland + up), z = b.z + tz * along + b.nz * (inland + up), y = world.surfaceY(x, z); if (y > 0.7 || up >= 30) return [x, y, z]; } };
     const yawIn = Math.atan2(b.nx, b.nz);                     // facing inland; +PI faces the sea
     // the parasols, in two loose rows, each with a towel or two and sometimes a lounger
     const n = lean ? 8 : 18;
@@ -46951,6 +46989,7 @@ radioLoadMusic();
 <script src="game/cinema-hook.js"></script>
 <script src="game/bike-hook.js"></script>
 <script src="game/ragdoll-hook.js"></script>
+<script src="game/shore.js"></script>
 <script src="game/ocean.js"></script>
 <script src="game/boat-hook.js"></script>
 <script src="game/skydive-hook.js"></script>

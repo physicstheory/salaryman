@@ -36,7 +36,7 @@
   function field() {
     if (S.field && S.field.world === world) return S.field;
     const t0 = performance.now(), ground = waterHeightTextureF().image.data, mask = waterHeightTexture().image.data;
-    const F = SHIGOTO.buildField(ground, GRID_X, GRID_Z, CELL, i => mask[i * 4 + 1] > 127, WORLD_Z / (GRID_Z - 1));
+    const F = SHIGOTO.buildField(ground, GRID_X, GRID_Z, CELL, i => mask[i * 4 + 1] > 127);
     F.world = world; S.field = F; sea.field = F;
     if (shoreTex) shoreTex.dispose();
     shoreTex = new THREE.DataTexture(F.shore, GRID_X, GRID_Z, THREE.RGBAFormat, THREE.FloatType);
@@ -132,13 +132,9 @@ uniform vec3 uZen, uHor, uGlow, uSunDir, uSunCol, uSky, cDeep, cShallow;
 varying vec3 vWP; varying vec2 vRest; varying float vAmp; varying float vLift;
 #include <sea_waves>
 #include <sea_undisplay>
-// the ground itself, on the very triangles it is drawn with, so the water's edge is where the sand really meets it
-float bed(vec2 p) {
-  vec2 g = clamp(p * gridK, vec2(0.0), gridN - 1.001), c = floor(g), f = g - c;
-  float b = texture2D(tHeightF, (c + vec2(0.5, 1.5)) / gridN).r, d = texture2D(tHeightF, (c + vec2(1.5, 0.5)) / gridN).r;
-  if (f.x + f.y <= 1.0) { float a = texture2D(tHeightF, (c + 0.5) / gridN).r; return a + f.x * (d - a) + f.y * (b - a); }
-  float e = texture2D(tHeightF, (c + 1.5) / gridN).r; return e + (1.0 - f.x) * (b - e) + (1.0 - f.y) * (d - e);
-}
+// the ground itself, the way it is drawn, so the water's edge is where the sand really meets it
+#include <shore_ground>
+float bed(vec2 p) { return shoreGround(tHeightF, p * gridK, gridN); }
 // the game's own sky, in the screen colours it is painted in, turned back into light
 vec3 sky(vec3 d, float blur) {
   float y = max(d.y, 0.0);
@@ -268,6 +264,16 @@ void main() {
   #include <fog_fragment>
 }`;
 
+  // without game/shore.js the ground is flat triangles everywhere
+  S.groundGLSL = window.SHORE ? SHORE.GLSL : `
+float shoreGround(sampler2D t, vec2 p, vec2 n) {
+  vec2 g = clamp(p, vec2(0.0), n - 1.001), c = floor(g), f = g - c;
+  float b = texture2D(t, (c + vec2(0.5, 1.5)) / n).r, d = texture2D(t, (c + vec2(1.5, 0.5)) / n).r;
+  if (f.x + f.y <= 1.0) { float a = texture2D(t, (c + 0.5) / n).r; return a + f.x * (d - a) + f.y * (b - a); }
+  float e = texture2D(t, (c + 1.5) / n).r; return e + (1.0 - f.x) * (b - e) + (1.0 - f.y) * (d - e);
+}
+`;
+
   // ---- the material ------------------------------------------------------------------------------------------------------------------
   const shared = {
     uSeaW: { value: A.W }, uSeaA: { value: A.A }, uSeaB: { value: new THREE.Vector4() }, uSeaS: { value: new THREE.Vector2() },
@@ -284,13 +290,13 @@ void main() {
     const L = level(), glsl = SHIGOTO.SEA_GLSL;
     const U = Object.assign({
       tHeight: { value: waterHeightTexture() }, tHeightF: { value: waterHeightTextureF() }, tShore: { value: shoreTex }, tWaterN: { value: water.normTex }, tFoam: { value: foamTexture() },
-      gridK: { value: new THREE.Vector2(1 / CELL, (GRID_Z - 1) / WORLD_Z) }, gridN: { value: new THREE.Vector2(GRID_X, GRID_Z) },
+      gridK: { value: new THREE.Vector2(1 / CELL, 1 / CELL) }, gridN: { value: new THREE.Vector2(GRID_X, GRID_Z) },
       uPatch: { value: new THREE.Vector4(0, 0, displaced ? L.R : 0, L.seg / (2 * Math.PI * 3.6)) }, uHole: { value: new THREE.Vector3() }
     }, shared, THREE.UniformsUtils.clone(THREE.UniformsLib.fog));
     const m = new THREE.ShaderMaterial({
       name: "sea", uniforms: U, fog: true, transparent: true, defines: Object.assign({ SEA_N: SHIGOTO.SEA_TRAINS }, L.lean ? { SEA_LEAN: 1 } : {}),
       vertexShader: VERT.replace("#include <sea_waves>", glsl),
-      fragmentShader: FRAG.replace("#include <sea_waves>", glsl).replace("#include <sea_undisplay>", FX_UNDISPLAY)
+      fragmentShader: FRAG.replace("#include <sea_waves>", glsl).replace("#include <sea_undisplay>", FX_UNDISPLAY).replace("#include <shore_ground>", S.groundGLSL)
     });
     m.extensions.derivatives = true;
     m.userData.shDry = true; m.userData.pbrDone = true;      // not a surface the rain wets or the material pass retunes

@@ -21,7 +21,7 @@ const html = `<!DOCTYPE html><meta charset="utf-8"><style>body{margin:0}</style>
 <script src="/vendor/three.min.js"></script><script src="/engine/shigoto.js"></script>
 <script>
 const Q = new URLSearchParams(location.search), HORIZON = 0xc8d8e4, sunDir = new THREE.Vector3(-0.46, 0.5, 0.55).normalize();
-const WORLD_X = 12288, GRID_X = 640, GRID_Z = 534, CELL = WORLD_X / (GRID_X - 1), WORLD_Z = 10240;
+const WORLD_X = 12288, GRID_X = 640, GRID_Z = 534, CELL = WORLD_X / (GRID_X - 1), WORLD_Z = 10240, GROUND_Z = CELL * (GRID_Z - 1);
 const gfx = { tier: Q.get("tier") || "high", high: true }, water = { mats: [], t: 0 }, boats = { list: [], t: 0 }, player = { placed: true, pos: new THREE.Vector3() }, world = {};
 window.shigoto = { engine: { weather: { state: "clear", cur: {} } } };
 const renderer = new THREE.WebGLRenderer({ canvas: document.getElementById("c"), antialias: true, preserveDrawingBuffer: true });
@@ -35,7 +35,10 @@ const clamp01 = v => Math.min(1, Math.max(0, v)); function windUpdate() {} funct
 function waterMaterial() { throw new Error("the old water"); }
 function waterGroundAt(H, x, z, i) { return H[i]; } const DEST = { sites: [] };
 ${cut("function waterHeightTexture()", "function waterMaterial(")}
-</script><script src="/game/ocean.js"></script>`;
+const perf = {}; let detailTex = null, grainTex = null; function sharpTex(t) { t.anisotropy = 8; return t; } const groundGrain = () => TERRAIN_TEX.tex.sand, groundDetail = groundGrain;
+${cut("const GDETAIL_GLSL", "`;")}\`;
+${cut("const TERRAIN_TEX = {", "function groundGrain()")}
+</script><script src="/game/shore.js"></script><script src="/game/ocean.js"></script>`;
 const mime = { ".js": "text/javascript", ".jpg": "image/jpeg", ".png": "image/png" };
 const srv = http.createServer((q, r) => {
   const u = decodeURIComponent(q.url.split("?")[0]);
@@ -53,7 +56,7 @@ async function open(tier, w, h) {
   const page = await browser.newPage({ viewport: { width: w, height: h } }), errs = [];
   page.on("pageerror", e => errs.push(String(e).slice(0, 600)));
   page.on("console", m => { if (/error|shader|warn/i.test(m.type() + m.text()) && !/swiftshader|GPU stall|ReadPixels/i.test(m.text())) errs.push(m.text().slice(0, 900)); });
-  await page.goto(`http://localhost:${srv.address().port}/?tier=${tier}`);
+  await page.goto(`http://localhost:${srv.address().port}/?tier=${tier}&at=${process.env.AT || 60}`);
   const info = await page.evaluate(async ([w, h]) => {
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     const H = world.height = new Float32Array(GRID_X * GRID_Z);
@@ -63,11 +66,17 @@ async function open(tier, w, h) {
       const X = x * CELL - 6100, Z = z * CELL - 5100, a = Math.atan2(Z, X), R = 2900 + 260 * Math.sin(a * 3 + 1) + 120 * Math.sin(a * 7) - 1200 * Math.exp(-Math.pow((a - 1.1) / 0.22, 2));
       const d = R - Math.hypot(X, Z); H[z * GRID_X + x] = d > 0 ? Math.min(60, d * 0.045 + Math.max(0, d - 120) * 0.1) : Math.max(-28, d * 0.035);
     }
+    world.urban = new Float32Array(H.length); SHORE.plan(world, null);
+    world.sampleHeight = (px, pz) => { const fx = px / CELL, fz = pz / CELL, x = Math.min(GRID_X - 2, Math.max(0, Math.floor(fx))), z = Math.min(GRID_Z - 2, Math.max(0, Math.floor(fz))), u = fx - x, v = fz - z, i = z * GRID_X + x, a = H[i], b = H[i + GRID_X], c = H[i + GRID_X + 1], d = H[i + 1], y = u + v <= 1 ? a + u * (d - a) + v * (b - a) : c + (1 - u) * (b - c) + (1 - v) * (d - c); return world.shoreCell[i] ? SHORE.lift(world, x, z, u, v, y) : y; };
     const root = new THREE.Group(); scene.add(root);
     const sheet = new THREE.Mesh(new THREE.PlaneGeometry(WORLD_X * 2.4, WORLD_Z * 2.4, 96, 96), waterMaterial(0, 0, 0, 1, { sea: true }));
     sheet.geometry.rotateX(-Math.PI / 2); sheet.position.set(WORLD_X / 2, 0, WORLD_Z / 2); root.add(sheet); waterPatch(root);
-    const g = new THREE.PlaneGeometry(WORLD_X, WORLD_Z, GRID_X - 1, GRID_Z - 1); g.rotateX(-Math.PI / 2); for (let i = 0; i < H.length; i++) g.attributes.position.setY(i, H[i]); g.computeVertexNormals();
-    const land = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xb59c74 })); land.position.set(WORLD_X / 2, 0, WORLD_Z / 2); scene.add(land);
+    const GZ = CELL * (GRID_Z - 1), g = new THREE.PlaneGeometry(WORLD_X, GZ, GRID_X - 1, GRID_Z - 1); g.rotateX(-Math.PI / 2); for (let i = 0; i < H.length; i++) g.attributes.position.setY(i, H[i]); g.computeVertexNormals();
+    // the game's own ground: sand below two metres, grass above, the shore drawn by game/shore.js
+    const col = new Float32Array(H.length * 3), spl = new Float32Array(H.length * 4); for (let i = 0; i < H.length; i++) { const s = H[i] < 1.8; col.set(s ? [0.45, 0.41, 0.3] : [0.16, 0.22, 0.05], i * 3); spl[i * 4] = s ? 1 : 0; }
+    g.setAttribute("color", new THREE.BufferAttribute(col, 3)); g.setAttribute("splat", new THREE.BufferAttribute(spl, 4));
+    const mat = terrainMaterial(), land = new THREE.Group(), src = g.index.array, rest = []; for (let c = 0; c < src.length / 6; c++) { if (SHORE.has(world, Math.floor(c / (GRID_X - 1)) * GRID_X + c % (GRID_X - 1))) continue; for (let k = 0; k < 6; k++) rest.push(src[c * 6 + k]); }
+    land.position.set(WORLD_X / 2, 0, GZ / 2); SHORE.build(world, g, land, mat); g.setIndex(rest); const m0 = new THREE.Mesh(g, mat); m0.receiveShadow = true; land.add(m0); scene.add(land);
     sunLight.position.copy(sunDir).multiplyScalar(2000);
     // the shore nearest a bearing from the middle: [x, z, outward x, z]
     window.coast = (deg, off) => { const ux = Math.cos(deg * Math.PI / 180), uz = Math.sin(deg * Math.PI / 180), s = [0, 0, 0, 1]; for (let r = 5600; r > 300; r -= 4) { const x = 6100 + ux * r, z = 5100 + uz * r; SEA.sea._field(x, z, s); if (s[0] < (off || 0)) return [x, z, ux, uz]; } };
@@ -78,7 +87,7 @@ async function open(tier, w, h) {
       camera.position.set(...cam); camera.lookAt(...at); skyDome.position.set(cam[0], 0, cam[2]); updateWater(0); renderer.render(scene, camera); };
     return { tris: SEA.patch.mesh.geometry.index.count / 3 };
   }, [w, h]);
-  await page.waitForFunction(() => skyDome.material.uniforms.cloudOn.value > 0.5 && water.normTex && water.normTex.image, null, { timeout: 20000 }).catch(() => {});
+  await page.waitForFunction(() => skyDome.material.uniforms.cloudOn.value > 0.5 && water.normTex && water.normTex.image && TERRAIN_TEX.ready.value, null, { timeout: 20000 }).catch(() => {});
   return { page, errs, info };
 }
 
@@ -108,6 +117,20 @@ const same = await page.evaluate(() => {
 check(Object.values(same).every(v => v[0] < 0.03 && v[1] > 0.3), "the drawn water and the floated water are the same to 3 cm, calm and storm, offshore and on the beach", same);
 if (process.argv.includes("-v")) console.log(same);
 
+// the ground on the shore, rounded off: what the water's shader takes it to be, against what is drawn and stood on (game/shore.js)
+const shore = await page.evaluate(() => {
+  const N = 64, rt = new THREE.WebGLRenderTarget(N, N, { type: THREE.FloatType, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), U = SEA.patch.U, buf = new Float32Array(N * N * 4);
+  const m = new THREE.ShaderMaterial({ uniforms: { tHeightF: U.tHeightF, gridK: U.gridK, gridN: U.gridN, at: { value: new THREE.Vector3() } }, depthTest: false, vertexShader: "varying vec2 q; void main() { q = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+    fragmentShader: "varying vec2 q; uniform vec3 at; uniform sampler2D tHeightF; uniform vec2 gridK, gridN;" + SHORE.GLSL + "void main() { gl_FragColor = vec4(shoreGround(tHeightF, (at.xy + (floor(q * 64.0) - 32.0) * at.z) * gridK, gridN)); }" });
+  const sc = new THREE.Scene(), quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m); quad.frustumCulled = false; sc.add(quad); const tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping;
+  let shader = 0, mesh = 0, lifted = 0;
+  for (const a of [60, 150, 240, 330]) { const c = coast(a); m.uniforms.at.value.set(c[0], c[1], 2.3); renderer.setRenderTarget(rt); renderer.render(sc, camera); renderer.readRenderTargetPixels(rt, 0, 0, N, N, buf); renderer.setRenderTarget(null);
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = c[0] + (i - 32) * 2.3, z = c[1] + (j - 32) * 2.3; shader = Math.max(shader, Math.abs(buf[(j * N + i) * 4] - world.sampleHeight(x, z))); } }
+  for (const t of SHORE.tiles.slice(0, 12)) { const p = t.geometry.attributes.position, I = t.geometry.index.array; for (let k = 0; k < I.length * 0.9; k += 303) { const a = k - k % 3; let x = 0, y = 0, z = 0; for (let v = 0; v < 3; v++) { x += p.getX(I[a + v]) / 3; y += p.getY(I[a + v]) / 3; z += p.getZ(I[a + v]) / 3; } mesh = Math.max(mesh, Math.abs(y - world.sampleHeight(x + t.parent.position.x, z + t.parent.position.z))); } }
+  renderer.toneMapping = tm; return { shader: +shader.toFixed(4), mesh: +mesh.toFixed(4), tiles: SHORE.tiles.length };
+});
+check(shore.tiles > 0 && shore.shader < 0.02 && shore.mesh < 0.05, "the sand that is drawn, stood on and washed over is the same (to " + Math.max(shore.shader, shore.mesh) + " m)", shore);
+
 // ---- 2 and 3
 const run = await page.evaluate(() => {
   const r = { ms: 0 }, S = SEA.sea, o = {}, c = coast(60), off = [6100 + 4700 * c[2], 5100 + 4700 * c[3]];
@@ -131,7 +154,7 @@ check(run.us < 12, "one height costs " + run.us + " microseconds");
 // ---- pictures
 if (OUT) {
   fs.mkdirSync(OUT, { recursive: true });
-  const c = await page.evaluate(() => { const c = coast(60, 0), d = coast(55, 0); return { c, d }; });
+  const c = await page.evaluate(() => { const c = coast(+(new URLSearchParams(location.search).get("at") || 60), 0), d = coast(55, 0); return { c, d }; });
   const [x, z, u, v] = c.c, off = [6100 + 4900 * u, 5100 + 4900 * v], L = k => [x + u * k, z + v * k];
   const views = {
     beach: [[L(-14)[0], 2.6, L(-14)[1]], [L(40)[0] - v * 55, 0.4, L(40)[1] + u * 55], {}],
@@ -142,7 +165,10 @@ if (OUT) {
     lee: [[off[0], 3, off[1]], [off[0] - 60, 2.4, off[1] - 30], { t: 47 }],
     dusk: [[off[0], 5, off[1]], [off[0] + 60, 3.4, off[1] + 90], { sun: 5, az: 58 }],
     storm: [[off[0], 6, off[1]], [off[0] + 60, 4, off[1] + 40], { w: "storm" }],
-    air: [[off[0], 140, off[1]], [off[0] - 300, 0, off[1] + 260], {}]
+    air: [[off[0], 140, off[1]], [off[0] - 300, 0, off[1] + 260], {}],
+    along: [[L(-34)[0], 24, L(-34)[1]], [L(-6)[0] - v * 120, 0, L(-6)[1] + u * 120], {}],
+    sand: [[L(-26)[0], 2.4, L(-26)[1]], [L(-14)[0] - v * 20, 0, L(-14)[1] + u * 20], {}],
+    shoreline: [[L(-90)[0], 150, L(-90)[1]], [L(-20)[0] - v * 260, 0, L(-20)[1] + u * 260], {}]
   };
   for (const k in views) if (!ONLY.length || ONLY.includes(k)) { await page.evaluate(a => look(...a), views[k]); await page.waitForTimeout(150); await page.evaluate(a => look(...a), views[k]); fs.writeFileSync(path.join(OUT, k + ".jpg"), Buffer.from((await page.evaluate(() => renderer.domElement.toDataURL("image/jpeg", 0.92))).split(",")[1], "base64")); }
 }

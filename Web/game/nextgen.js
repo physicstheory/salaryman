@@ -61,13 +61,9 @@ uniform vec2 uRes, uSun;
 uniform vec3 uSunCol, uHaze, uSunDirW;
 uniform float uEdge, uShN, uShK;
 uniform sampler2D tSeaBed, tSeaShore; uniform vec4 uSeaGrid; uniform float uSeaOn;
-// the sand under the sea, on the triangles it is drawn with (the same sum as in game/ocean.js)
-float seaBed(vec2 p) {
-  vec2 n = uSeaGrid.zw, g = clamp(p * uSeaGrid.xy, vec2(0.0), n - 1.001), c = floor(g), f = g - c;
-  float b = texture2D(tSeaBed, (c + vec2(0.5, 1.5)) / n).r, d = texture2D(tSeaBed, (c + vec2(1.5, 0.5)) / n).r;
-  if (f.x + f.y <= 1.0) { float a = texture2D(tSeaBed, (c + 0.5) / n).r; return a + f.x * (d - a) + f.y * (b - a); }
-  float e = texture2D(tSeaBed, (c + 1.5) / n).r; return e + (1.0 - f.x) * (b - e) + (1.0 - f.y) * (d - e);
-}
+// the sand under the sea, the way it is drawn (the same sum as in game/ocean.js)
+${window.SEA ? SEA.groundGLSL : "float shoreGround(sampler2D t, vec2 p, vec2 n) { return -99.0; }"}
+float seaBed(vec2 p) { return shoreGround(tSeaBed, p * uSeaGrid.xy, uSeaGrid.zw); }
 uniform float uSteps, uDry, uWet, uPuddles, uPScale, uShafts, uShaftN, uMie, uHorizon, uDay, uTime, uAdaptOn, uAdaptKey, uAdaptMin, uAdaptMax, uAdaptPow, uFar, uCloud, uKnee, uLampK, uLampAir;
 uniform vec4 uL[LAMPS];
 uniform int uLN;
