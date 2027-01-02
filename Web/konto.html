@@ -1327,6 +1327,7 @@
 <script src="engine/shigoto.js"></script>
 <!-- the house designer: every house gets a household and a purpose, and is built to fit them (game/houses.js) -->
 <script src="game/houses.js"></script>
+<script src="game/living-traffic.js"></script>
 <!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
 <script src="game/foliage.js"></script>
 <script>window.SHOP_LIFE_ON = !/[?&]shoplife=0\b/.test(location.search);          // built shopfronts (game/shop-life.js)</script>
@@ -3993,6 +3994,7 @@ function makeWorld(seed, report) {
   planSki(world);
   planAirports(world);
   planCountry(world);
+  planAirportRoute(world);
   planDestinations(world);
   return world;
 }
@@ -4027,6 +4029,28 @@ function planLinks(world) {
   const joins = [];
   if (hwy) hwy.pts.forEach((p, i) => { if (!hwy.bridge[i] && Math.abs(p[1] - world.sampleHeight(p[0], p[2])) < 2.5) joins.push(i); });
   hwy && (hwy.junctions = []);
+  // Ground a road may not cross: an airfield, a farmyard, a shrine. planCountry fills it in before it lays its roads; the search goes round,
+  // and keepOff moves a point the smoothing has cut across a corner back out of it. A road starts at the gate, which is outside.
+  const keep = world._roadKeepOut = [];
+  // (asked for every cell the search looks at, so it is worked out once for each site and kept)
+  let shut = null, shutN = 0;
+  const shutAt = j => {
+    if (!shut) shut = new Uint8Array(GX * GZ);
+    for (; shutN < keep.length; shutN++) { const k = keep[shutN], R = (k.r || Math.hypot(Math.max(-k.x0, k.x1), Math.max(-k.z0, k.z1))) + 40, one = [k];
+      for (let z = Math.max(0, Math.floor((k.z - R) / CELL)); z <= Math.min(GZ - 1, Math.ceil((k.z + R) / CELL)); z++) for (let x = Math.max(0, Math.floor((k.x - R) / CELL)); x <= Math.min(GX - 1, Math.ceil((k.x + R) / CELL)); x++) if (!shut[at(x, z)] && inKeep(x * CELL, z * CELL, LINK.hw + 2, one)) shut[at(x, z)] = 1; }
+    return shut[j] === 1;
+  };
+  const inKeep = (x, z, m, of) => of.some(k => { if (k.r) return Math.hypot(x - k.x, z - k.z) < k.r + m; const l = toRectLocal(x, z, k.x, k.z, k.yaw); return l[0] > k.x0 - m && l[0] < k.x1 + m && l[1] > k.z0 - m && l[1] < k.z1 + m; });
+  const keepOff = (x, z, m) => {
+    for (const k of keep) {
+      if (k.r) { const dx = x - k.x, dz = z - k.z, d = Math.hypot(dx, dz), R = k.r + m; if (d < R) { const q = d > 0.1 ? R / d : 0; x = q ? k.x + dx * q : k.x + R; z = q ? k.z + dz * q : k.z; } continue; }
+      const l = toRectLocal(x, z, k.x, k.z, k.yaw), out = [l[0] - (k.x0 - m), (k.x1 + m) - l[0], l[1] - (k.z0 - m), (k.z1 + m) - l[1]];
+      if (Math.min(out[0], out[1], out[2], out[3]) <= 0) continue;
+      const i = out.indexOf(Math.min(out[0], out[1], out[2], out[3])), q = i < 2 ? [i ? k.x1 + m : k.x0 - m, l[1]] : [l[0], i === 3 ? k.z1 + m : k.z0 - m];
+      [x, z] = fromRectLocal(q[0], q[1], k.x, k.z, k.yaw);
+    }
+    return [x, z];
+  };
   // A* on the heightfield's own cells, in a box round the two ends
   const route = (sx, sz, gx, gz) => {
     const s0 = [clamp(Math.round(sx / CELL), 1, GX - 2), clamp(Math.round(sz / CELL), 1, GZ - 2)], g0 = [clamp(Math.round(gx / CELL), 1, GX - 2), clamp(Math.round(gz / CELL), 1, GZ - 2)];
@@ -4047,6 +4071,7 @@ function planLinks(world) {
         let c = st * (1 + grade * grade * 320);
         if (hj < 0.8) c += st * 60;                                                      // water: only if there is no way round
         if (world.river[j] > 0.25) c += 14;
+        if (keep.length && shutAt(j)) c += st * 400;              // round the airfield or the farm, not through it
         const u = world.urban[j]; if (u > 0.05 && Math.hypot(xx - s0[0], zz - s0[1]) > 5) c += 12 + u * 40;   // round the other towns, not through them
         const ng = gi + c, k = li(xx, zz);
         if (ng < g[k]) { g[k] = ng; from[k] = li(x, z); push([ng + Math.hypot(xx - g0[0], zz - g0[1]), xx, zz]); }
@@ -4093,6 +4118,7 @@ function planLinks(world) {
     for (let it = 0; it < 3; it++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; if (i > 0) o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25]); if (i < pts.length - 2) o.push([a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
     const res = [pts[0]];
     for (let i = 1; i < pts.length; i++) { const a = res[res.length - 1], d = Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d >= LINK.step || i === pts.length - 1) res.push(pts[i]); }
+    if (keep.length) for (let i = 1; i < res.length - 1; i++) res[i] = keepOff(res[i][0], res[i][1], LINK.hw + 1);
     // the profile: the ground, smoothed, held to a grade, pinned to the town at one end and the expressway at the other
     const n = res.length, gnd = res.map(q => world.sampleHeight(q[0], q[1]));
     let prof = gnd.map(h => Math.max(h, 1.8));
@@ -4298,6 +4324,17 @@ function planCountry(world) {
   const cityNear = (x, z) => { let b = world.cities[0], bd = 1e30; world.cities.forEach(c => { if (!c.centre) return; const d = Math.hypot(c.centre[0] - x, c.centre[1] - z); if (d < bd) { bd = d; b = c; } }); return b; };
   let roads = 0, km = 0;
   const count = r => { if (!r) return null; roads++; for (let i = 1; i < r.pts.length; i++) km += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][2] - r.pts[i - 1][2]) / 1000; return r; };
+  // every site is out of bounds to every country road, its own included: the road comes to the gate and stops there
+  (world.airports || []).forEach(a => world._roadKeepOut.push({ x: a.cx, z: a.cz, yaw: a.yaw, x0: -a.sx / 2, x1: a.sx / 2, z0: -90, z1: a.sz - 100 - (a.big ? 0 : 2) }));
+  const gateOff = { farm: 62, rest: 30, windfarm: 20 };
+  sites.forEach(s => world._roadKeepOut.push({ x: s.x, z: s.z, r: 15 }));
+  marks.forEach(m => world._roadKeepOut.push({ x: m.x, z: m.z, r: (gateOff[m.kind] || 16) - 7 }));
+  // and what stands outside that circle, in the site's own frame [x0, x1, z0, z1] with the gate towards +z (+-z for a lighthouse or a lookout)
+  const YARD = { lighthouse: [[-16, 12, -5, 6]], mast: [[-6, 4, -14, -8]], camp: [[-19, 13, -11, 13.5]], farm: [[-36, 51, 18, 54]], rest: [[-15, 25, -9, 3]] };
+  marks.forEach(m => {
+    (YARD[m.kind] || []).forEach(q => world._roadKeepOut.push({ x: m.x, z: m.z, yaw: m.yaw * 180 / Math.PI, x0: q[0], x1: q[1], z0: q[2], z1: q[3] }));
+    (m.turbines || []).forEach(t => world._roadKeepOut.push({ x: t[0], z: t[1], r: 5 }));
+  });
   // an inland trunk through the hill towns, so the middle of the island is not only reached from the coast
   const town = n => world.cities.find(c => c.name === n);
   const edge = (c, to) => { let best = null, bs = -1e30; const dx = to[0] - c.centre[0], dz = to[1] - c.centre[1], dl = Math.hypot(dx, dz) || 1; c.roads.forEach(r => { if (r.link || r.elevated || !r.pts || r.halfWidth < 4) return; r.pts.forEach(p => { const s = ((p[0] - c.centre[0]) * dx + (p[2] - c.centre[1]) * dz) / dl; if (s > bs) { bs = s; best = p; } }); }); return best; };
@@ -4310,7 +4347,7 @@ function planCountry(world) {
   ((world.ski && world.ski.resorts) || []).forEach(r => { const x = r.base[0] + r.dir[0] * 40, z = r.base[1] + r.dir[1] * 40; r.road = spur(x, z, r.baseY, r.name + " Ski Road", "ski", 5200); });
   sites.forEach(s => { const x = s.x + Math.sin(s.yaw) * 22, z = s.z + Math.cos(s.yaw) * 22; s.road = !!spur(x, z, s.h, s.name + " Road", "onsen", 4200); });
   const REACH = { lighthouse: 4200, windfarm: 4800, mast: 4200, rest: 900, farm: 2600, lookout: 2200, camp: 1600, shrine: 2600 };
-  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
+  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" || m.kind === "camp" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
   console.log("[Konto] the country: " + sites.length + " hot springs, " + marks.length + " landmarks, " + roads + " country roads to them (" + km.toFixed(1) + " km)");
 }
 
@@ -8034,10 +8071,9 @@ function clearOverlaps(city, boxes) {
   if (gone.size) { for (let i = boxes.length - 1; i >= 0; i--) if (gone.has(boxes[i])) boxes.splice(i, 1); }
   console.log("[Konto] " + city.name + ": " + gone.size + " buildings removed for sharing a footprint");
 }
-function clearRoadCorridors(w, city, boxes) {
+function roadCorridors(w) {
   // Every city's roads count, not just this one's: the capital's plots cover
   // the ground the little towns' streets run over.
-  if (!w._corridors) {
   const cell = 40, grid = new Map();
   let maxR = 0;
   const add = (x, z, r, deckY, ref) => {
@@ -8060,14 +8096,14 @@ function clearRoadCorridors(w, city, boxes) {
   }));
   // and the expressway, which runs past the edge of more than one town
   if (w.highway) { const P = w.highway.pts; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 3)); for (let k = 0; k < n; k++) { const t = k / n, y = a[1] + (b[1] - a[1]) * t, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t; add(x, z, w.highway.hw + 2, w.highway.bridge[i] ? y : null, w.highway); } } }
-  w._corridors = { cell: cell, grid: grid, maxR: maxR };
-  }
-  const cell = w._corridors.cell, grid = w._corridors.grid, maxR = w._corridors.maxR;
-  let trimmed = 0, dropped = 0;
-  for (let bi = boxes.length - 1; bi >= 0; bi--) {
-    const b = boxes[bi];
-    if (b.deck || b.landmark || b.shoulder) continue;
-    let gone = false;
+  // and the airport expressway, which is planned with the map and built with the airport
+  if (w.airRoute) { const P = w.airRoute.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let k = 0; k <= n; k++) add(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w.airRoute.hw + 1.5, null, w.airRoute); } }
+  return { cell: cell, grid: grid, maxR: maxR };
+}
+// Cut one building back until it is clear of every road. Returns how many cuts it took, or -1 when there is nothing left worth keeping.
+function trimOffRoads(C, b, least) {
+    const cell = C.cell, grid = C.grid, maxR = C.maxR;
+    let gone = false, trimmed = 0;
     for (let pass = 0; pass < 10 && !gone; pass++) {
       const R = Math.hypot(b.size[0], b.size[1]) * 0.5 + maxR + 1;
       const x0 = Math.floor((b.c[0] - R) / cell), x1 = Math.floor((b.c[0] + R) / cell);
@@ -8089,13 +8125,68 @@ function clearRoadCorridors(w, city, boxes) {
       if (!worst) break;
       // shrink along that axis by the overlap, keeping the far side where it was
       const ns = b.size[worst.axis] - worst.pen;
-      if (ns < 3) { if (b.shopRef) break; gone = true; break; }
+      if (ns < least) { gone = true; break; }
+      if (pass === 9) { gone = true; break; }               // still in the road after ten cuts
       const shift = -worst.sign * worst.pen * 0.5;
       const wc = fromRectLocal(worst.axis === 0 ? shift : 0, worst.axis === 1 ? shift : 0, b.c[0], b.c[1], b.yaw);
       b.size = b.size.slice(); b.size[worst.axis] = ns; b.c = wc;
       trimmed++;
     }
-    if (gone) { boxes.splice(bi, 1); dropped++; }
+    return gone ? -1 : trimmed;
+}
+// May a shop go on this plot? It is a building that is never moved once it is chosen, so a plot a road runs through is not offered one.
+function shopClearOfRoads(w, p) {
+  const C = w._shopCorridors || (w._shopCorridors = roadCorridors(w)), b = { c: p.centre, size: p.size.slice(), yaw: p.yaw, y: p.groundY, h: 9 };
+  return trimOffRoads(C, b, 7) >= 0 && b.size[0] * b.size[1] > p.size[0] * p.size[1] * 0.45;
+}
+// The same for a row of plots that is to become one building (a mall, a police station).
+function rowClearOfRoads(w, p, row) {
+  const u = (row.lo + row.hi) / 2, v = (row.loF + row.hiF) / 2;
+  return shopClearOfRoads(w, { centre: [p.centre[0] + row.l[0] * u + row.f[0] * v, p.centre[1] + row.l[1] * u + row.f[1] * v], size: [row.hi - row.lo, row.hiF - row.loF], yaw: p.yaw, groundY: p.groundY });
+}
+// The piers under a viaduct come down every so often along it, and some came down in the middle of the avenue below. Each one is slid along
+// its viaduct to the nearest spot clear of every road, street, ramp and track; where there is none the span is simply a longer one.
+function settlePiers(w, city, boxes) {
+  const C = w._corridors, SG = 60, sg = new Map();
+  (city.streetPlan || []).forEach(L => L.runs.forEach(r => { const a = L.pt(r[0]), c = L.pt(r[1]), n = Math.max(1, Math.ceil(Math.hypot(c[0] - a[0], c[1] - a[1]) / 20)); for (let k = 0; k <= n; k++) { const key = Math.floor((a[0] + (c[0] - a[0]) * k / n) / SG) + "," + Math.floor((a[1] + (c[1] - a[1]) * k / n) / SG); let l = sg.get(key); if (!l) sg.set(key, l = new Set()); l.add(r); r._s = [a[0], a[1], c[0], c[1], L.hw]; } }));
+  const clear = (x, z, r, path, top) => {
+    const gx = Math.floor(x / C.cell), gz = Math.floor(z / C.cell);
+    for (let i = gx - 1; i <= gx + 1; i++) for (let j = gz - 1; j <= gz + 1; j++) for (const e of C.grid.get(i + "," + j) || []) if (e[4] !== path && (e[3] === null || e[3] < top - 0.5) && Math.hypot(e[0] - x, e[1] - z) < e[2] + r) return false;
+    const sx = Math.floor(x / SG), sz = Math.floor(z / SG);
+    for (let i = sx - 1; i <= sx + 1; i++) for (let j = sz - 1; j <= sz + 1; j++) for (const q of sg.get(i + "," + j) || []) if (distToSeg(x, z, q._s[0], q._s[1], q._s[2], q._s[3]) < q._s[4] + r) return false;
+    return true;
+  };
+  let moved = 0, dropped = 0;
+  for (let bi = boxes.length - 1; bi >= 0; bi--) {
+    const b = boxes[bi]; if (!b.pier || !b.pierOn) continue;
+    const path = b.pierOn, P = path.pts, n = P.length, r = b.size[0] * 0.62, top = b.y + b.h;
+    const at = d => {                                       // d metres along the viaduct from where the pier was put
+      let i = b.pierSeg, q = Math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][2] - P[i][2]) * 0.5 + d;
+      for (let g = 0; g < 40; g++) {
+        const a = P[i], e = P[(i + 1) % n], L = Math.hypot(e[0] - a[0], e[2] - a[2]) || 1e-6;
+        if (q < 0) { if (!i && !path.loop) return null; i = (i - 1 + n) % n; q += Math.hypot(P[(i + 1) % n][0] - P[i][0], P[(i + 1) % n][2] - P[i][2]); continue; }
+        if (q > L) { q -= L; i++; if (i >= (path.loop ? n : n - 1)) { if (!path.loop) return null; i = 0; } continue; }
+        const t = q / L; return { x: a[0] + (e[0] - a[0]) * t, z: a[2] + (e[2] - a[2]) * t, y: a[1] + (e[1] - a[1]) * t, yaw: yawFrom([(e[0] - a[0]) / L, (e[2] - a[2]) / L]) };
+      }
+      return null;
+    };
+    if (clear(b.c[0], b.c[1], r, path, top)) continue;
+    let q = null;
+    for (let d = 2; d <= 30 && !q; d += 2) for (const sd of [1, -1]) { const s = at(d * sd); if (s && clear(s.x, s.z, r, path, s.y - 1.4)) { q = s; break; } }
+    if (!q) { boxes.splice(bi, 1); dropped++; continue; }
+    const gy = w.sampleHeight(q.x, q.z); b.c = [q.x, q.z]; b.yaw = q.yaw; b.y = gy; b.h = Math.max(2, q.y - 1.4 - gy); moved++;
+  }
+  city.pierClear = { moved: moved, dropped: dropped };
+  if (moved || dropped) console.log("[Konto] " + city.name + ": " + moved + " viaduct piers slid clear of the roads under them, " + dropped + " left out");
+}
+function clearRoadCorridors(w, city, boxes) {
+  const C = w._corridors || (w._corridors = roadCorridors(w));
+  let trimmed = 0, dropped = 0;
+  for (let bi = boxes.length - 1; bi >= 0; bi--) {
+    const b = boxes[bi];
+    if (b.deck || b.landmark || b.shoulder) continue;
+    const r = trimOffRoads(C, b, 3);
+    if (r < 0) { if (b.shopRef) { console.warn("[Konto] a shop stands in a road: " + b.shopRef.name + " at " + Math.round(b.c[0]) + "," + Math.round(b.c[1])); continue; } boxes.splice(bi, 1); dropped++; } else trimmed += r;
   }
   city.roadClear = { trimmed: trimmed, dropped: dropped };
 }
@@ -10530,13 +10621,14 @@ function buildScene(w) {
         since = 0;
         const groundY = world.sampleHeight(mid[0], mid[1]);
         // a pier is a column: solid from the street up to the underside of the deck, and nothing above it
-        boxes.push({ c: mid, size: [path.halfWidth * 0.55, path.halfWidth * 0.55], yaw: ya, y: groundY, h: Math.max(2, deckY - 1.4 - groundY), deck: true, style: "deck", pier: true });
+        boxes.push({ c: mid, size: [path.halfWidth * 0.55, path.halfWidth * 0.55], yaw: ya, y: groundY, h: Math.max(2, deckY - 1.4 - groundY), deck: true, style: "deck", pier: true, pierOn: path, pierSeg: s2 });
       }
     });
 
     clearRoadCorridors(w, city, boxes);
     clearLocalStreets(w, city, boxes);
     planStreets(w, city, boxes);
+    settlePiers(w, city, boxes);
     clearOverlaps(city, boxes);
     groundBoxes(w, boxes);
     finishShops(boxes);
@@ -10726,6 +10818,7 @@ function buildScene(w) {
   try { buildBoats(root, w); } catch (e) { console.warn("[Konto] the boats could not be built:", e); }
   try { buildBeaches(root, w); } catch (e) { console.warn("[Konto] the beaches could not be dressed:", e); }
   vegBuild(root);
+  try { LIVING.build(w); } catch (e) { console.error("[Konto] the traffic could not be built:", e); }
   drive.car = null;
   drive.train = null;
   drive.parked.length = 0;
@@ -12467,7 +12560,17 @@ function buildCarparks(root, w) {
     const swap = site.size[1] > site.size[0];
     const W = Math.min(64, Math.max(site.size[0], site.size[1]) - 2.5), S = Math.min(site.size[0], site.size[1]) - 2.5;
     const D = Math.min(32, S - 2 * (LANE + 0.3));
-    const BAY = 2.5, ROW = 5.2, nb = Math.floor((W - 1) / BAY), X = nb * BAY / 2, x0 = -X;
+    const BAY = 2.5, ROW = 5.2;
+    // the stair core stands outside the decks at one corner: whichever corner is clear of the streets, and a shorter car park if none is
+    const streetAt = (u, v, pad) => {
+      const q = fromRectLocal(u, v, site.c[0], site.c[1], site.yaw + (swap ? 90 : 0));
+      return w.cities.some(c => (c.streetPlan || []).some(L => L.runs.some(run => { const a = L.pt(run[0]), b = L.pt(run[1]); return distToSeg(q[0], q[1], a[0], a[1], b[0], b[1]) < L.hw + pad; }))
+        || c.roads.some(r => !r.elevated && r.pts && r.pts.some((p, i) => i && distToSeg(q[0], q[1], r.pts[i - 1][0], r.pts[i - 1][2], p[0], p[2]) < r.halfWidth + pad)));
+    };
+    let nb = Math.floor((W - 1) / BAY), core = null;
+    for (const most = nb; nb > most - 8 && !core; nb -= 2) core = [[1, -1], [1, 1], [-1, -1], [-1, 1]].find(k => !streetAt(k[0] * (nb * BAY / 2 + 2.2), k[1] * (D / 2 - 2.2), 2.7)) || null;
+    if (!core) return; nb += 2;
+    const X = nb * BAY / 2, x0 = -X;
     if (D < 2 * ROW + 6 || X < LAND + 9) return;           // no room for two rows, an aisle and a ramp of sane steepness
     const yawDeg = site.yaw + (swap ? 90 : 0);
     const gy = world.surfaceY(site.c[0], site.c[1]);
@@ -12561,9 +12664,9 @@ function buildCarparks(root, w) {
       box(lamps, cp, 0, y - 0.33, 0, 2 * X - 2, 0.06, 0.3);
     }
     // a stair core at one end, which is also where the sign goes
-    const sx = X + 2.2;
-    box(concrete, cp, sx, gy + (H + 2.4) / 2, -D / 2 + 2.2, 3.6, H + 2.4, 3.6);
-    { const q = cp.L(sx, -D / 2 + 2.2); solids.push({ c: [q[0], q[1]], size: [3.6, 3.6], yaw: yawDeg, y: gy, h: H + 2.4 }); }
+    const sx = core[0] * (X + 2.2), sz = core[1] * (D / 2 - 2.2);
+    box(concrete, cp, sx, gy + (H + 2.4) / 2, sz, 3.6, H + 2.4, 3.6);
+    { const q = cp.L(sx, sz); solids.push({ c: [q[0], q[1]], size: [3.6, 3.6], yaw: yawDeg, y: gy, h: H + 2.4 }); }
     // bay lines on every level, the ground included, and the bays themselves (none across the end a ramp turns through)
     for (let lv = 0; lv <= top; lv++) {
       const y = lv ? gy + lv * CARPARK_DECK + 0.012 : gy + 0.03;
@@ -12582,7 +12685,7 @@ function buildCarparks(root, w) {
       });
     }
     // the sign on the corner, on a mast above the roof parapet
-    const q = cp.L(sx, -D / 2 + 2.2);
+    const q = cp.L(sx, sz);
     const signMat = new THREE.MeshStandardMaterial({ map: carparkSignTexture(), roughness: 0.5, emissive: new THREE.Color(0.75, 0.85, 1), emissiveIntensity: 0 });
     signMat.emissiveMap = signMat.map; nightMats.push({ m: signMat, gain: 1.1 });
     const sign = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 0.25), signMat);
@@ -13258,29 +13361,29 @@ function updateParking(dt) {
   if (parking.t < 1.0 || !parking.bays.length || !player.placed) return;
   parking.t = 0;
   const px = player.pos.x, pz = player.pos.z;
-  const KINDS = ["kei", "hatch", "sedan", "suv", "keivan", "onebox", "hatch", "sedan"];
   for (let i = drive.parked.length - 1; i >= 0; i--) {
     const q = drive.parked[i];
     if (q.scenery && Math.hypot(q.pos.x - px, q.pos.z - pz) > 200) { q.bay.spawned = null; drive.parked.splice(i, 1); }
   }
+  // The ones within reach are real (you can walk into them, and steal them), nearest first; every other car in a bay is drawn where it
+  // stands by LIVING.drawBays, from the same bay, so it is the same car whichever way it is done.
   let live = drive.parked.filter(q => q.scenery).length;
-  // a car park keeps better cars than the kerb: saloons and sports cars, and once in a long while something exotic under a cover of dust
-  const GKINDS = ["kei", "hatch", "sedan", "suv", "saloon", "sedan", "hatch", "onebox", "sports", "kei", "saloon", "suv"];
-  const EXOTIC = CAR_KINDS.filter(k => k.exotic).map(k => k.name);
-  for (let i = 0; i < parking.bays.length && live < 44; i++) {
+  const want = [];
+  for (let i = 0; i < parking.bays.length; i++) {
     const b = parking.bays[i];
     if (!b.occ || b.spawned) continue;
     const R = b.garage ? 110 : 130;
-    if (Math.abs(b.x - px) > R || Math.abs(b.z - pz) > R || Math.hypot(b.x - px, b.z - pz) > R) continue;
-    const name = b.garage ? (b.kind < 0.012 ? EXOTIC[Math.floor(b.kind * 99991) % EXOTIC.length] : b.kind < 0.035 ? "super" : GKINDS[Math.floor(b.kind * 7919) % GKINDS.length])
-                          : KINDS[Math.floor(b.kind * KINDS.length) % KINDS.length];
-    const ki = CAR_KINDS.findIndex(k => k.name === name);
-    if (ki < 0) continue;
-    const kind = CAR_KINDS[ki], pal = PAINT[kind.palette || "common"] || PAINT.common;
-    const rec = { kind: ki, pos: new THREE.Vector3(b.x, b.y !== undefined ? b.y : world.footY(b.x, b.z) + 0.04, b.z), yaw: b.yaw,
-                  colour: (kind.colour || pal[Math.floor(b.kind * 997) % pal.length]).slice(), uv: [0, 0], scenery: true, bay: b, garage: b.garage || null };
+    if (Math.abs(b.x - px) > R || Math.abs(b.z - pz) > R) continue;
+    const d = Math.hypot(b.x - px, b.z - pz); if (d <= R) want.push([d, b]);
+  }
+  want.sort((a, b) => a[0] - b[0]);
+  for (const [d, b] of want) {
+    if (live >= (d < 30 ? 70 : 44)) break;
+    const c = LIVING.bayCar(b); if (!c) continue;
+    const rec = { kind: c.kind, pos: new THREE.Vector3(b.x, c.y, b.z), yaw: b.yaw, colour: c.colour.slice(), uv: [0, 0], scenery: true, bay: b, garage: b.garage || null };
     b.spawned = rec; drive.parked.push(rec); live++;
   }
+  LIVING.drawBays();
 }
 
 // =====================================================================
@@ -15608,6 +15711,7 @@ function planStreets(w, city, boxes) {
     for (let i = 1; i < pts.length; i++) addArt([pts[i - 1][0], pts[i - 1][2]], [pts[i][0], pts[i][2]], r.halfWidth);
   }));
   if (w.highway) { const P = w.highway.pts; for (let i = 0; i < P.length; i++) { const q = P[(i + 1) % P.length]; addArt([P[i][0], P[i][2]], [q[0], q[2]], w.highway.hw); } }
+  if (w.airRoute) { const P = w.airRoute.pts; for (let i = 1; i < P.length; i++) addArt(P[i - 1], P[i], w.airRoute.hw); }
   const artDist = (x, z) => { const l = art.get(Math.floor(x / AC) + "," + Math.floor(z / AC)); let m = 1e9; if (l) for (const s of l) m = Math.min(m, distToSeg(x, z, s[0], s[1], s[2], s[3]) - s[4]); return m; };
   const nearArt = (x, z) => artDist(x, z) < 5.4;
   // what is built, to keep an extended street out of it
@@ -18508,7 +18612,7 @@ function buildTrafficLanes(city) {
             arc.push(arc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
           lanes.push({ pts: pts, arc: arc, length: arc[arc.length - 1], speed: limit,
                        loop: !!road.loop, road: ri, wide: wideDeck, kerb: k === perSide - 1,
-                       elevated: true });
+                       elevated: true, city: city.code || city.name, dir: dir, k: k });
         }
       }
       return;
@@ -18557,7 +18661,7 @@ function buildTrafficLanes(city) {
           for (let i = 1; i < pts.length; i++)
             arc.push(arc[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]));
           lanes.push({ pts: pts, arc: arc, length: arc[arc.length - 1], speed: limit,
-                       loop: !!road.loop && whole, road: ri, wide: wide, kerb: k === perSide - 1 });
+                       loop: !!road.loop && whole, road: ri, wide: wide, kerb: k === perSide - 1, city: city.code || city.name, dir: dir, k: k });
         });
       }
     }
@@ -18605,6 +18709,13 @@ function trafficPose(lane, car) {
   return p;
 }
 
+// Where the cars of one lane start the day, by how busy that road is: metres along it, spread out, with the odd gap. They are put out
+// once, over the whole island, when the world is made (LIVING.build), and never taken away again.
+function trafficSpawn(lane) {
+  const n = Math.floor(lane.length * lane.dens * clamp(traffic.max / 260, 0.35, 0.6) + Math.random()), gap = lane.length / Math.max(1, n), at = [];
+  for (let i = 0; i < n; i++) at.push(gap * (i + 0.15 + Math.random() * 0.6));
+  return at;
+}
 function buildTraffic(w, root) {
   traffic.lanes = [];
   traffic.cars = [];
@@ -18612,11 +18723,11 @@ function buildTraffic(w, root) {
   traffic.trim = [];
   traffic.deco = [];
   traffic.pool = [];
-  traffic.ready = false;
+  traffic.ready = false; LIVING.ready = false; LIVING.reset();
   if (!w.cities || !w.cities.length) return;
 
   w.cities.forEach(c => { traffic.lanes = traffic.lanes.concat(buildTrafficLanes(c)); });
-  traffic.lanes = traffic.lanes.filter(l => l.length > 60);
+  traffic.lanes = traffic.lanes.concat(LIVING.ringLanes(w)).filter(l => l.length > 24);
   if (!traffic.lanes.length) return;
   traffic.byLane = traffic.lanes.map(() => []);
   traffic.wideLanes = traffic.lanes.some(l => l.wide);
@@ -18657,88 +18768,15 @@ function buildTraffic(w, root) {
     traffic.paint.push(paint);
     traffic.trim.push(trim);
     traffic.deco.push(deco);
-    for (let i = 0; i < cap; i++) {
-      traffic.cars.push({ kind: ki, lane: -1, s: 0, v: 0, half: kind.L / 2,
-                          top: kind.top, live: false, uv: [0, 0] });
-    }
   });
-  traffic.lamps = makeHeadlights(root, 220);
+  traffic.lamps = makeHeadlights(root, 2600);
   loadCarModels(root);
+  if (traffic.modelsReady) traffic.modelsReady.then(() => LIVING.prewarm()).catch(() => {});
   traffic.ready = true;
 }
 
-function trafficSpawn(at) {
-  const lanes = traffic.lanes;
-  let budget = 6;
-  // How many cars there should be here at all. A ward in the middle of
-  // Tōkonto is nose to tail; a road through the rice is one car a minute, and
-  // the generator already knows which is which.
-  const city = cityAt(at.x, at.z);
-  const urban = city && city.footprint ? clamp01(city.footprint(at.x, at.z)) : 0;
-  const want = Math.round(traffic.max * (0.10 + 0.90 * Math.pow(urban, 0.55)));
-  let live = 0;
-  for (let c = 0; c < traffic.cars.length; c++) if (traffic.cars[c].live) live++;
-  if (live >= want) return;
-  // The exotics are let out one at a time, a few minutes apart, and which one is drawn by its share: the GT-R and the LC turn
-  // up most, a Chiron or a Huayra hardly ever.
-  if (traffic.exoticPick < 0 && clock > traffic.exoticNext && !traffic.cars.some(c => c.live && CAR_KINDS[c.kind].exotic)) {
-    const ex = CAR_KINDS.map((k, i) => [k, i]).filter(e => e[0].exotic);
-    let r = Math.random() * ex.reduce((a, e) => a + e[0].share, 0);
-    traffic.exoticPick = ex[ex.length - 1][1];
-    for (const e of ex) { r -= e[0].share; if (r <= 0) { traffic.exoticPick = e[1]; break; } }
-  }
-  for (let c = 0; c < traffic.cars.length && budget > 0 && live < want; c++) {
-    const car = traffic.cars[c];
-    if (car.live) continue;
-    const kind = CAR_KINDS[car.kind];
-    if (kind.dispatch) continue;
-    if (kind.exotic && car.kind !== traffic.exoticPick) continue;
-    for (let attempt = 0; attempt < 6; attempt++) {
-      const li = (Math.random() * lanes.length) | 0;
-      const lane = lanes[li];
-      // A ten-metre bus does not belong in a back street.
-      if (kind.wide && !lane.wide && traffic.wideLanes) continue;
-      const s = Math.random() * lane.length;
-      const p = sampleLane(lane, s);
-      const d = Math.hypot(p.x - at.x, p.z - at.z);
-      if (d > traffic.spawnR || d < traffic.clearR) continue;
-      // Not on top of anything already there, and with room to stop.
-      const here = traffic.byLane[li];
-      let blocked = false;
-      for (let i = 0; i < here.length; i++) {
-        const o = traffic.cars[here[i]];
-        if (Math.abs(o.s - s) < car.half + o.half + 9) { blocked = true; break; }
-      }
-      if (blocked) continue;
-      car.lane = li; car.yawNow = undefined;
-      car.s = s;
-      car.v = Math.min(lane.speed, car.top) * (0.65 + Math.random() * 0.35);
-      car.live = true;
-      car.spotted = false;
-      if (kind.exotic) { traffic.exoticPick = -1; traffic.exoticNext = clock + 150 + Math.random() * 210; }
-      const pal = PAINT[kind.palette || "common"] || PAINT.common;
-      car.colour = kind.colour ? kind.colour : pal[(Math.random() * pal.length) | 0];
-      // Which marque wears the badge, or which advertisement is on the bus.
-      if (kind.ads) {
-        car.uv[0] = 0;
-        car.uv[1] = adVOffset((Math.random() * ADS.length) | 0);
-      } else if (kind.marques && kind.marques.length > 1) {
-        const base = badgeUV(kind.marques[0]);
-        const pick = badgeUV(kind.marques[(Math.random() * kind.marques.length) | 0]);
-        car.uv[0] = pick.u0 - base.u0;
-        car.uv[1] = pick.v0 - base.v0;
-      } else { car.uv[0] = 0; car.uv[1] = 0; }
-      const list = traffic.byLane[car.lane];
-      let slot = list.length;
-      while (slot > 0 && traffic.cars[list[slot - 1]].s > s) slot--;
-      list.splice(slot, 0, c);
-      budget--;
-      live++;
-      break;
-    }
-  }
-}
-
+// (Cars used to be made here, out of nothing, a few hundred metres from the player. They are all made once now, with the map: see
+// game/living-traffic.js.)
 const _carMat = new THREE.Matrix4();
 const _carZero = new THREE.Matrix4().makeScale(0, 0, 0);
 let _carManned = true;          // parked cars are written with nobody in them
@@ -18759,6 +18797,7 @@ function carCircles(x, z, yaw, kind, out) {
   return kind.W * 0.5;
 }
 const _cc1 = [], _cc2 = [];
+const _bend = {};
 function trafficAhead(car, idx, dt) {
   const kind = CAR_KINDS[car.kind], a = car.at, sy = Math.sin(car.yawNow), cy = Math.cos(car.yawNow);
   const look = 9 + car.v * 2.4 + kind.L * 0.5;
@@ -18793,7 +18832,7 @@ function trafficAhead(car, idx, dt) {
     for (let k = 0; k < 3; k++) see(_cc1[k][0], _cc1[k][1], R, 0, false);
   }
   if (!(car.ignore > 0)) {
-    for (let j = 0; j < traffic.cars.length; j++) {
+    for (const j of LIVING.around(a.x, a.z, look + 6)) {
       const o = traffic.cars[j];
       if (j === idx || !o.live || !o.at || o.lane === car.lane) continue;
       if (Math.abs(o.at.x - a.x) > look + 6 || Math.abs(o.at.z - a.z) > look + 6) continue;
@@ -18820,8 +18859,8 @@ function trafficAhead(car, idx, dt) {
   // curves: slow for the bend before you are in it
   const lane = traffic.lanes[car.lane];
   if (lane && !car.dispatch) {
-    const p2 = sampleLane(lane, car.s + 20 + car.v * 0.8);
-    let dy = Math.abs(p2.yaw - car.yawNow); while (dy > Math.PI) dy = Math.abs(dy - Math.PI * 2);
+    const p2 = LIVING.at(lane, car.s + 20 + car.v * 0.8, _bend);      // (only which way it runs: no need to ask how high the ground is)
+    let dy = Math.abs(Math.atan2(p2.hx, p2.hz) - car.yawNow); while (dy > Math.PI) dy = Math.abs(dy - Math.PI * 2);
     if (dy > 0.12) cap = Math.min(cap, Math.max(3.5, Math.sqrt(2.0 / (dy / 20))));
   }
   // jammed against something that is not going to move: after a while, edge on
@@ -18850,7 +18889,7 @@ function makeHeadlights(root, cap) {
     g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
     const m = new THREE.MeshBasicMaterial({ vertexColors: true, map: softTexture(tex), blending: THREE.AdditiveBlending, transparent: true,
       depthWrite: false, side: THREE.DoubleSide, opacity: 0, toneMapped: false });
-    const mesh = new THREE.InstancedMesh(g, m, cap);
+    const mesh = new THREE.InstancedMesh(g, m, tex === "beam" ? 220 : cap);
     mesh.count = 0; mesh.frustumCulled = false; mesh.renderOrder = order;
     mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     root.add(mesh);
@@ -18894,14 +18933,15 @@ function updateHeadlights() {
   const glow = clamp01(Math.max(0.35 + lit * 0.75, own ? 0.38 : 0));
   L.mat.opacity = glow * 0.72 * clamp01(nightState.lit * 1.6 + 0.25); L.lampMat.opacity = glow; L.tailMat.opacity = glow * 0.9;      // the pool on the road only shows once it is dark
   let n = 0;
-  const put = (x, y, z, yaw, pitch, kind) => {
-    if (n >= L.mesh.instanceMatrix.count) return;
+  let beams = 0;
+  const put = (x, y, z, yaw, pitch, kind, far) => {
+    if (n >= L.lamps.instanceMatrix.count) return;
     const lh = clamp(kind.H * 0.40, 0.42, 0.95), fwd = kind.L * 0.5 - 0.06;
     _hlE.set(pitch || 0, yaw, 0, "YXZ"); _hlQ.setFromEuler(_hlE);
     _hlP.set(x + Math.sin(yaw) * fwd, y + lh, z + Math.cos(yaw) * fwd);
     _hlS.set(kind.W / 1.8, Math.max(0.2, lh - 0.05), kind.body === "bus" || kind.body === "truck" ? 1.3 : 1);
     _hlM.compose(_hlP, _hlQ, _hlS);
-    L.mesh.setMatrixAt(n, _hlM);
+    if (!far && beams < L.mesh.instanceMatrix.count) L.mesh.setMatrixAt(beams++, _hlM);
     _hlS.set(kind.W / 1.8, 1, 1);
     _hlM.compose(_hlP, _hlQ, _hlS);
     L.lamps.setMatrixAt(n, _hlM);
@@ -18912,16 +18952,18 @@ function updateHeadlights() {
     L.tails.setMatrixAt(n++, _hlM);
   };
   if (night) {
-    for (let i = 0; i < traffic.cars.length; i++) {
+    for (const i of LIVING.near) {
       const c = traffic.cars[i];
       if (!c.live || !c.at) continue;
       put(c.at.x, c.at.y, c.at.z, c.yawNow === undefined ? c.at.yaw : c.yawNow, c.at.pitch, CAR_KINDS[c.kind]);     // bikes too: a narrow kind puts its two lamps close together
     }
   }
+  // the rest of the city's, out to where the streets go into the haze: the lamps, without the pool on the road
+  if (night) for (const i of LIVING.far) { const c = traffic.cars[i], p = c.fx; if (c.live && !c.near && p) put(p.x, p.y, p.z, p.yaw, p.pitch, CAR_KINDS[c.kind], true); }
   if (own) {
     const d = drive.car; put(d.pos.x, d.pos.y, d.pos.z, d.yaw, d.pitch || 0, CAR_KINDS[d.kind]);
   }
-  L.mesh.count = n; L.mesh.instanceMatrix.needsUpdate = true;
+  L.mesh.count = beams; L.mesh.instanceMatrix.needsUpdate = true;
   L.lamps.count = n; L.lamps.instanceMatrix.needsUpdate = true;
   L.tails.count = n; L.tails.instanceMatrix.needsUpdate = true;
   if (L.spot) {
@@ -18943,12 +18985,17 @@ function updateTraffic(dt, at) {
   if (!traffic.ready) return;
   const counts = new Array(CAR_KINDS.length).fill(0);
 
+  LIVING.root = scene;
+  if (!LIVING.ready) return;
+  LIVING.before(dt, at);          // the rest of the island, and who is near enough to be driven properly
+  const NEAR = LIVING.near;
+
   // Where everything is, before anything moves. The collision, the prompt and
   // the braking all want a position, and one frame of lag on it is invisible.
-  for (let c = 0; c < traffic.cars.length; c++) {
+  for (const c of NEAR) {
     const car = traffic.cars[c];
     if (!car.live) continue;
-    const p = trafficPose(traffic.lanes[car.lane], car);
+    const p = LIVING.pose(car);
     car.at = p;
     // and it turns smoothly rather than snapping, even where the lane itself has a corner
     if (car.yawNow === undefined) car.yawNow = p.yaw;
@@ -18956,7 +19003,8 @@ function updateTraffic(dt, at) {
   }
 
   // Everything ahead of each car that is not in its own lane's queue.
-  for (let c = 0; c < traffic.cars.length; c++) {
+  LIVING.sort();
+  for (const c of NEAR) {
     const car = traffic.cars[c];
     if (!car.live || !car.at) continue;
     car.cap = car.dispatch ? Infinity : trafficAhead(car, c, dt);
@@ -18965,15 +19013,19 @@ function updateTraffic(dt, at) {
 
   // Drive, one lane at a time, from the car in front backwards so every car
   // knows where its leader is before it picks a speed.
-  for (let l = 0; l < traffic.byLane.length; l++) {
+  const busy = new Set(); for (const c of NEAR) if (traffic.cars[c].live) busy.add(traffic.cars[c].lane);
+  const over = [];
+  for (const l of busy) {
     const here = traffic.byLane[l];
-    if (!here.length) continue;
+    if (!here || !here.length) continue;
     const lane = traffic.lanes[l];
     for (let k = here.length - 1; k >= 0; k--) {
       const car = traffic.cars[here[k]];
+      if (!car.near) continue;
       let limit = car.dispatch ? car.top : Math.min(lane.speed, car.top);
       if (car.cap < limit) limit = car.cap;
       limit = xingLimit(car, lane, limit);
+      limit = LIVING.limit(car, here[k], limit, dt);      // the turn it is coming to
       if (car.crash > 0) limit = 0;
       // On a loop the last car's leader is the first car, one lap on.
       const wrap = k + 1 >= here.length && lane.loop && here.length > 1;
@@ -18987,17 +19039,23 @@ function updateTraffic(dt, at) {
       }
       car.v += clamp(limit - car.v, -7.5 * dt, 1.9 * dt);
       car.v = Math.max(0, car.v);
-      car.s += car.v * dt;
+      car.s += car.v * dt; car.t = LIVING.time;
+      if (!lane.loop && car.s > lane.length) car.s = lane.length;
+      if (car.exit && car.s >= car.exit.s && !car.dispatch) over.push(here[k]);
     }
   }
+  for (const c of over) LIVING.cross(traffic.cars[c], c);       // round the corner, on to the next road
+  const cam = camera.position;
+  LIVING.begin();
 
   // The car you are driving and the ones you parked are instances of the same
   // meshes, written first so a full pool can never crowd them out.
-  function writeCar(kindIdx, pos, yawV, colour, uv, pitchV, rollV, dmg, service) {
+  function writeCar(kindIdx, pos, yawV, colour, uv, pitchV, rollV, dmg, service, was) {
     const paint = traffic.paint[kindIdx];
     const i = counts[kindIdx];
-    if (i >= paint.instanceMatrix.count) return;
     const pool = traffic.pool[kindIdx];
+    const camD = Math.hypot(pos.x - cam.x, pos.y - cam.y, pos.z - cam.z);
+    if (camD > LIVING.viewR()) return false;
     // A bike pitches about its rear axle, not its middle, so a wheelie lifts
     // the front and keeps the back wheel on the road; and it leans into a turn.
     const two = TWO_WHEELERS[CAR_KINDS[kindIdx].body];
@@ -19011,8 +19069,8 @@ function updateTraffic(dt, at) {
     }
     // the player's own car (written first, slot 0 of its kind) is always the model
     const lodR = gfx.tier === "low" || perf.potato ? 45 : gfx.tier === "medium" ? 75 : gfx.tier === "high" ? 120 : 170;
-    const near = pool && pool.items[i] && (!CAR_MODELS[CAR_KINDS[kindIdx].name] || !CAR_MODELS[CAR_KINDS[kindIdx].name].user ||
-      (drive.car && drive.car.pos === pos) || Math.hypot(px - at.x, pz - at.z) < lodR);
+    const near = pool && pool.items[i] && i < paint.instanceMatrix.count && (!CAR_MODELS[CAR_KINDS[kindIdx].name] || !CAR_MODELS[CAR_KINDS[kindIdx].name].user ||
+      (drive.car && drive.car.pos === pos) || camD < lodR * (was ? 1.12 : 1) * (traffic.lean ? 0.7 : 1));
     if (pool && pool.items[i] && !near) pool.items[i].visible = false;
     if (near) {
       counts[kindIdx]++;
@@ -19040,42 +19098,35 @@ function updateTraffic(dt, at) {
         lamps[0].emissiveIntensity = 0.15 + Math.max(0, Math.sin(t)) * 2.6;
         lamps[1].emissiveIntensity = 0.15 + Math.max(0, Math.sin(t + Math.PI)) * 2.6;
       }
-      return;
+      LIVING.drawn.model++;
+      return true;
     }
-    // Loading, distant and capacity-limited vehicles stay culled.
+    // Too far for the model, or more of them than there are models: the same car, boiled down.
+    LIVING.draw(kindIdx, px, py, pz, yawV, pitchV || 0, rollA, colour || [0.8, 0.8, 0.8], camD);
+    return false;
   }
   if (drive.car) writeCar(drive.car.kind, drive.car.pos, drive.car.yaw, drive.car.colour,
                           drive.car.uv, (drive.car.pitch || 0) - (drive.car.slope || 0), (TWO_WHEELERS[CAR_KINDS[drive.car.kind].body]?drive.car.slide||0:-((drive.car.roll||0)+(drive.car.roadRoll||0))/.22), drive.car.dmg, drive.car.livery);
   _carManned = false;
-  drive.parked.forEach(p => writeCar(p.kind, p.pos, p.yaw, p.colour, p.uv, p.pitch || 0, p.slide || 0, p.dmg, p.livery));   // a bike left lying after a crash has a slide (its lean)
+  drive.parked.forEach(p => { p.model = writeCar(p.kind, p.pos, p.yaw, p.colour, p.uv, p.pitch || 0, p.slide || 0, p.dmg, p.livery, p.model); });   // a bike left lying after a crash has a slide (its lean)
   _carManned = true;
   dispatch.units.forEach(u => { if (u.free) writeCar(u.kind, u.pos, u.yaw, u.colour, [0, 0], 0, 0, null, u.svc); });
   police.units.forEach(u => { if (u.live) writeCar(u.kind, u.pos, u.yaw, u.colour, [0, 0], 0, 0, null, u.svc); });
 
-  // Recycle what has fallen behind, and write the transforms for what has not.
-  const order=traffic.renderOrder||(traffic.renderOrder=[]);order.length=0;
-  for(let i=0;i<traffic.cars.length;i++)if(traffic.cars[i].live)order.push(i);
-  const distance=i=>{const c=traffic.cars[i];return c.dispatch?-1:c.at?(c.at.x-at.x)**2+(c.at.z-at.z)**2:1e12;};
-  order.sort((a,b)=>distance(a)-distance(b));
+  // The traffic near you, nearest first, so the models go to the cars you can see best.
+  const order = traffic.renderOrder || (traffic.renderOrder = []); order.length = 0;
+  for (const i of LIVING.near) { const c = traffic.cars[i]; if (c.live && c.at) { c.camD = (c.at.x - cam.x) ** 2 + (c.at.z - cam.z) ** 2; order.push(i); } }
+  order.sort((a, b) => traffic.cars[a].camD - traffic.cars[b].camD);
   for (const c of order) {
-    const car = traffic.cars[c];
-    if (!car.live) continue;
-    const lane = traffic.lanes[car.lane];
-    const ranOut = !lane.loop && car.s > lane.length - car.half;
-    const p = trafficPose(lane, car);
-    if (ranOut || (!car.dispatch && Math.hypot(p.x - at.x, p.z - at.z) > traffic.killR)) {
-      const list = traffic.byLane[car.lane];
-      const at_ = list.indexOf(c);
-      if (at_ >= 0) list.splice(at_, 1);
-      car.live = false;
-      continue;
-    }
-    writeCar(car.kind, p, car.yawNow === undefined ? p.yaw : car.yawNow, car.colour, car.uv, p.pitch, 0, null, car.livery||(car.dispatch&&car.dispatch.svc));
+    const car = traffic.cars[c], p = LIVING.pose(car);
+    car.model = writeCar(car.kind, p, car.yawNow === undefined ? p.yaw : car.yawNow, car.colour, car.uv, p.pitch, 0, null, car.livery||(car.dispatch&&car.dispatch.svc), car.model);
     // an exotic going by is worth a word, once
     if (CAR_KINDS[car.kind].exotic && !car.spotted && !drive.car && Math.hypot(p.x - at.x, p.z - at.z) < 30) {
       car.spotted = true; say("Is that a " + CAR_KINDS[car.kind].exotic + "?", 3);
     }
   }
+  LIVING.drawFar();
+  LIVING.end();
 
   for (let k = 0; k < CAR_KINDS.length; k++) {
     const n = counts[k];
@@ -19095,7 +19146,6 @@ function updateTraffic(dt, at) {
     if (pool) for (let i = n; i < pool.items.length; i++) pool.items[i].visible = false;
   }
 
-  trafficSpawn(at);
   updateHeadlights();
 }
 
@@ -19497,7 +19547,7 @@ function xingCarStop(X, gap, v) {
 // The speed limit a traffic car keeps for the crossings ahead of it on its lane.
 function xingLimit(car, lane, limit) {
   const S = lane.xstops; if (!S || !S.length || car.dispatch) return limit;
-  const front = car.s + (car.half || 2);
+  const front = (lane.loop ? ((car.s % lane.length) + lane.length) % lane.length : car.s) + (car.half || 2);
   for (let i = 0; i < S.length; i++) {
     let gap = S[i].s - front;
     if (lane.loop && gap < -2) gap += lane.length;
@@ -30397,7 +30447,7 @@ function placeShops(city) {
       const s = shops.list[i];
       if (Math.hypot(s.at[0] - p.centre[0], s.at[1] - p.centre[1]) < spacing) { near = true; break; }
     }
-    if (near) continue;
+    if (near || !shopClearOfRoads(world, p)) continue;
     // One in seven is a back-street armourer, and they are not on the main
     // streets: a hardware shop with a shutter, a nod, and a price list.
     const n = shops.list.length;
@@ -30814,7 +30864,7 @@ function mallSite(city, byBlock, minW, minD, cap, apart, rng, urban) {
     let row = mallRowOf(byBlock, p, cap);
     const blk = mallBlockOf(byBlock, p, cap);
     if (blk && blk.area > row.area) row = blk;
-    if (row.hi - row.lo < minW || row.depth < minD || row.depth > 140) continue;
+    if (row.hi - row.lo < minW || row.depth < minD || row.depth > 140 || !rowClearOfRoads(world, p, row)) continue;
     if (!bestRow || row.area > bestRow.area) { best = p; bestRow = row; }
   }
   return best ? { p: best, row: bestRow } : null;
@@ -31501,7 +31551,7 @@ function placeTownShops(w) {
       for (let g = 0; g < 500 && pool.length; g++) {
         const p = pool[(rng() * pool.length) | 0];
         if (shops.list.some(s => Math.hypot(s.at[0] - p.centre[0], s.at[1] - p.centre[1]) < 110)) continue;
-        if (p.shop) continue;
+        if (p.shop || !shopClearOfRoads(w, p)) continue;
         plotFaceRoad(city, p);
         const yaw = p.yaw * Math.PI / 180, half = p.size[1] * 0.5 + (window.SHOP_LIFE_ON && brand !== "arms" ? 0.62 : 1.6);
         const so = { brand: brand, name: SHOP_BRANDS[brand].name, city: city.name, at: [p.centre[0], p.centre[1]],
@@ -36827,7 +36877,7 @@ function dispatchRoadPoint(maxRun) {
   let min = Infinity;
   for (let li = 0; li < traffic.lanes.length; li++) {
     const lane = traffic.lanes[li];
-    if (lane.elevated) continue;
+    if (lane.elevated || lane.conn) continue;
     const a = lane.pts[0];
     if (Math.hypot(a[0] - px, a[2] - pz) > lane.length + 400) continue;
     let best = null;
@@ -36849,11 +36899,11 @@ function dispatchRoadPoint(maxRun) {
 function dispatchPickCar(ki) {
   let car = traffic.cars.find(c => c.kind === ki && !c.live && !c.dispatch);
   if (car) return car;
-  // every patrol car on the road is out: take the one furthest away
-  let far = -1;
+  // every patrol car on the road is out: take the one furthest away (out of sight; see dispatchPlace)
+  let far = LIVING.viewR();
   traffic.cars.forEach(c => {
-    if (c.kind !== ki || !c.live || c.dispatch || wanted.cops.indexOf(c) >= 0 || !c.at) return;
-    const d = Math.hypot(c.at.x - player.pos.x, c.at.z - player.pos.z);
+    if (c.kind !== ki || !c.live || c.near || c.dispatch || wanted.cops.indexOf(c) >= 0) return;
+    const d = Math.hypot(c.x - player.pos.x, c.z - player.pos.z);
     if (d > far) { far = d; car = c; }
   });
   return car || null;
@@ -36861,25 +36911,19 @@ function dispatchPickCar(ki) {
 
 function dispatchPlace(car, li, s) {
   const idx = traffic.cars.indexOf(car);
-  if (car.live) {
-    const l = traffic.byLane[car.lane], k = l.indexOf(idx);
-    if (k >= 0) l.splice(k, 1);
-  }
-  const list = traffic.byLane[li];
-  // whatever is parked on the spot where it joins the road gives way
-  for (let i = list.length - 1; i >= 0; i--) {
-    const o = traffic.cars[list[i]];
-    if (!o.dispatch && Math.abs(o.s - s) < car.half + o.half + 14) { o.live = false; list.splice(i, 1); }
-  }
+  if (car.live) LIVING.take(idx);
   const kind = CAR_KINDS[car.kind];
-  car.lane = li; car.yawNow = undefined; car.s = s; car.v = 0; car.live = true;
+  // the cars standing where it is to join the road stay there: it joins a little further back
+  const list = traffic.byLane[li], lane = traffic.lanes[li], taken = q => list.some(i => { const o = traffic.cars[i]; let d = Math.abs((lane.loop ? ((o.s % lane.length) + lane.length) % lane.length : o.s) - q); if (lane.loop) d = Math.min(d, lane.length - d); return d < car.half + o.half + 3; });
+  let at_ = s; for (let k = 0; k < 40 && taken(at_); k++) { const q = at_ - 4; if (q < 0 && !lane.loop) break; at_ = q < 0 ? q + lane.length : q; }
+  car.yawNow = undefined; car.v = 0; car.was = null; car.off = null; car.crash = 0;
   if (kind.colour) car.colour = kind.colour.slice();
   else { const pal = PAINT[kind.palette || "common"] || PAINT.common; car.colour = pal[(Math.random() * pal.length) | 0].slice(); }
   car.uv[0] = 0; car.uv[1] = 0;
-  let slot = list.length;
-  while (slot > 0 && traffic.cars[list[slot - 1]].s > s) slot--;
-  list.splice(slot, 0, idx);
-  car.at = sampleLane(traffic.lanes[li], s); car.yawNow = car.at.yaw;
+  LIVING.join(idx, li, at_);
+  car.near = true; if (LIVING.near.indexOf(idx) < 0) LIVING.near.push(idx);
+  car.at = LIVING.pose(car); car.yawNow = car.at.yaw;
+  return (s - at_ + lane.length) % lane.length;        // how much further back than it was asked to be
 }
 
 // Somewhere on the ground, not in the sea, about three hundred metres away.
@@ -36940,14 +36984,16 @@ function dispatchOnLane(u, car, rp) {
   const stop = rp.s - 3 - queued * 12;
   let raw = stop - Math.max(40, rp.run);
   if (!lane.loop) raw = Math.max(0, raw);
+  // It joins the road where you cannot see it do so: as far back as it was going to start, or from there on back to the first place out of sight.
+  for (let k = 0; k < 40; k++) { const q = lane.loop ? raw - k * 12 : Math.max(0, raw - k * 12), p = sampleLane(lane, q); if (LIVING.hidden(p.x, p.y, p.z)) { raw = q; break; } if (q === 0) break; }
   const start = raw < 0 ? raw + lane.length : raw;
-  dispatchPlace(car, rp.li, start);
-  u.car = car; u.target = start + (stop - raw); u.lane = rp.li;
+  const back = dispatchPlace(car, rp.li, start);
+  u.car = car; u.target = car.s + back + (stop - raw); u.lane = rp.li;
   car.dispatch = u; car.top = 2;
   return Math.max(10, stop - raw) / (u.vmax * 0.8);
 }
 function dispatchRelease(u) {
-  if (u.car) { u.car.dispatch = null; u.car.top = CAR_KINDS[u.car.kind].top; u.car.hailed = false; u.car.stopped = false; }
+  if (u.car) { u.car.dispatch = null; if (u.car.live) LIVING.plan(u.car); u.car.top = CAR_KINDS[u.car.kind].top; u.car.hailed = false; u.car.stopped = false; }
 }
 function dispatchClear() {
   dispatch.units.forEach(dispatchRelease);
@@ -37017,10 +37063,13 @@ function updateDispatch(dt) {
         u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt;
       } else if (u.state === "leaving") {
         u.v = Math.min(14, u.v + 3 * dt);
-        u.pos.x -= Math.sin(u.yaw) * u.v * dt; u.pos.z -= Math.cos(u.yaw) * u.v * dt;
+        if (!u.home || u.t2 > (u.homeAt || 0)) { u.home = LIVING.nearest(u.pos.x, u.pos.y, u.pos.z, 500); u.homeAt = (u.t2 || 0) + 6; }
+        if (u.home) chaseSteer(u, u.home.x, u.home.z, dt, 14);
+        u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt;
       }
       u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04;
-      if (u.state === "leaving") { u.t2 = (u.t2 || 0) + dt; if (u.t2 > 22) { dispatch.units.splice(i, 1); continue; } }
+      // finished with: back into the traffic at the first road it comes to, or gone once it is out of sight
+      if (u.state === "leaving") { u.t2 = (u.t2 || 0) + dt; if (u.t2 > 1.5 && LIVING.adopt(u, 26) || u.t2 > 22 && LIVING.hidden(u.pos.x, u.pos.y, u.pos.z)) { dispatch.units.splice(i, 1); continue; } }
     } else {
       const car = u.car;
       if (!car.live || car.dispatch !== u) { dispatchRelease(u); dispatch.units.splice(i, 1); continue; }   // taken, or recycled
@@ -37030,7 +37079,7 @@ function updateDispatch(dt) {
         car.top = Math.min(u.vmax, Math.sqrt(2 * 5.5 * Math.max(0, remain - 1.5)) + 0.4);
         // boxed in behind something slow, a long way short: skip the dull part
         if (car.v < 0.4 && remain > 25) u.stuck += dt; else u.stuck = 0;
-        if (u.stuck > 9) { car.s = Math.max(car.s, u.target - 30); u.stuck = 0; }
+        if (u.stuck > 9) { const t = sampleLane(traffic.lanes[car.lane], u.target - 30); if (LIVING.hidden(x, car.at ? car.at.y : 0, z) && LIVING.hidden(t.x, t.y, t.z)) { const k = traffic.cars.indexOf(car); LIVING.leave(k); const was = car.s; LIVING.join(k, car.lane, Math.max(car.s, u.target - 30)); if (car.s < was) u.target -= traffic.lanes[car.lane].length; } u.stuck = 0; }
       } else if (u.state === "waiting") car.top = 0;
       else {
         car.top = 15;
@@ -37152,11 +37201,13 @@ function policeSpawnPoint() {
   let best = null, bs = -1e9;
   for (let t = 0; t < 90; t++) {
     const lane = traffic.lanes[(Math.random() * traffic.lanes.length) | 0];
-    if (!lane || lane.elevated || lane.length < 30) continue;
+    if (!lane || lane.elevated || lane.conn || lane.length < 30) continue;
     const p = sampleLane(lane, Math.random() * lane.length), d = Math.hypot(p.x - px, p.z - pz);
-    if (d < 110 || d > 300 || Math.abs(p.y - player.pos.y) > 12) continue;
+    if (d < 110 || d > 600 || Math.abs(p.y - player.pos.y) > 12) continue;
     const behind = -((p.x - px) * fx + (p.z - pz) * fz) / d;          // out of the way you are looking
-    const score = behind * 80 - Math.abs(d - 170);
+    // out of sight if there is anywhere out of sight; on an open road, a long way behind you
+    const shut = LIVING.hidden(p.x, p.y, p.z); if (!shut && (d < 380 || behind < 0.3)) continue;
+    const score = behind * 80 - Math.abs(d - 170) + (shut ? 1000 : 0);
     if (score > bs) { bs = score; best = p; }
   }
   return best;
@@ -37170,7 +37221,10 @@ function callPolice(at) {
   if (police.units.filter(u => !u.leaving).length >= want) return;
   if (clock < police.nextAt) return;
   police.nextAt = clock + 1.2;
-  const p = policeSpawnPoint(); if (!p) return;
+  // the nearest patrol car on the road turns round and comes; when there is none, one comes out of a side street you cannot see down
+  let own = -1, od = 420; LIVING.near.forEach(i => { const c = traffic.cars[i]; if (!c.live || c.kind !== ki || c.dispatch || !c.at || Math.abs(c.at.y - player.pos.y) > 12) return; const d = Math.hypot(c.at.x - player.pos.x, c.at.z - player.pos.z); if (d < od) { od = d; own = i; } });
+  let p = null; if (own >= 0) { const c = traffic.cars[own]; p = { x: c.at.x, y: c.at.y - 0.04, z: c.at.z, yaw: c.yawNow }; LIVING.take(own); } else p = policeSpawnPoint();
+  if (!p) return;
   const kind = CAR_KINDS[ki], pal = PAINTS[0][1];
   const u = { live: true, kind: ki, pos: new THREE.Vector3(p.x, p.y + 0.04, p.z), yaw: p.yaw, v: 8, colour: (kind.colour || pal).slice(), at: null, yawNow: p.yaw, stuck: 0, busting: 0, officer: null, cool: 0 };
   u.at = u.pos; police.units.push(u); wanted.cops.push(u);
@@ -37226,8 +37280,11 @@ function updateChase(dt) {
   for (let i = police.units.length - 1; i >= 0; i--) {
     const u = police.units[i];
     if (u.leaving) {
-      u.v = Math.min(16, u.v + 4 * dt); u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt; u.t = (u.t || 0) + dt;
-      u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04; if (u.t > 14) { u.live = false; police.units.splice(i, 1); }
+      // the chase is over: to the nearest road, and back on patrol in the traffic
+      u.t = (u.t || 0) + dt; if (!u.home || u.t > u.homeAt) { u.home = LIVING.nearest(u.pos.x, u.pos.y, u.pos.z, 500); u.homeAt = u.t + 6; }
+      if (u.home) chaseSteer(u, u.home.x, u.home.z, dt, 14); else u.v = Math.min(16, u.v + 4 * dt);
+      u.pos.x += Math.sin(u.yaw) * u.v * dt; u.pos.z += Math.cos(u.yaw) * u.v * dt;
+      u.pos.y = world.footY(u.pos.x, u.pos.z) + 0.04; if (u.t > 0.8 && LIVING.adopt(u, 26) || u.t > 20 && LIVING.hidden(u.pos.x, u.pos.y, u.pos.z)) { u.live = false; police.units.splice(i, 1); }
       continue;
     }
     const d = Math.hypot(tx - u.pos.x, tz - u.pos.z);
@@ -37455,7 +37512,7 @@ function placePolice(w) {
         for (let g = 0; g < Math.min(pool.length, 300); g++) {
           const p = pool[(rng() * pool.length) | 0]; if (near(p)) continue;
           const row = mallRowOf(byBlock, p, 44);
-          if (row.hi - row.lo < 18 || row.depth < 14 || row.depth > 60) continue;
+          if (row.hi - row.lo < 18 || row.depth < 14 || row.depth > 60 || !rowClearOfRoads(w, p, row)) continue;
           const sc = -Math.abs(row.area - 1100);
           if (!bestRow || sc > bestRow.sc) { best = p; bestRow = Object.assign(row, { sc: sc }); }
         }
@@ -37654,6 +37711,7 @@ function hailTaxi() {
     if (!c.live || c.kind !== ki || c.dispatch || c.hailed || c.stopped) return;
     let gap = stop - c.s;
     if (lane.loop) gap = ((gap % lane.length) + lane.length) % lane.length;
+    else if (c.exit && c.exit.s < stop) return;          // (turning off before it gets to you)
     if (gap >= 6 && gap < bestGap) { bestGap = gap; best = c; }
   });
   if (best) {
@@ -37884,8 +37942,8 @@ function carBlocks(x, z, radius) {
 // prompt need and neither wants to pay for twice.
 function carsNear(x, z, radius, fn) {
   const r2 = radius * radius;
-  for (let i = 0; i < traffic.cars.length; i++) {
-    const c = traffic.cars[i];
+  for (let k = 0; k < LIVING.near.length; k++) {
+    const i = LIVING.near[k], c = traffic.cars[i];
     if (!c.live || !c.at) continue;
     const dx = c.at.x - x, dz = c.at.z - z;
     if (dx * dx + dz * dz > r2) continue;
@@ -37999,13 +38057,8 @@ function enterCar(index, jacked) {
   if (!jacked && c.v > 0.4 && !c.hailed && !c.stopped) {
     if (startJacking(index)) return;
   }
-  const lane = traffic.lanes[c.lane];
-  const p = sampleLane(lane, c.s);
-  // Take it out of the traffic: its lane slot goes back to the pool.
-  const list = traffic.byLane[c.lane];
-  const at = list.indexOf(index);
-  if (at >= 0) list.splice(at, 1);
-  c.live = false;
+  const p = c.at ? { x: c.at.x, y: c.at.y, z: c.at.z, yaw: c.yawNow } : LIVING.pose(c);
+  LIVING.take(index);                       // out of the traffic: it is yours now, and the same car
   drive.car = {
     kind: c.kind,
     pos: new THREE.Vector3(p.x, p.y, p.z),
@@ -38053,10 +38106,10 @@ function leaveCar() {
     drive.parked.push({ kind: c.kind, pos: c.pos.clone(), yaw: c.yaw,
                         colour: c.colour.slice(), uv: c.uv.slice(), dmg: c.dmg || null, livery:c.livery||null });
   }
-  // Only strangers' cars are forgotten, oldest first.
+  // Only strangers' cars are ever forgotten: the oldest of sixty, and never one you can see.
   let strangers = drive.parked.filter(q => !q.owned && !q.scenery && !q.rental).length;
-  while (strangers > 6) {
-    const at = drive.parked.findIndex(q => !q.owned && !q.scenery && !q.rental);
+  while (strangers > 60) {
+    const at = drive.parked.findIndex(q => !q.owned && !q.scenery && !q.rental && LIVING.hidden(q.pos.x, q.pos.y, q.pos.z)); if (at < 0) break;
     drive.parked.splice(at, 1);
     strangers--;
   }
@@ -40861,43 +40914,59 @@ function airportExtras(ap, G, ctx) {
   if (big) buildAirportHighway(ap, G);
 }
 // ---- the expressway from the capital ------------------------------------------------------------------------------------------------------------
-function buildAirportHighway(ap, G) {
-  const hw = 12;
-  const sh = 2.6;
-  const city = world.cities[0], start = fromRectLocal(0, ap.sz - 100 + 130, ap.cx, ap.cz, ap.yaw), inner = fromRectLocal(0, ap.sz - 100 - 70, ap.cx, ap.cz, ap.yaw);
+// Where it goes is settled with the map, before a building is placed. (It used to be routed when everything was already standing, over the
+// ground alone, and ran straight through the houses of Tomari and two shopping centres on the edge of the capital.) The search keeps off
+// every plot of every town, the airfields and the farms; whatever little it still has to touch where it joins the avenue is cut back by
+// clearRoadCorridors, the way it is for any other road.
+function planAirportRoute(world) {
+  world.airRoute = null;
+  const ap = (world.airports || []).find(a => a.big), city = world.cities[0]; if (!ap || !city) return;
+  const hw = 12 + 2.6, start = fromRectLocal(0, ap.sz - 100 + 130, ap.cx, ap.cz, ap.yaw), inner = fromRectLocal(0, ap.sz - 100 - 70, ap.cx, ap.cz, ap.yaw);
   let goal = null, gd = 1e12; city.roads.forEach(r => { if (r.elevated || r.halfWidth < 9 || !r.pts) return; r.pts.forEach(p => { const d = Math.hypot(p[0] - start[0], p[2] - start[1]); if (d < gd) { gd = d; goal = [p[0], p[2]]; } }); });
   if (!goal) return;
-  // a route that keeps off the steep ground and the deep water: A* on a 70 m grid
-  const C = 70, nx = Math.ceil(WORLD_X / C), nz = Math.ceil(WORLD_Z / C), hc = new Float32Array(nx * nz);
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) hc[j * nx + i] = world.sampleHeight(i * C + C / 2, j * C + C / 2);
-  const s0 = [Math.floor(start[0] / C), Math.floor(start[1] / C)], g0 = [Math.floor(goal[0] / C), Math.floor(goal[1] / C)], key = (i, j) => j * nx + i;
-  const gs = new Float32Array(nx * nz).fill(1e9), from = new Int32Array(nx * nz).fill(-1), open = [[0, s0[0], s0[1]]]; gs[key(s0[0], s0[1])] = 0;
-  const pop = () => { let bi = 0; for (let i = 1; i < open.length; i++) if (open[i][0] < open[bi][0]) bi = i; const r = open[bi]; open[bi] = open[open.length - 1]; open.pop(); return r; };
-  let found = false, guard = 0;
-  while (open.length && guard++ < 120000) {
-    const [, ci, cj] = pop(); if (ci === g0[0] && cj === g0[1]) { found = true; break; }
+  const C = 35, nx = Math.ceil(WORLD_X / C), nz = Math.ceil(WORLD_Z / C), N = nx * nz, hc = new Float32Array(N), shut = new Uint8Array(N), key = (i, j) => j * nx + i;
+  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) hc[key(i, j)] = world.sampleHeight(i * C + C / 2, j * C + C / 2);
+  const block = (x, z, w, d, yaw, v) => { const R = Math.hypot(w, d) / 2; for (let j = Math.max(0, Math.floor((z - R) / C)); j <= Math.min(nz - 1, Math.floor((z + R) / C)); j++) for (let i = Math.max(0, Math.floor((x - R) / C)); i <= Math.min(nx - 1, Math.floor((x + R) / C)); i++) { const l = toRectLocal(i * C + C / 2, j * C + C / 2, x, z, yaw); if (Math.abs(l[0]) < w / 2 && Math.abs(l[1]) < d / 2) shut[key(i, j)] = Math.max(shut[key(i, j)], v); } };
+  const pad = (hw + 12) * 2;
+  world.cities.forEach(c => (c.plots || []).forEach(p => block(p.centre[0], p.centre[1], p.size[0] + pad, p.size[1] + pad, p.yaw, 1)));
+  (world._roadKeepOut || []).forEach(k => { if (k.r) block(k.x, k.z, k.r * 2 + pad, k.r * 2 + pad, 0, 1); });
+  (world.airports || []).forEach(A => { const z0 = -A.sz - 60, z1 = A.sz - 60, q = fromRectLocal(0, (z0 + z1) / 2, A.cx, A.cz, A.yaw); block(q[0], q[1], A.sx + 120, z1 - z0, A.yaw, 2); });      // never across an airfield
+  const s0 = [Math.floor(start[0] / C), Math.floor(start[1] / C)], g0 = key(Math.floor(goal[0] / C), Math.floor(goal[1] / C)), gx = Math.floor(goal[0] / C), gz = Math.floor(goal[1] / C);
+  const gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hp = [];
+  const push = it => { hp.push(it); let i = hp.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (hp[q][0] <= hp[i][0]) break; const t = hp[q]; hp[q] = hp[i]; hp[i] = t; i = q; } };
+  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hp.length && hp[l][0] < hp[m][0]) m = l; if (r < hp.length && hp[r][0] < hp[m][0]) m = r; if (m === i) break; const t = hp[m]; hp[m] = hp[i]; hp[i] = t; i = m; } } return top; };
+  gs[key(s0[0], s0[1])] = 0; push([0, s0[0], s0[1], 0]);
+  let found = false;
+  while (hp.length) {
+    const [, ci, cj, g1] = pop(), k0 = key(ci, cj); if (k0 === g0) { found = true; break; } if (g1 > gs[k0]) continue;
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 1 || nj < 1 || ni >= nx - 1 || nj >= nz - 1) continue;
-      const d = Math.hypot(di, dj) * C, h0 = hc[key(ci, cj)], h1 = hc[key(ni, nj)], slope = Math.abs(h1 - h0) / d;
-      // never across an airfield: the runways, taxiways and aprons of every airport are out of bounds to it
-      const ax = ni * C + C / 2, az = nj * C + C / 2;
-      if ((world.airports || []).some(A => { const l = toRectLocal(ax, az, A.cx, A.cz, A.yaw); return Math.abs(l[0]) < A.sx / 2 + 60 && l[1] < A.sz - 60 && l[1] > -A.sz - 60; })) continue;
-      const cost = d * (1 + slope * 55 + (h1 < 0.6 ? 7 : 0) + (h1 > 90 ? 6 : 0)), g = gs[key(ci, cj)] + cost, k = key(ni, nj);
-      if (g < gs[k]) { gs[k] = g; from[k] = key(ci, cj); open.push([g + Math.hypot(ni - g0[0], nj - g0[1]) * C, ni, nj]); }
+      const k = key(ni, nj); if (shut[k] === 2) continue;
+      const d = Math.hypot(di, dj) * C, h1 = hc[k], slope = Math.abs(h1 - hc[k0]) / d;
+      const g = Math.fround(gs[k0] + d * (1 + slope * 55 + (h1 < 0.6 ? 7 : 0) + (h1 > 90 ? 6 : 0) + (shut[k] ? 120 : 0)));       // (as it is stored: compared unrounded, one cell could be taken up for ever)
+      if (g < gs[k]) { gs[k] = g; from[k] = k0; push([g + Math.hypot(ni - gx, nj - gz) * C, ni, nj, g]); }
     }
   }
   if (!found) { console.warn("[Konto] no route for the airport expressway"); return; }
-  let cell = key(g0[0], g0[1]); const route = []; while (cell >= 0) { route.push([(cell % nx) * C + C / 2, Math.floor(cell / nx) * C + C / 2]); cell = from[cell]; }
+  let cell = g0; const route = []; while (cell >= 0) { route.push([(cell % nx) * C + C / 2, Math.floor(cell / nx) * C + C / 2]); cell = from[cell]; }
   route.reverse(); route[0] = [start[0], start[1]]; route.unshift([inner[0], inner[1]]); route.push(goal);
-  let pts = route; for (let it = 0; it < 3; it++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
-  const res = [pts[0]]; let acc = 0; for (let i = 1; i < pts.length; i++) { const a = res[res.length - 1], d = Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d >= 14 || i === pts.length - 1) res.push(pts[i]); }
+  let pts = route.filter((q, i) => i < 2 || i > route.length - 3 || i % 2 === 0);      // (the grid's zig-zag, before the corners are rounded)
+  for (let it = 0; it < 3; it++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
+  const res = [pts[0]]; for (let i = 1; i < pts.length; i++) { const a = res[res.length - 1], d = Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d >= 14 || i === pts.length - 1) res.push(pts[i]); }
+  world.airRoute = { ap: ap, pts: res, hw: hw };
+}
+function buildAirportHighway(ap, G) {
+  const hw = 12;
+  const sh = 2.6;
+  const route = world.airRoute; if (!route || route.ap !== ap) return;
+  const city = world.cities[0], res = route.pts;
   const n = res.length, hh = res.map(p => world.sampleHeight(p[0], p[1])), dk = new Array(n);
   for (let i = 0; i < n; i++) { let m = -1e9; for (let k = -3; k <= 3; k++) m = Math.max(m, hh[clamp(i + k, 0, n - 1)]); dk[i] = Math.max(m + 0.3, 3.4); }
   // where it crosses a road or a railway it goes over it, with a long ramp either side, instead of through its traffic
   const CR = world._corridors;
   if (CR) for (let i = 8; i < n - 14; i++) {
     const x = res[i][0], z = res[i][1], gx = Math.floor(x / CR.cell), gz = Math.floor(z / CR.cell); let cross = false;
-    for (let j = gz - 1; j <= gz + 1 && !cross; j++) for (let k = gx - 1; k <= gx + 1 && !cross; k++) { const l = CR.grid.get(k + "," + j); if (!l) continue; for (const e of l) if (e[3] === null && Math.hypot(e[0] - x, e[1] - z) < e[2] + hw + sh + 2) { cross = true; break; } }
+    for (let j = gz - 1; j <= gz + 1 && !cross; j++) for (let k = gx - 1; k <= gx + 1 && !cross; k++) { const l = CR.grid.get(k + "," + j); if (!l) continue; for (const e of l) if (e[3] === null && e[4] !== route && Math.hypot(e[0] - x, e[1] - z) < e[2] + hw + sh + 2) { cross = true; break; } }
     if (cross) for (let q = Math.max(0, i - 8); q <= Math.min(n - 1, i + 8); q++) dk[q] = Math.max(dk[q], hh[q] + 6.8 * (1 - Math.abs(q - i) / 9));
   }
   const blur = (a, r) => a.map((_, i) => { let s = 0, c = 0; for (let k = -r; k <= r; k++) { s += a[clamp(i + k, 0, n - 1)]; c++; } return s / c; });
@@ -40919,7 +40988,8 @@ function buildAirportHighway(ap, G) {
   const emit = (data, widths, m) => bucketQuads(data, widths).forEach(bk => { const g = new THREE.BufferGeometry(); Object.keys(widths).forEach(nm => g.setAttribute(nm === "pos" ? "position" : nm === "nrm" ? "normal" : "uv", new THREE.Float32BufferAttribute(bk.d[nm], widths[nm]))); if (!widths.nrm) g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; scene.add(o); streamAdd(o, bk, STREAM.road * 1.4); });
   emit(road, { pos: 3, nrm: 3, uv: 2 }, mat); emit(paint, { pos: 3 }, whiteMat); emit(bar, { pos: 3, nrm: 3, uv: 2 }, barMat);
   // piers wherever it stands well above the ground, lamps, and two overhead signs
-  const piers = []; for (let i = 0; i < n; i += 2) if (d2[i] - hh[i] > 3.2) piers.push(i);
+  const piers = []; const pierClear = i => { if (!CR) return true; const x = res[i][0], z = res[i][1], gx = Math.floor(x / CR.cell), gz = Math.floor(z / CR.cell); for (let j = gz - 1; j <= gz + 1; j++) for (let k = gx - 1; k <= gx + 1; k++) for (const e of CR.grid.get(k + "," + j) || []) if (e[4] !== route && e[3] === null && Math.hypot(e[0] - x, e[1] - z) < e[2] + 7) return false; return true; };
+  for (let i = 0; i < n; i += 2) if (d2[i] - hh[i] > 3.2 && pierClear(i)) piers.push(i);
   if (piers.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMat("plastic", 0x9a9a94), piers.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); piers.forEach((i, k) => { const d = dir(i); e.set(0, Math.atan2(d[0], d[1]), 0); q.setFromEuler(e); const top = d2[i] - 0.9, bot = Math.min(hh[i], 0) - 3, ht = top - bot; m4.compose(new THREE.Vector3(res[i][0], bot + ht / 2, res[i][1]), q, new THREE.Vector3(hw * 1.1, ht, 3.2)); im.setMatrixAt(k, m4); }); im.frustumCulled = false; scene.add(im); }
   const lamps = []; for (let i = 3; i < n; i += 4) for (const sg of [-1, 1]) lamps.push([i, sg]);
   const lp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6), pbrMat("paint", 0x555b62), lamps.length), lh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.22, 0.6), new THREE.MeshBasicMaterial({ color: 0xfff1c0 }), lamps.length), m5 = new THREE.Matrix4();
@@ -40935,6 +41005,7 @@ function buildAirportHighway(ap, G) {
   }
   // and on the map
   city.roads.push({ pts: res.map((p, i) => [p[0], d2[i], p[1]]), halfWidth: hw + sh, elevated: false, loop: false, name: "Airport Expressway" });
+  LIVING.addRoad(res.map((p, i) => [p[0], d2[i] + 0.05, p[1]]), 24, [3.1, 9.0], "airport");       // four lanes, and traffic in all of them
   ap.highway = { n: n, len: along[n - 1], hw: hw, pts: res, deck: d2 };
   console.log("[Konto] airport expressway: " + Math.round(along[n - 1] / 100) / 10 + " km");
 }
