@@ -8251,6 +8251,7 @@ function finishShops(boxes) {
     s.door = [b.c[0] + fx * (face + 1.6), b.c[1] + fz * (face + 1.6)];
     s.sign = [b.c[0] + fx * (face + 0.3), b.c[1] + fz * (face + 0.3)];
     s.height = b.h;
+    Object.defineProperty(s, "box", { value: b, configurable: true, enumerable: false });      // (its front fits under this building's windows)
     s.built = true;
   });
 }
@@ -11162,6 +11163,8 @@ function tryStep(dx, dz, radius) {
   if (nx < 40 || nz < 40 || nx > WORLD_X - 40 || nz > WORLD_Z - 40) return false;
   if (world.sampleHeight(nx, nz) < 0.35 && world.bridgeY(nx, nz, player.pos.y) === null) return false;          // the waterline (a bridge over it is not)
   if (insideBuilding(nx, nz, radius)) return false;
+  // a built shopfront stands out from its wall (already in one: any way out is allowed)
+  if (window.ShopLife && ShopLife.hits && ShopLife.hits(nx, nz, radius, player.pos.y + 1) && !ShopLife.hits(player.pos.x, player.pos.z, radius, player.pos.y + 1)) return false;
   if (treeBlocks(nx, nz, radius, player.pos.x, player.pos.z)) return false;
   if (traffic.ready && carBlocks(nx, nz, radius) && !carBlocks(player.pos.x, player.pos.z, radius)) return false;     // (already overlapping a car: any way out is allowed)
   // The edge of a platform or a flight of steps is a drop, not a doorway.
@@ -11260,21 +11263,33 @@ function updateWalk(dt) {
 // with a margin so the near plane does not clip through the face of the wall.
 // Buildings and terrain both count: backing into a hillside is the same
 // problem as backing into an office block.
+// Is this point in a building as it is drawn, with what stands out from its walls: sills and piers, balconies, and the shopfronts, which are
+// half a metre deep with an awning over them. insideBuilding knows only the plain box, so the camera used to end up inside shop windows.
+function wallAt(x, z, r, y) {
+  if (window.ShopLife && ShopLife.hits && ShopLife.hits(x, z, r, y, true)) return true;
+  if (!solidGrid || !insideBuilding(x, z, r + 1.3, y)) return false;
+  for (const i of solidGrid.map.get(Math.floor(x / solidGrid.cell) + "," + Math.floor(z / solidGrid.cell)) || []) {
+    const b = solids[i], X = b.ex; if (b.y !== undefined && b.h !== undefined && (y > b.y + b.h - 0.25 || y + 1.6 < b.y)) continue;
+    const out = r + (X ? X.kind === 2 && y > b.y + X.gh - 0.3 ? 1.3 : X.proud + 0.06 : 0.12), l = toRectLocal(x, z, b.c[0], b.c[1], b.yaw);
+    if (Math.abs(l[0]) < b.size[0] * 0.5 + out && Math.abs(l[1]) < b.size[1] * 0.5 + out) return true;
+  }
+  return false;
+}
 function cameraReach(head, dir, want) {
   if (interior.active) return interiorReach(head, dir, want);
-  const margin = 0.4, steps = Math.max(8, Math.ceil(want / 0.55)), p = new THREE.Vector3();
+  const margin = 0.25, steps = Math.max(8, Math.ceil(want / 0.55)), p = new THREE.Vector3();
   const hits = d => {
     p.copy(head).addScaledVector(dir, -d);
     // with its height: over a roof is clear of the building (on a tower top the whole footprint used to count as wall,
     // which pulled the camera into his shoulder)
-    return insideBuilding(p.x, p.z, margin, p.y) || p.y < world.surfaceY(clamp(p.x, 0, WORLD_X), clamp(p.z, 0, WORLD_Z), head.y - 1.5) + 0.5;
+    return wallAt(p.x, p.z, margin, p.y) || p.y < world.surfaceY(clamp(p.x, 0, WORLD_X), clamp(p.z, 0, WORLD_Z), head.y - 1.5) + 0.5;
   };
   for (let i = 1; i <= steps; i++) {
     if (!hits(want * i / steps)) continue;
     // then halve in on where the wall really is, so walking past it the camera slides instead of jumping a step at a time
     let lo = want * (i - 1) / steps, hi = want * i / steps;
     for (let k = 0; k < 5; k++) { const m = (lo + hi) / 2; if (hits(m)) hi = m; else lo = m; }
-    return Math.max(1.1, lo);
+    return Math.max(0.3, lo);          // (this close, FEEL.follow lifts it to look over him)
   }
   return want;
 }
@@ -12499,8 +12514,8 @@ function buildStreetLife(root, w) {
   shops.list.forEach(s => {
     if (!s.built || s.mall || s.plaza || s.safe) return;
     const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), rx = Math.cos(s.yaw), rz = -Math.sin(s.yaw), face = s.size[1] * 0.5;
-    const sd = hash(s.at[0], s.at[1], 7321) < 0.5 ? 1 : -1, lat = sd * (Math.min(14, s.size[0] * 0.82) * 0.5 - 0.6);
-    place(s.at[0] + fx * (face + 0.5) + rx * lat, s.at[1] + fz * (face + 0.5) + rz * lat, s.yaw, hash(s.at[1], s.at[0], 7323));
+    const sd = hash(s.at[0], s.at[1], 7321) < 0.5 ? 1 : -1, out = face + (window.ShopLife && ShopLife.hasFront(s) ? 0.96 : 0.5), lat = sd * (Math.min(14, s.size[0] * 0.82) * 0.5 - 0.6);
+    place(s.at[0] + fx * out + rx * lat, s.at[1] + fz * out + rz * lat, s.yaw, hash(s.at[1], s.at[0], 7323));
   });
   // and along the streets, where a building stands right behind the pavement
   w.cities.forEach(city => city.roads.forEach(road => {
@@ -21073,15 +21088,16 @@ function buildFacadeDressing(city, root, boxes) {
       const q = L(0, half + 0.09);
       const type=st==='shop'?0:st==='flats'?2:1;
       // every open side of a shop building is a row of shops (built close to you by game/shop-life.js)
-      if(type===0)faces.forEach(g=>{const gw=g[0]?b.size[1]:b.size[0],gh=(g[0]?b.size[0]:b.size[1])/2;if(gw<5)return;const p=g[0]?fromRectLocal(g[0]*(gh+.09),0,b.c[0],b.c[1],b.yaw):fromRectLocal(0,g[1]*(gh+.09),b.c[0],b.c[1],b.yaw);shopFaces.push({x:p[0],y:b.y+1.85,z:p[1],ry:yr(b)+(g[0]?(g[0]>0?Math.PI/2:-Math.PI/2):(g[1]>0?0:Math.PI)),w:Math.min(6.6,gw-2),fw:gw,h:2.7,type:0});});
+      if(type===0)faces.forEach(g=>{const gw=g[0]?b.size[1]:b.size[0],gh=(g[0]?b.size[0]:b.size[1])/2;if(gw<5)return;const p=g[0]?fromRectLocal(g[0]*(gh+.09),0,b.c[0],b.c[1],b.yaw):fromRectLocal(0,g[1]*(gh+.09),b.c[0],b.c[1],b.yaw);shopFaces.push({cap:X&&X.n?b.y+X.gh+X.sill*X.fh:1e9,x:p[0],y:b.y+1.85,z:p[1],ry:yr(b)+(g[0]?(g[0]>0?Math.PI/2:-Math.PI/2):(g[1]>0?0:Math.PI)),w:Math.min(6.6,gw-2),fw:gw,h:2.7,type:0});});
       if(!X||type===0)retailWindows.push({x:q[0],y:b.y+1.85,z:q[1],ry:ryFace,w:Math.min(6.6,W-2),fw:W,h:2.7,theme:Math.floor(r(91)*6),type});
       if(!X&&!lean&&b.h>10&&st!=='shop')retailWindows.push({x:q[0],y:b.y+5.1,z:q[1],ry:ryFace,w:Math.min(5.4,W-2),h:2.4,theme:4,type});
     }
     // a vertical signboard at a corner of the face, standing out from it
     if ((st === "office" || st === "shop" || (st === "flats" && !X)) && b.h >= 11 && b.h <= 70 && W > 7 && r(2) < (lean ? 0.36 : 0.8)) {
-      const hS = Math.min(b.h - 4.5, 15), u = (r(3) < 0.5 ? -1 : 1) * (W / 2 - 0.9), q = L(u, half + 0.75);
-      signs.push({ v: Math.floor(r(4) * NSIGN), x: q[0], y: b.y + 3.6 + hS / 2, z: q[1], ry: ryFace, h: hS });
-      if (faces.length > 1 && r(5) < 0.35 && W > 14) { const q2 = L(-u, half + 0.75); signs.push({ v: Math.floor(r(6) * NSIGN), x: q2[0], y: b.y + 3.6 + hS * 0.4, z: q2[1], ry: ryFace, h: hS * 0.8 }); }
+      // (on a designed building it hangs from the corner pier, clear of the glass, and starts above the shopfront)
+      const foot = X ? X.gh + (st === "shop" && X.n ? X.sill * X.fh : -0.1) : 3.6, hS = Math.min(b.h - foot - 0.9, 15), u = (r(3) < 0.5 ? -1 : 1) * (W / 2 - (X ? 0.2 : 0.9)), q = L(u, half + 0.75);
+      signs.push({ v: Math.floor(r(4) * NSIGN), x: q[0], y: b.y + foot + hS / 2, z: q[1], ry: ryFace, h: hS });
+      if (faces.length > 1 && r(5) < 0.35 && W > 14) { const q2 = L(-u, half + 0.75); signs.push({ v: Math.floor(r(6) * NSIGN), x: q2[0], y: b.y + foot + hS * 0.4, z: q2[1], ry: ryFace, h: hS * 0.8 }); }
     }
     // balconies on the apartment blocks, on the open face
     if (st === "flats" && !X && !lean && W > 6) {       // (a designed block has its own)
@@ -21108,11 +21124,11 @@ function buildFacadeDressing(city, root, boxes) {
         const fk = (fc[0] + 2) * 5 + fc[1] + 2;
         const side = fc[0] ? (fc[0] > 0 ? 2 : 3) : fc[1] > 0 ? 0 : 1, nb = X ? (X.open[side] === 1 ? (fc[0] ? X.nD : X.nW) : 0) : bays;
         for (let fl = 1; fl <= floors; fl++) for (let k = 0; k < nb; k++) {
-          if (r(100 + fk * 997 + fl * 31 + k) > share) continue;
+          if (r(100 + fk * 997 + fl * 31 + k) > share || (X && fl === 1 && st === "shop")) continue;      // (the first row has the shop's sign under it)
           const uu = (k + 0.5) / nb * Wf - Wf / 2 + (X ? 0 : 0.6), qa = Lf(uu, hf + (X ? X.proud + 0.17 : 0.2));
           acs.push({ x: qa[0], y: X ? b.y + X.gh + (fl - 1 + X.sill) * X.fh - 0.4 : b.y + 4 + (fl - 1) * 3.6 + 0.2, z: qa[1], ry: ryF });
         }
-        if (r(90 + fk) < 0.5) { const qp = Lf((r(91 + fk) < 0.5 ? -1 : 1) * (Wf / 2 - 0.25), hf + (X ? X.proud + 0.06 : 0.08)); pipes.push({ x: qp[0], y: b.y + b.h / 2, z: qp[1], ry: ryF, h: b.h }); }
+        if (r(90 + fk) < 0.5) { const qp = Lf((r(91 + fk) < 0.5 ? -1 : 1) * (Wf / 2 - (X ? 0.08 : 0.25)), hf + (X ? X.proud + 0.06 : 0.08)); const y0 = X && st === "shop" ? X.gh : 0; pipes.push({ x: qp[0], y: b.y + (b.h + y0) / 2, z: qp[1], ry: ryF, h: b.h - y0 }); }
       }
     }
     // on the roof: a water tank, now and then a billboard

@@ -208,16 +208,22 @@
   function plan(q) {                                       // what stands along one ground floor; worked out once, in a fixed order
     const fw = Math.max(q.w, (q.fw || q.w + 1.4) - 0.5), n = Math.max(1, Math.round(fw / 5.6)), uw = fw / n, rx = Math.cos(q.ry), rz = -Math.sin(q.ry), out = [];
     for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * uw, x = q.x + rx * u, z = q.z + rz * u, P = pickFor(x, z, "f" + Math.round(x * 2) + "," + Math.round(z * 2)), t = TRADES[P.t], r = P.r, nm = t[6][P.n]; out.push({ x, y: ground(x + Math.sin(q.ry) * 0.9, z + Math.cos(q.ry) * 0.9, q.y - 1.85), z, ry: q.ry, w: uw - 0.06, trade: t[0], mood: t[1], show: r() < 0.5 ? t[2] : t[2].slice().reverse(), accent: mix(t[3][Math.floor(r() * t[3].length)], r() < 0.5 ? "#ffffff" : "#000000", r() * 0.14), canopy: STYLES[P.s].head === "tiles" && t[4] === "awning" ? "noren" : t[4], props: t[5], name: nm[0], jp: nm[1], sub: WARDS[Math.floor(r() * WARDS.length)], style: STYLES[P.s], doorX: [-1, 1, 0][Math.floor(r() * 3)], top: 2.95 + r() * 0.3, signH: 0.52 + r() * 0.24, blade: r() < 0.5, lead: r() < 0.5, lit: r() < 0.45 }); }
-    return out;
+    return out.map(f => fit(f, q.cap));
   }
   const BRAND = { eleven: [["bento", "boxes"], ["board", "pots"]], petmart: [["toys", "tins"], ["pots", "crates"]], ramen: [["foods", "menu"], ["board", "bench"]], sushi: [["foods", "fish"], ["board", "pots"]], sushiya: [["sake", "pots"], ["pots", "bench"]], pharmacy: [["bottles", "boxes"], ["crates", "board"]], books: [["books", "covers"], ["bookcart", "pots"]], clothes: [["bust", "bags"], ["pots"]], kustoms: [["tins", "boxes"], ["crates"]] };
   const BSTY = { eleven: [2, 3, 6, 11, 9, 4, 8], petmart: [11, 2, 6, 7, 4, 10], ramen: [0, 3, 10, 4, 7, 11, 1], sushi: [0, 11, 2, 10, 6], sushiya: [0, 11, 6], pharmacy: [2, 9, 8, 5, 6], books: [1, 10, 8, 5, 11, 4], clothes: [8, 1, 3, 6, 10, 5], kustoms: [7, 3, 6] };
   // does this shop get a front of ours (and so the automatic doors set in it)?
   M.hasFront = s => !!(s.built && !s.mall && !s.plaza && !s.safe && !s.soti && !s.parent && !s.station && s.size && BRAND[s.brand] && SHOP_BRANDS[s.brand]);
+  // The name board has to end below the first row of windows over it: a lower board first, then a lower front.
+  function fit(q, cap) {
+    const h = q.style.head, over = h === "tiles" ? 0.4 : h === "cornice" || q.style.n === "black steel" ? 0.24 : h === "slab" ? 0.16 : 0.05, max = (cap || 1e9) - q.y - over - 0.1;
+    if (q.top + q.signH > max) { q.signH = Math.max(0.44, Math.min(q.signH, max - q.top)); q.top = Math.max(2.78, Math.min(q.top, max - q.signH)); }
+    return q;
+  }
   function brandPlan(s, k) {
     const b = SHOP_BRANDS[s.brand], D = BRAND[s.brand]; if (!b || !D || !s.size) return null; const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), face = s.size[1] / 2, r = rng("b" + s.at.map(Math.round).join()), liv = typeof LIVERY_BRANDS === "object" && LIVERY_BRANDS[s.brand], st = STYLES[BSTY[s.brand][k % BSTY[s.brand].length]], col = b.band === "#ffffff" ? b.ink : b.band;
     const ac = ["ramen", "sushi", "sushiya", "books", "clothes"].includes(s.brand) ? mix(col, ["#7a2a1a", "#2a3a4a", "#3a4a30", "#6a4a2a", "#22262b"][k % 5], 0.15 + (k % 4) * 0.13) : col;
-    return { x: s.at[0] + fx * (face + 0.02), y: ground(s.at[0] + fx * (face + 0.9), s.at[1] + fz * (face + 0.9), s.groundY), z: s.at[1] + fz * (face + 0.02), ry: s.yaw, w: Math.min(s.size[0] - 0.3, liv ? 16 : 13 - (k % 3)), trade: s.brand, mood: "shop", show: k % 2 ? D[0] : D[0].slice().reverse(), accent: ac, canopy: { ramen: "lanterns", sushi: k % 2 ? "awning" : "lanterns", sushiya: "flat", kustoms: "flat", eleven: k % 2 ? "flat" : "awning", petmart: k % 2 ? "awning" : "flat" }[s.brand] || (k % 3 ? "awning" : "flat"), props: D[1], name: b.name, jp: b.jp || b.name, sub: shopBranchName(s), style: st, doorX: 0, top: 3.1, signH: 0.8, gap: true, brand: true, signed: liv, lit: true, ink: b.ink, band: b.band, blade: false, lead: true };
+    const X = s.box && s.box.ex; return fit({ x: s.at[0] + fx * (face + 0.02), y: ground(s.at[0] + fx * (face + 0.9), s.at[1] + fz * (face + 0.9), s.groundY), z: s.at[1] + fz * (face + 0.02), ry: s.yaw, w: Math.min(s.size[0] - 0.3, liv ? 16 : 13 - (k % 3)), trade: s.brand, mood: "shop", show: k % 2 ? D[0] : D[0].slice().reverse(), accent: ac, canopy: { ramen: "lanterns", sushi: k % 2 ? "awning" : "lanterns", sushiya: "flat", kustoms: "flat", eleven: k % 2 ? "flat" : "awning", petmart: k % 2 ? "awning" : "flat" }[s.brand] || (k % 3 ? "awning" : "flat"), props: D[1], name: b.name, jp: b.jp || b.name, sub: shopBranchName(s), style: st, doorX: 0, top: 3.1, signH: 0.8, gap: true, brand: true, signed: liv, lit: true, ink: b.ink, band: b.band, blade: false, lead: true }, X && X.n ? s.box.y + X.gh + X.sill * X.fh : 0);
   }
 
   // ---- blocks: built near you, taken down behind you ---------------------------------------------------------------------------------------------
@@ -239,6 +245,18 @@
     if (m === "paper" || m === "backlit") { if (m === "backlit") q.emissive = new T.Color(1, 0.86, 0.66); const was = q.onBeforeCompile; q.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance *= vColor.rgb;\n#endif"); }; q.customProgramCacheKey = () => "shoplife-glow" + (was ? was.toString().length : 0); }
     return q;
   }
+  // Is a point (r wide) in one of the fronts? They stand 0.46 m out from the wall. all: the awnings and the open doorways count too (for the camera).
+  M.hits = (x, z, r, y, all) => {
+    planAll(); const e = 9 + r;
+    for (let i = Math.floor((x - e) / CELL); i <= Math.floor((x + e) / CELL); i++) for (let j = Math.floor((z - e) / CELL); j <= Math.floor((z + e) / CELL); j++) for (const q of plans.get(i + "," + j) || []) {
+      const dx = x - q.x, dz = z - q.z, s = Math.sin(q.ry), c = Math.cos(q.ry), v = dx * s + dz * c; if (v < -0.2 || v > 1.45 + r) continue;
+      const u = Math.abs(dx * c - dz * s), h = y - q.y; if (u > q.w / 2 + r || h > q.top + q.signH + 0.4 || h < -1) continue;
+      if (v < 0.46 + r) { if (all || !(q.gap && u < 1.06 - r)) return true; continue; }
+      // (an awning slopes down to its edge; noren and lanterns hang close to the wall)
+      if (all && h > q.top - r - (q.canopy === "awning" || q.canopy === "flat" ? 0.12 + 0.68 * Math.min(1, (v - 0.46) / 0.9) : v < 0.95 + r ? 0.8 : 0)) return true;
+    }
+    return false;
+  };
   M.lights = (x, z, R, add) => { planAll(); for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) { const l = shines.get(i + "," + j); if (l) for (const s of l) add(s[0], s[1], s[2], s[3]); } };
   M.fronts = () => { planAll(); const out = []; plans.forEach(l => l.forEach(q => { if (!q.brand) out.push(q); })); return out; };      // for the map (game/map3d.js)
   const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
