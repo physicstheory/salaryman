@@ -14,7 +14,7 @@
   if (!window.SHOP_LIFE_ON || typeof THREE !== "object" || !window.StationMall || !window.ShopRooms) return;
   const SM = StationMall, SR = ShopRooms, T = THREE, PI = Math.PI, M = window.ShopLife = { version: "1.0.0", on: true, cells: new Map(), live: 0, errors: [], built: 0 };
   const tier = () => (typeof gfx === "object" && gfx && gfx.tier) || "high", lean = () => tier() === "low" || !!(window.GPU_GUARD && GPU_GUARD.on);
-  const mix = SR.mix, isDark = SR.isDark, rng = SR.rng, CELL = 64;
+  const signed = SM.signed, mix = SR.mix, isDark = SR.isDark, rng = SR.rng, CELL = 64;
 
   // [trade, mood for the lettering, what is in the window, accent colours, canopy, outside, names (English, Japanese)]
   const TRADES = [
@@ -176,7 +176,7 @@
     let crown = top;
     if (o.sign) {
       const sh = o.signH || 0.62, sw = w - (S.head === "curve" ? 0.3 : 0.12); crown = top + sh + 0.06;
-      box(S.head === "slab" ? "concrete" : S.head === "screen" || S.n === "machiya" ? "wood" : S.pier, w, sh + 0.1, z1 - 0.08, 0, top + sh / 2 + 0.03, (z1 - 0.08) / 2, S.head === "slab" ? "#c8c6c0" : pc); box("darksteel", sw + 0.06, sh + 0.02, 0.1, 0, top + sh / 2 + 0.03, z1 - 0.02, "#dddddd"); B.quad("goodslit", sw, sh - 0.04, 0, top + sh / 2 + 0.03, z1 + 0.035, o.sign(sw, sh - 0.04));
+      box(S.head === "slab" ? "concrete" : S.head === "screen" || S.n === "machiya" ? "wood" : S.pier, w, sh + 0.1, z1 - 0.08, 0, top + sh / 2 + 0.03, (z1 - 0.08) / 2, S.head === "slab" ? "#c8c6c0" : pc); B.plate("darksteel", sw + 0.06, sh + 0.02, 0.1, 0, top + sh / 2 + 0.03, z1 - 0.02, { c: "#dddddd" }); B.quad("goodslit", sw, sh - 0.04, 0, top + sh / 2 + 0.03, z1 + 0.035, o.sign(sw, sh - 0.04));
       const nl = Math.max(2, Math.round(w / 1.6)); if (S.head === "cornice" || S.n === "black steel") for (let i = 0; i < nl; i++) { const x = -w / 2 + (i + 0.5) * w / nl; B.box("darksteel", 0.02, 0.02, 0.3, x, crown + 0.14, z1 + 0.13); rod(B, "darksteel", 0.07, 0.07, x, crown + 0.09, z1 + 0.28); rod(B, "warmled", 0.055, 0.02, x, crown + 0.05, z1 + 0.28); }
     }
     if (S.head === "tiles") { for (let t = 0; t < 4; t++) B.box("tile", w + 0.24, 0.05, 0.26, 0, crown + 0.3 - t * 0.075, 0.12 + t * 0.17, { c: 0x4a4f56, rx: 0.42 }); for (let x = -w / 2; x <= w / 2; x += 0.27) B.box("tile", 0.07, 0.06, 0.74, x, crown + 0.235, 0.38, { c: 0x3e434a, rx: 0.42 }); B.box("wood", w + 0.2, 0.09, 0.07, 0, crown + 0.03, 0.66, { c: 0x4a2e1c }); }
@@ -189,7 +189,7 @@
     if (cn === "lanterns") { const n = Math.max(3, Math.round(w / 0.95)); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n, c = i % 2 && stripe ? 0xfff0d8 : 0xe0442a; blob(B, "paper", x, ay - 0.35, z1 + 0.26, 0.15, 0.2, 0.15, c); for (const k of [-0.19, 0.19]) rod(B, "darksteel", 0.075, 0.035, x, ay - 0.35 + k, z1 + 0.26); } B.box("wood", w, 0.06, 0.06, 0, ay - 0.1, z1 + 0.26, { c: 0x3a2418 }); }
     if (cn === "flat" && S.head !== "slab" && S.head !== "tiles") { box("steel", w - 0.1, 0.07, 0.8, 0, ay, z1 + 0.38, mix(ac, "#ffffff", 0.1)); B.box("warmled", w - 0.5, 0.02, 0.06, 0, ay - 0.045, z1 + 0.5); }
     // a small sign standing out from the wall at one end
-    if (o.blade) { const s = o.doorX > 0 ? -1 : 1, x = s * (hw - 0.16); B.box("darksteel", 0.03, 0.03, 0.5, x, top - 0.25, z1 + 0.25); B.push(x, top - 0.56, z1 + 0.36, s * PI / 2); B.box("wood", 0.44, 0.5, 0.06, 0, 0, 0, { c: ac }); for (const q of [0, PI]) { B.push(0, 0, 0, q); B.quad("goodslit", 0.38, 0.44, 0, 0, 0.034, SR.print("blade|" + o.jp[0] + ac, 72, 84, (g, W, H) => { g.fillStyle = ac; g.fillRect(0, 0, W, H); g.fillStyle = isDark(ac) ? "#fbf3e0" : "#22262b"; g.font = "800 54px 'Konto Kanban',serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(o.jp[0], W / 2, H * 0.53); })); B.pop(); } B.pop(); }
+    if (o.blade) { const s = o.doorX > 0 ? -1 : 1, x = s * (hw - 0.16); B.box("darksteel", 0.03, 0.03, 0.5, x, top - 0.25, z1 + 0.25); B.push(x, top - 0.56, z1 + 0.36, s * PI / 2); B.plate("wood", 0.44, 0.5, 0.06, 0, 0, 0, { c: ac }); for (const q of [0, PI]) { B.push(0, 0, 0, q); B.quad("goodslit", 0.38, 0.44, 0, 0, 0.034, signed(SR.print("blade|" + o.jp[0] + ac, 72, 84, (g, W, H) => { g.fillStyle = ac; g.fillRect(0, 0, W, H); g.fillStyle = isDark(ac) ? "#fbf3e0" : "#22262b"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, o.jp[0], W / 2, H * 0.53, W * 0.76, 54, "800 {}px 'Konto Kanban',serif"); }))); B.pop(); } B.pop(); }
     // things outside, under the windows
     let pi = 0; if (D) bays.forEach(b => { for (let x = b[0] + 0.6; x < b[1] - 0.4 && pi < o.props.length + (w > 8 ? 2 : 0); x += 1.45) { const k = o.props[pi++ % o.props.length]; try { OUT[k](D, k === "pole" ? (o.doorX > 0 ? hw - 0.15 : -hw + 0.15) : x, z1 + 0.26, rd, ac); } catch (e) { M.errors.push(k + " " + e); } } });
   }
@@ -241,7 +241,7 @@
   }
   M.lights = (x, z, R, add) => { planAll(); for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) { const l = shines.get(i + "," + j); if (l) for (const s of l) add(s[0], s[1], s[2], s[3]); } };
   M.fronts = () => { planAll(); const out = []; plans.forEach(l => l.forEach(q => { if (!q.brand) out.push(q); })); return out; };      // for the map (game/map3d.js)
-  const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
+  const NONE = ["box", "plate", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
   const night = () => { const h = typeof gameMinutes === "function" ? gameMinutes() / 60 : 12; return Math.max(0, Math.min(1, h < 12 ? (6.8 - h) / 1.2 : (h - 16.6) / 1.6)); };
   // a block in two parts: the fronts themselves, and (close to) what is in the windows and out on the pavement
   function buildCell(k, detail) {
@@ -250,10 +250,11 @@
     if (!detail) C.A = SR.ownAtlas(1024, 1536);
     for (const q of list) {
       const seed = Math.round(q.x * 3) + "," + Math.round(q.z * 3), r = rng("v" + seed), lightBoard = q.lit ? false : r() < 0.4, bg = q.brand ? q.band : lightBoard ? mix(q.accent, "#f8f0e0", 0.82) : q.accent, ink = q.brand ? q.ink : isDark(bg) ? (r() < 0.3 ? "#f2cf7a" : "#fdf6e8") : mix(q.accent, "#14161a", 0.68);
-      const sign = (w, h) => detail ? [0, 0, 0, 0] : SR.print("sign" + seed, Math.min(330, Math.round(w * 52)), Math.round(h * 60), (g, W, H) => {
+      const sign = (w, h) => detail ? [0, 0, 0, 0] : signed(SR.print("sign" + seed, Math.min(330, Math.round(w * 52)), Math.round(h * 60), (g, W, H) => {
         const SF = window.SignFonts, jpFirst = q.lead && !q.brand, main = jpFirst ? q.jp : q.name, sub = jpFirst ? q.name : q.jp, st = SF && SF.style("front|" + q.name + Math.round(q.x), Object.assign({ text: main, mood: q.mood, stable: true }, isDark(bg) ? null : { treatment: r() < 0.5 ? "flat" : "shadow" })); if (st && SF.panel) SF.panel(g, 0, 0, W, H, st, bg, ink); else { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
-        g.textAlign = "center"; g.textBaseline = "middle"; const at = W > H * 5 ? 0.38 : 0.5; if (st) SF.text(g, main, W * at, H * (at === 0.5 ? 0.42 : 0.53), st, ink, bg, H * (at === 0.5 ? 0.5 : 0.62), W * (at === 0.5 ? 0.88 : 0.6)); else { g.fillStyle = ink; g.font = "800 " + H * 0.5 + "px sans-serif"; g.fillText(main, W * at, H / 2, W * 0.6); }
-        g.fillStyle = ink; g.globalAlpha = 0.9; g.font = "700 " + Math.round(H * (at === 0.5 ? 0.17 : 0.3)) + "px 'Konto Sans',sans-serif"; if (at === 0.5) g.fillText(sub + "  " + q.sub, W / 2, H * 0.83, W * 0.86); else { g.fillText(sub, W * 0.83, H * 0.4, W * 0.28); g.globalAlpha = 0.7; g.font = "600 " + Math.round(H * 0.17) + "px 'Konto Sans',sans-serif"; g.fillText(q.sub, W * 0.83, H * 0.72, W * 0.28); } g.globalAlpha = 1; });
+        g.textAlign = "center"; g.textBaseline = "middle"; const F = "px 'Konto Sans',sans-serif", long = W > H * 5, at = long ? 0.37 : 0.5, y = H * (long ? 0.52 : 0.4), mw = W * (long ? 0.6 : 0.84);
+        if (st) SF.text(g, main, W * at, y, st, ink, bg, H * (long ? 0.62 : 0.5), mw, H * (long ? 0.66 : 0.5)); else { g.fillStyle = ink; SignShape.text(g, main, W * at, y, mw, H * 0.5, "800 {}px sans-serif"); }
+        g.fillStyle = ink; g.globalAlpha = 0.9; if (!long) SignShape.text(g, sub + "  " + q.sub, W / 2, H * 0.78, W * 0.78, H * 0.17, "700 {}" + F); else { SignShape.text(g, sub, W * 0.82, H * 0.4, W * 0.26, H * 0.3, "700 {}" + F); g.globalAlpha = 0.7; SignShape.text(g, q.sub, W * 0.82, H * 0.71, W * 0.26, H * 0.17, "600 {}" + F); } g.globalAlpha = 1; }));
       const V = detail ? NONE : B, at = b => b.push(q.x - cx, q.y, q.z - cz, q.ry); at(B); try { SR.scope(detail ? null : C.A, () => front(V, Object.assign({}, q, { sign: q.brand && !q.signed ? null : sign }), r, detail ? B : null, detail ? rng("d" + seed) : null)); } catch (e) { if (M.errors.length < 30) M.errors.push(q.trade + " " + (e && e.stack || e)); } while (B.stack.length > 1) B.pop();
     }
     const meshes = B.build(root, "shopfronts"); meshes.forEach(m => { m.castShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); }); root.updateMatrixWorld(true); scene.add(root);

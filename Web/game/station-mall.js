@@ -123,6 +123,7 @@
   };
   // a quad w x h facing +z (local), with an atlas rectangle [u0,v0,u1,v1]
   Batch.prototype.quad = function (k, w, h, x, y, z, uv, o) {
+    if (uv && uv.sign) return Batch.prototype.geo.call(this, k, SignShape.geo(w, h), x, y, z, Object.assign({}, o, { uv: uv }));      // a sign has round corners
     const B = this.bucket(k), X = this.xf(x, y, z, o), base = B.p.length / 3;
     _nm.getNormalMatrix(X); _n.set(0, 0, 1).applyMatrix3(_nm).normalize(); _c.set(o && o.c !== undefined ? o.c : 0xffffff);
     const r = uv || [0, 0, w, h], C = [[-w / 2, -h / 2, r[0], r[1]], [w / 2, -h / 2, r[2], r[1]], [w / 2, h / 2, r[2], r[3]], [-w / 2, h / 2, r[0], r[3]]];
@@ -130,6 +131,10 @@
     B.i.push(base, base + 1, base + 2, base, base + 2, base + 3);
     return this;
   };
+  // the board behind a sign: a box with rounded corners, its face towards +z
+  Batch.prototype.plate = function (k, w, h, d, x, y, z, o) { return this.geo(k, SignShape.geo(w, h, d), x, y, z, o); };
+  // a print that is a sign: wherever it is hung, its board is rounded (art/signshape.js)
+  const signed = M.signed = uv => { if (uv) uv.sign = true; return uv; };
   // any geometry (a cylinder, a lathe), its uvs optionally squeezed into an atlas rectangle
   Batch.prototype.geo = function (k, g, x, y, z, o) {
     const B = this.bucket(k), X = this.xf(x, y, z, o).clone(), base = B.p.length / 3;
@@ -187,37 +192,37 @@
   function vendAtlas() { return VENDA || (VENDA = lean() ? new Atlas(1024, 0.5) : new Atlas(2048, 1)); }
   M.atlasUse = () => ({ mall: MALLA && [MALLA.size, MALLA.y + MALLA.row], vend: VENDA && [VENDA.size, VENDA.y + VENDA.row] });
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
-  function fitText(g, t, x, y, maxW, px, weight, fam) { let p = px; g.font = (weight || 700) + " " + p + "px " + (fam || UIF()); while (p > 8 && g.measureText(t).width > maxW) { p -= 1; g.font = (weight || 700) + " " + p + "px " + (fam || UIF()); } g.fillText(t, x, y); }
+  function fitText(g, t, x, y, maxW, px, weight, fam) { SignShape.text(g, t, x, y, maxW, px, (weight || 700) + " {}px " + (fam || UIF())); }
   function grain(g, w, h, a) { const n = Math.round(w * h / 90); for (let i = 0; i < n; i++) { g.fillStyle = "rgba(" + (rnd() < 0.5 ? "0,0,0" : "255,255,255") + "," + (rnd() * a) + ")"; g.fillRect(rnd() * w, rnd() * h, 1 + rnd() * 2, 1 + rnd() * 2); } }
 
   // A shop's fascia: lettered in its own face by SignFonts, the way a real sign shop would set it out, sized to the board it is on.
   function fascia(A, name, jp, bg, ink, mood, wM, hM) {
     const ppm = 80, w = Math.round(clampN(wM * ppm, 96, 900)), h = Math.round(clampN(hM * ppm, 28, 200));
-    return A.add("fascia|" + name + "|" + w + "x" + h, w, h, (g) => {
+    return signed(A.add("fascia|" + name + "|" + w + "x" + h, w, h, (g) => {
       const SF = window.SignFonts, st = SF ? SF.style(name, { text: name + " " + (jp || ""), mood: mood || "shop", stable: true }) : null;
       const grd = g.createLinearGradient(0, 0, 0, h); grd.addColorStop(0, bg); grd.addColorStop(1, shade(bg, 0.82));
       g.fillStyle = grd; g.fillRect(0, 0, w, h);
       if (st && SF.panel) { try { SF.panel(g, 0, 0, w, h, st, bg, ink); } catch (e) { /* plain board */ } }
       g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = ink;
       const hasJp = jp && w / h > 3.2;
-      const main = hasJp ? w * 0.62 : w * 0.9;
-      if (st && SF.text) { try { SF.text(g, name, hasJp ? w * 0.36 : w / 2, h * 0.52, st, ink, bg, Math.round(h * 0.56), main); } catch (e) { fitText(g, name, w / 2, h / 2, main, Math.round(h * 0.56), 800); } }
+      const main = hasJp ? w * 0.6 : w * 0.88;
+      if (st && SF.text) { try { SF.text(g, name, hasJp ? w * 0.36 : w / 2, h * 0.52, st, ink, bg, Math.round(h * 0.56), main, h * 0.66); } catch (e) { fitText(g, name, w / 2, h / 2, main, Math.round(h * 0.56), 800); } }
       else fitText(g, name, hasJp ? w * 0.36 : w / 2, h * 0.52, main, Math.round(h * 0.56), 800);
-      if (hasJp) { g.globalAlpha = 0.92; g.fillStyle = ink; fitText(g, jp, w * 0.83, h * 0.52, w * 0.28, Math.round(h * 0.42), 700); g.globalAlpha = 1; }
+      if (hasJp) { g.globalAlpha = 0.92; g.fillStyle = ink; fitText(g, jp, w * 0.82, h * 0.52, w * 0.26, Math.round(h * 0.42), 700); g.globalAlpha = 1; }
       grain(g, w, h, 0.05);
-    });
+    }));
   }
   function shade(hex, k) { const c = new THREE.Color(hex); c.multiplyScalar(k); return "#" + c.getHexString(); }
   // way-finding: the yellow-on-black and white-on-green boards of a Japanese station
   function wayfinding(A, text, sub, bg, ink, wM, hM) {
     const ppm = 90, w = Math.round(clampN(wM * ppm, 96, 1300)), h = Math.round(clampN(hM * ppm, 32, 200));
-    return A.add("way|" + text + "|" + sub + "|" + w, w, h, g => {
+    return signed(A.add("way|" + text + "|" + sub + "|" + w, w, h, g => {
       g.fillStyle = bg; g.fillRect(0, 0, w, h);
       g.fillStyle = "rgba(255,255,255,0.08)"; g.fillRect(0, 0, w, h * 0.08);
       g.fillStyle = ink; g.textBaseline = "middle"; g.textAlign = "left";
-      fitText(g, text, h * 0.25, sub ? h * 0.38 : h * 0.52, w - h * 0.5, Math.round(h * (sub ? 0.42 : 0.55)), 800);
-      if (sub) { g.globalAlpha = 0.85; fitText(g, sub, h * 0.25, h * 0.78, w - h * 0.5, Math.round(h * 0.26), 600); g.globalAlpha = 1; }
-    });
+      fitText(g, text, h * 0.3, sub ? h * 0.38 : h * 0.52, w - h * 0.6, Math.round(h * (sub ? 0.42 : 0.55)), 800);
+      if (sub) { g.globalAlpha = 0.85; fitText(g, sub, h * 0.3, h * 0.76, w - h * 0.6, Math.round(h * 0.26), 600); g.globalAlpha = 1; }
+    }));
   }
 
   // ---- packaging and print: the souvenirs, the ekiben, the posters ---------------------------------------------------------------------
@@ -368,7 +373,7 @@
       g.fillStyle = "#1b1e23"; g.fillRect(6, py, w - 12, h - py - 6);
       g.fillStyle = "#2a2e35"; g.fillRect(w - 64, py + 10, 50, 24); g.fillStyle = "#0a0b0d"; g.fillRect(w - 56, py + 18, 34, 4);   // the note slot
       g.fillStyle = "#9aa3ad"; g.fillRect(w - 46, py + 44, 18, 26); g.fillStyle = "#0a0b0d"; g.fillRect(w - 39, py + 48, 3, 18);  // the coin slot
-      g.fillStyle = "#1e88e5"; rr(g, 16, py + 10, 70, 36, 6); g.fill(); g.fillStyle = "#bfe2ff"; g.font = "800 12px " + UIF(); g.textAlign = "center"; g.fillText("IC ピッ", 51, py + 32);
+      g.fillStyle = "#1e88e5"; rr(g, 16, py + 10, 70, 36, 6); g.fill(); g.fillStyle = "#bfe2ff"; g.font = "800 12px " + UIF(); g.textAlign = "center"; g.fillText("IC ピッ", 51, py + 32, 64);
       g.fillStyle = "#ff3b2a"; g.font = "700 18px monospace"; g.fillText("0", 120, py + 32);
       g.fillStyle = "#050607"; rr(g, 24, h - 52, w - 48, 38, 6); g.fill(); g.fillStyle = "#2a2e35"; g.fillRect(30, h - 48, w - 60, 6);
       g.fillStyle = "#e8eef3"; g.font = "600 9px " + UIF(); g.fillText("取出口  TAKE OUT", w / 2, h - 22);
@@ -386,7 +391,7 @@
         const cx = -0.25 + c * 0.5, cy = 0.5 + r * 0.72;
         B.box("plastic", 0.46, 0.36, 0.5, cx, cy + 0.18, 0, { c: [0xe0587a, 0x2a9ad6, 0xf2c230, 0x15894f][(r * 2 + c) % 4] });
         B.geo("glass", sphereGeo(), cx, cy + 0.52, 0.02, { sc: [0.2, 0.17, 0.2] });
-        B.quad("vprint", 0.4, 0.3, cx, cy + 0.2, 0.255, [uv[0] + (uv[2] - uv[0]) * c * 0.5, uv[1] + (uv[3] - uv[1]) * (1 - r) * 0.33 + (uv[3] - uv[1]) * 0.33, uv[0] + (uv[2] - uv[0]) * (c * 0.5 + 0.5), uv[1] + (uv[3] - uv[1]) * ((1 - r) * 0.33 + 0.66)]);
+        B.quad("vprint", 0.4, 0.3, cx, cy + 0.2, 0.255, [uv[0] + (uv[2] - uv[0]) * c * 0.5, uv[1] + (uv[3] - uv[1]) * (0.482 + (1 - r) * 0.201), uv[0] + (uv[2] - uv[0]) * (c * 0.5 + 0.5), uv[1] + (uv[3] - uv[1]) * (0.683 + (1 - r) * 0.201)]);
         B.box("chrome", 0.08, 0.08, 0.05, cx + 0.12, cy + 0.08, 0.27);
       }
       B.pop(); return;
@@ -505,7 +510,7 @@
     B.push(px, y, pz, ry);
     const fh = o.fh || 0.75, H = o.h || 3.4, dW = 1.9;
     B.box("darksteel", width + 0.3, 0.12, 0.35, 0, H + fh + 0.06, 0.18);                                     // the head
-    B.box("paint", width, fh, 0.22, 0, H + fh / 2, 0.12, { c: new THREE.Color(bg).getHex() });             // the fascia board
+    B.plate("paint", width, fh, 0.22, 0, H + fh / 2, 0.12, { c: new THREE.Color(bg).getHex() });             // the fascia board
     B.quad("lit", width - 0.08, fh - 0.08, 0, H + fh / 2, 0.235, fascia(A, br.name, br.jp || "", bg, ink, o.mood || "shop", width - 0.08, fh - 0.08));
     B.box("darksteel", 0.08, H, 0.2, -width / 2, H / 2, 0.1); B.box("darksteel", 0.08, H, 0.2, width / 2, H / 2, 0.1);
     B.box("granite", width, 0.04, 1.2, 0, 0.02, 0.6, { c: 0x777777 });                                      // the threshold
@@ -598,7 +603,7 @@
       else { B.box("paint", 0.28, 0.12, 0.2, gx, 1.12, d / 2 - 0.3, { c: new THREE.Color(OMIYAGE[k % OMIYAGE.length][2]).getHex() }); B.quad("print", 0.28, 0.2, gx, 1.181, d / 2 - 0.3, boxArt(A, k), { rx: -Math.PI / 2 }); }
     }
     // the canopy and the lettered sign
-    B.box("paint", w + 0.2, 0.42, 0.25, 0, 2.75, d / 2 - 0.12, { c: new THREE.Color(bg).getHex() });
+    B.plate("paint", w + 0.2, 0.42, 0.25, 0, 2.75, d / 2 - 0.12, { c: new THREE.Color(bg).getHex() });
     B.quad("lit", w + 0.1, 0.36, 0, 2.75, d / 2 + 0.006, fascia(A, name, jp, bg, ink, goods === "cafe" ? "night" : "food", w + 0.1, 0.36));
     B.box("led", w, 0.03, 0.1, 0, 2.5, d / 2 - 0.2, { c: 0xffeedd });
     for (const s of [-1, 1]) B.box("walnut", 0.1, 2.6, d, s * w / 2, 1.3, 0);
@@ -656,7 +661,7 @@
   function signage(R, B, x, y, z, ry, text, sub, bg, ink, w, h) {
     const uv = wayfinding(mallAtlas(), text, sub, bg, ink, w, h);
     B.push(x, y, z, ry);
-    B.box("darksteel", w + 0.08, h + 0.08, 0.12, 0, 0, 0);
+    B.plate("darksteel", w + 0.08, h + 0.08, 0.12, 0, 0, 0);
     B.quad("lit", w, h, 0, 0, 0.065, uv); B.quad("lit", w, h, 0, 0, -0.065, uv, { ry: Math.PI });
     B.box("steel", 0.03, 1.2, 0.03, -w * 0.4, h / 2 + 0.6, 0); B.box("steel", 0.03, 1.2, 0.03, w * 0.4, h / 2 + 0.6, 0);
     B.pop();
@@ -681,27 +686,27 @@
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding;
     const m = new THREE.MeshStandardMaterial({ color: 0x111111, map: t, emissive: new THREE.Color(1, 1, 1), emissiveMap: t, emissiveIntensity: 1.1, roughness: 0.3 });
     m.userData.shDry = true; m.userData.pbrDone = true;
-    const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m); mesh.position.set(x, y, z); mesh.rotation.y = ry; root.add(mesh);
+    const mesh = new THREE.Mesh(SignShape.geo(w, h), m); mesh.position.set(x, y, z); mesh.rotation.y = ry; root.add(mesh);
     const back = mesh.clone(); back.rotation.y = ry + Math.PI; back.position.set(x - Math.sin(ry) * 0.02, y, z - Math.cos(ry) * 0.02); root.add(back);
     let minute = -1;
     const draw = () => {
       const g = cv.getContext("2d"), W = cv.width, H = cv.height;
       g.fillStyle = "#06090c"; g.fillRect(0, 0, W, H);
-      g.fillStyle = "#15894f"; g.fillRect(0, 0, W, H * 0.16); g.fillStyle = "#fff"; g.font = "800 " + Math.round(H * 0.09) + "px " + UIF(); g.textBaseline = "middle";
+      g.fillStyle = "#15894f"; g.fillRect(0, 0, W, H * 0.16); g.fillStyle = "#fff"; g.textBaseline = "middle"; const wd = (t, x, y, mw, px, wt) => fitText(g, t, x, y, mw, Math.round(px), wt || 700);
       const mins = typeof gameMinutes === "function" ? gameMinutes() : 480, hh = m2 => { m2 = ((m2 % 1440) + 1440) % 1440; return String(Math.floor(m2 / 60)).padStart(2, "0") + ":" + String(Math.floor(m2 % 60)).padStart(2, "0"); };
-      g.fillText(title || "発車案内  DEPARTURES", W * 0.02, H * 0.08); g.textAlign = "right"; g.fillText(hh(mins), W * 0.98, H * 0.08); g.textAlign = "left";
+      wd(title || "発車案内  DEPARTURES", W * 0.04, H * 0.085, W * 0.7, H * 0.09, 800); g.textAlign = "right"; wd(hh(mins), W * 0.96, H * 0.085, W * 0.2, H * 0.09, 800); g.textAlign = "left";
       let rows = []; try { rows = (typeof railDestinations === "function" ? railDestinations(R.stationRef) : []).slice(0, 6); } catch (e) { rows = []; }
       if (!rows.length) rows = [{ name: "Kanjo Loop", kind: "local", fare: 160 }, { name: "Mizuho", kind: "local", fare: 420 }];
       const rh = H * 0.84 / Math.max(4, rows.length);
       rows.forEach((r, i) => {
         const yy = H * 0.16 + rh * (i + 0.5);
         g.fillStyle = i % 2 ? "#0b1015" : "#081016"; g.fillRect(0, yy - rh / 2, W, rh);
-        g.font = "700 " + Math.round(rh * 0.5) + "px " + UIF();
-        g.fillStyle = r.kind === "shinkansen" ? "#ff6a3c" : "#f2c230"; g.fillText(r.kind === "shinkansen" ? "新幹線" : (i % 3 === 0 ? "快速 Rapid" : "普通 Local"), W * 0.02, yy);
-        g.fillStyle = "#ffffff"; g.fillText(hh(mins + 3 + i * 4 - (mins % 4)), W * 0.26, yy);
-        g.fillStyle = "#c1e3d8"; g.fillText(r.name, W * 0.4, yy, W * 0.36);
-        g.fillStyle = "#9fd0ff"; g.fillText((i % 2 ? "2" : "1") + "番線", W * 0.8, yy);
-        g.fillStyle = "#f6efe0"; g.fillText((r.kind === "shinkansen" ? 16 : 10) + "両", W * 0.91, yy);
+        const px = rh * 0.5;
+        g.fillStyle = r.kind === "shinkansen" ? "#ff6a3c" : "#f2c230"; wd(r.kind === "shinkansen" ? "新幹線" : (i % 3 === 0 ? "快速 Rapid" : "普通 Local"), W * 0.03, yy, W * 0.22, px);
+        g.fillStyle = "#ffffff"; wd(hh(mins + 3 + i * 4 - (mins % 4)), W * 0.27, yy, W * 0.12, px);
+        g.fillStyle = "#c1e3d8"; wd(r.name, W * 0.41, yy, W * 0.36, px);
+        g.fillStyle = "#9fd0ff"; wd((i % 2 ? "2" : "1") + "番線", W * 0.79, yy, W * 0.1, px);
+        g.fillStyle = "#f6efe0"; wd((r.kind === "shinkansen" ? 16 : 10) + "両", W * 0.9, yy, W * 0.07, px);
       });
       t.needsUpdate = true;
     };
@@ -905,12 +910,12 @@
     totem(R, B, 0, -8, 18, Math.PI, 0); totem(R, B, 0, 20, 18, Math.PI, 2); totem(R, B, 0, -24, 0, Math.PI / 2, 4);
     // seating islands round planters in the entrance hall, and the floor directory
     for (const x of [-7, 4]) { B.box("walnut", 3.2, 0.45, 3.2, x, 0.225, 12); B.box("oak", 3.4, 0.06, 3.4, x, 0.48, 12); B.box("darksteel", 1.6, 0.5, 1.6, x, 0.76, 12); plant(root, x, 1.0, 12, true); R.lv[0].cols.push({ x0: x - 1.75, x1: x + 1.75, z0: 10.25, z1: 13.75 }); R.seats.push({ x: x, z: 13.9, lv: 0, yaw: 0 }, { x: x, z: 10.1, lv: 0, yaw: Math.PI }); }
-    { const dir = A.add("directory", 360, 520, (g, w, h) => { g.fillStyle = "#14171b"; g.fillRect(0, 0, w, h); g.fillStyle = "#15894f"; g.fillRect(0, 0, w, 60); g.fillStyle = "#fff"; g.font = "800 24px " + UIF(); g.fillText("フロアガイド  FLOOR GUIDE", 16, 40);
+    { const dir = signed(A.add("directory", 360, 520, (g, w, h) => { g.fillStyle = "#14171b"; g.fillRect(0, 0, w, h); g.fillStyle = "#15894f"; g.fillRect(0, 0, w, 60); g.fillStyle = "#fff"; fitText(g, "フロアガイド  FLOOR GUIDE", 36, 40, w - 72, 24, 800);
         [["3F", "Suit Select · Machi Street · Menya Ippai · Udon · Curry · Gyoza", "#7a1f1a"], ["2F", "Ticket gates · Platforms 1–4 · 11 Eleven · Sushi Go-Go · Ekiben · Wagashi · Mizu Coffee · EKIMART", "#15894f"], ["1F", "Street · Information · Menya Ippai · Kusuri Plus · Hon-no-Mori · Hana-ya · Taiyaki · Souvenir fair · Lockers · ATM", "#1e5aa8"]].forEach((f, i) => {
           const y = 80 + i * 145; g.fillStyle = f[2]; g.fillRect(16, y, 64, 125); g.fillStyle = "#fff"; g.font = "900 30px " + UIF(); g.fillText(f[0], 24, y + 74);
-          g.font = "600 15px " + UIF(); const words = f[1].split(" · "); words.forEach((t, k) => g.fillText("· " + t, 92, y + 18 + k * 13 * 1.0 + k * 1.5));
-        }); });
-      B.push(0, 0, 9.4, 0); B.box("darksteel", 1.3, 2.0, 0.25, 0, 1.0, 0); B.quad("lit", 1.15, 1.66, 0, 1.1, 0.13, dir); B.quad("lit", 1.15, 1.66, 0, 1.1, -0.13, dir, { ry: Math.PI }); B.pop(); R.lv[0].cols.push({ x0: -0.8, x1: 0.8, z0: 9.1, z1: 9.7 }); }
+          g.font = "600 15px " + UIF(); const words = f[1].split(" · "); words.forEach((t, k) => fitText(g, "· " + t, 92, y + 18 + k * 14.5, w - 92 - 16, 15, 600));
+        }); }));
+      B.push(0, 0, 9.4, 0); B.plate("darksteel", 1.3, 2.0, 0.25, 0, 1.0, 0); B.quad("lit", 1.15, 1.66, 0, 1.1, 0.13, dir); B.quad("lit", 1.15, 1.66, 0, 1.1, -0.13, dir, { ry: Math.PI }); B.pop(); R.lv[0].cols.push({ x0: -0.8, x1: 0.8, z0: 9.1, z1: 9.7 }); }
     tactile(B, 0, D / 2 - 0.3, 0, 8, 0); tactile(B, 0, 8, -10.4, 7.6, 0);
     signage(R, B, -12, 4.7, 9, Math.PI, "↑ 2F  改札・のりば", "Ticket gates · Platforms · Konbini", "#14171b", "#ffd21c", 4.4, 0.7);
     signage(R, B, 12, 4.7, 9, Math.PI, "出口  EXIT  ↓", "Street · Taxis · Buses", "#ffd21c", "#14171b", 3.6, 0.6);
@@ -963,7 +968,7 @@
     plant(root, 31, 12, 20, true); plant(root, -31, 12, -2, true);
     totem(R, B, 2, 28, 2, -Math.PI / 2, 5);
     // the hanging name over the atrium, and the seasonal banners
-    B.box("darksteel", 14.4, 1.6, 0.25, 0, 16.6, 0);
+    B.plate("darksteel", 14.4, 1.6, 0.25, 0, 16.6, 0);
     const nm = wayfinding(A, "東都ステーションシティ", "TŌKONTO STATION CITY  ·  NHRail", "#0e2a33", "#f4f8fa", 14, 1.4);
     B.quad("lit", 14, 1.4, 0, 16.6, 0.13, nm); B.quad("lit", 14, 1.4, 0, 16.6, -0.13, nm, { ry: Math.PI });
     for (const x of [-12, 12]) B.box("steel", 0.03, 1.5, 0.03, x * 0.4, 17.6, 0);

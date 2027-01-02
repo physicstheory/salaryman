@@ -1322,6 +1322,7 @@
 <script src="art/realism.js"></script>
 <script src="art/brands.js"></script>
 <script src="art/signfonts/fonts.js"></script>
+<script src="art/signshape.js"></script>
 <script src="art/signfonts.js"></script>
 <!-- the Shigoto engine: physics, weather, streaming (Engine/ builds it); the game runs without it if it is missing -->
 <script src="engine/shigoto.js"></script>
@@ -5195,8 +5196,8 @@ function buildAirports(root) {
       solids2.push({ x: ox, z: tz, w: tl_ + 10, d: tw_ + 4, h: th + rise });
       if (big) {
         // the name, over the entrance on the landside, and a garage for the cars
-        const tt = apCanvas("term" + (ti + 1), 1024, 160, (g, w, h) => { g.fillStyle = "#14527a"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.font = "900 96px 'Konto Sans','Segoe UI',sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("TERMINAL " + (ti + 1) + "  ·  第" + (ti + 1) + "ターミナル", w / 2, h / 2 + 4); });
-        const sg = new THREE.Mesh(new THREE.PlaneGeometry(40, 6.25), new THREE.MeshBasicMaterial({ map: tt, fog: false })); sg.position.set(ox, th - 2.2, tz + tw_ / 2 + 0.2); G.add(sg);
+        const tt = apCanvas("term" + (ti + 1), 1024, 160, (g, w, h) => { g.fillStyle = "#14527a"; g.fillRect(0, 0, w, h); g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, "TERMINAL " + (ti + 1) + "  ·  第" + (ti + 1) + "ターミナル", w / 2, h / 2 + 4, w * 0.88, 96, "900 {}px 'Konto Sans','Segoe UI',sans-serif"); });
+        const sg = new THREE.Mesh(SignShape.geo(40, 6.25), new THREE.MeshBasicMaterial({ map: tt, fog: false })); sg.position.set(ox, th - 2.2, tz + tw_ / 2 + 0.2); G.add(sg);
         box(190, 16, 36, ox + 130, 8, tz + tw_ / 2 + 120, S(0xb9bdc2, 0.7)); for (let f = 1; f < 5; f++) box(190.4, 0.8, 36.4, ox + 130, f * 3.2, tz + tw_ / 2 + 120, S(0x3a4048, 0.8));
         solids2.push({ x: ox + 130, z: tz + tw_ / 2 + 120, w: 190, d: 36, h: 16 });
       }
@@ -12580,9 +12581,9 @@ function carparkSignTexture() {
   const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
   const g = cv.getContext("2d");
   g.fillStyle = "#1b4fa8"; g.fillRect(0, 0, 256, 256);
-  g.strokeStyle = "#ffffff"; g.lineWidth = 10; g.strokeRect(12, 12, 232, 232);
-  g.fillStyle = "#ffffff"; g.font = "900 190px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("P", 128, 122);
-  g.font = "700 30px " + UI; g.fillText("\u99d0\u8eca\u5834", 128, 222);
+  g.strokeStyle = "#ffffff"; SignShape.border(g, 0, 0, 256, 256, 14, 10);
+  g.fillStyle = "#ffffff"; g.font = "900 164px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("P", 128, 112);
+  g.font = "700 32px " + UI; g.fillText("\u99d0\u8eca\u5834", 128, 208);
   const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
 }
 function buildCarparks(root, w) {
@@ -12737,7 +12738,7 @@ function buildCarparks(root, w) {
     const q = cp.L(sx, sz);
     const signMat = new THREE.MeshStandardMaterial({ map: carparkSignTexture(), roughness: 0.5, emissive: new THREE.Color(0.75, 0.85, 1), emissiveIntensity: 0 });
     signMat.emissiveMap = signMat.map; nightMats.push({ m: signMat, gain: 1.1 });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.6, 0.25), signMat);
+    const sign = new THREE.Mesh(SignShape.geo(2.6, 2.6, 0.25), signMat);
     sign.position.set(q[0], gy + H + 4.0, q[1]); sign.rotation.y = cp.theta + Math.PI / 2; root.add(sign);
     cp.rampIn = cp.L(-X + 1, laneZ(1));                     // where the first ramp starts, for anyone looking for the way up
     carparks.list.push(cp);
@@ -13160,7 +13161,7 @@ function boatTexture(key) {
   let t;
   if (key.startsWith("name:")) {
     const txt = key.slice(5);
-    t = boatCanvas(512, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = "#14181f"; g.font = "900 92px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, w / 2, h / 2 + 4); });
+    t = boatCanvas(512, 128, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = "#14181f"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, txt, w / 2, h / 2 + 4, w * 0.94, 92, "900 {}px " + UI); });
   } else if (key.startsWith("flag")) {
     // a tairyō-bata: a loud field, a wave and a rising sun, and 大漁 in big brush characters
     const v = +key.slice(4) || 0, fields = ["#d8262b", "#f2f2ee", "#1f4fa8", "#f0c419", "#1f8a4c"];
@@ -16481,10 +16482,10 @@ function badgeAtlas() {
   function fill(col, P) { g.fillStyle = col; g.fillRect(0, 0, P, P); }
   function text(str, x, y, px, col, font, align) {
     g.fillStyle = col;
-    g.font = "700 " + px + "px " + (font || UI);
     g.textAlign = align || "center";
     g.textBaseline = "middle";
-    g.fillText(str, x, y);
+    const P = ATLAS_CELL_PX, edge = P * 0.06;
+    SignShape.text(g, str, x, y, g.textAlign === "center" ? 2 * (Math.min(x, P - x) - edge) : g.textAlign === "left" ? P - x - edge : x - edge, px, "700 {}px " + (font || UI));
   }
   function plate(P, body, ink, top, bottom) {
     // A Japanese plate is a rounded rectangle with a two-line layout: the office
@@ -16780,9 +16781,9 @@ function badgeAtlas() {
     g.fillStyle = "#1b4f94"; g.fillRect(0, 0, P, P * 0.16);
     text("時刻表", P / 2, P * 0.08, 13, "#f4f5f2", JP);
     g.fillStyle = "#3a3f47";
-    g.font = "600 10px " + UI; g.textAlign = "left"; g.textBaseline = "top";
+    g.textAlign = "left"; g.textBaseline = "top";
     for (let r = 0; r < 7; r++) {
-      g.fillText((6 + r) + "  04 14 24 34 44 54", 7, P * 0.20 + r * 14);
+      SignShape.text(g, (6 + r) + "  04 14 24 34 44 54", 14, P * 0.21 + r * 12.6, P - 28, 10, "600 {}px " + UI);
     }
   });
 
@@ -16814,7 +16815,7 @@ function badgeAtlas() {
   cell("shrineSign", (g, P) => {
     fill("#2a1f18", P);
     g.strokeStyle = "#c8a24a"; g.lineWidth = 4;
-    g.strokeRect(6, 6, P - 12, P - 12);
+    SignShape.border(g, 0, 0, P, P, 7);
     text("神社", P / 2, P * 0.40, 34, "#e8dcc2", JP);
     text("SHRINE", P / 2, P * 0.72, 15, "#c8a24a");
   });
@@ -16954,12 +16955,11 @@ function adAtlas() {
     g.fillStyle = ad.ink; g.globalAlpha = 0.25;
     g.fillRect(1610, 36, 2, 184); g.globalAlpha = 1;
     g.textAlign = "center";
-    g.fillStyle = ad.tint; g.font = "700 22px " + UI;
-    g.fillText("TŌKONTO", 1820, 76);
-    g.fillStyle = ad.ink; g.font = "600 30px " + JP;
-    g.fillText(ad.glyph === "nh" || ad.glyph === "queue" ? "ご協力ありがとう" : "暮らしのそばに", 1820, 127, 360);
-    g.font = "500 20px " + UI; g.globalAlpha = 0.8;
-    g.fillText(ad.glyph === "nh" || ad.glyph === "queue" ? "THANK YOU FOR RIDING" : "PART OF YOUR EVERYDAY", 1820, 166, 360);
+    g.fillStyle = ad.tint; SignShape.text(g, "TŌKONTO", 1820, 76, 360, 22, "700 {}px " + UI);
+    g.fillStyle = ad.ink;
+    SignShape.text(g, ad.glyph === "nh" || ad.glyph === "queue" ? "ご協力ありがとう" : "暮らしのそばに", 1820, 127, 360, 30, "600 {}px " + JP);
+    g.globalAlpha = 0.8;
+    SignShape.text(g, ad.glyph === "nh" || ad.glyph === "queue" ? "THANK YOU FOR RIDING" : "PART OF YOUR EVERYDAY", 1820, 166, 360, 20, "500 {}px " + UI);
     g.globalAlpha = 1;
     g.restore();
   });
@@ -16976,7 +16976,7 @@ function adAtlas() {
 // kanji large, the romaji under it, and the neighbouring stations with arrows
 // at the ends. Every station in the city needs its own, so they share one
 // atlas of sixteen rows and one draw call.
-const SIGN_W = 1024, SIGN_H = 64;
+const SIGN_W = 768, SIGN_H = 124;      // the shape of the board itself, so the lettering is not stretched
 let SIGN_ROWS = 16, signTex = null, signCanvas = null, signsForWorld = null;
 const signNames = [];
 function prepareStationSigns() {
@@ -16994,27 +16994,27 @@ function signRow(name) {
   if (index < 0) throw new Error("Station not registered in the world: " + name);
   return index;
 }
+const SIGN_COL = 32;      // stations to a column of the sheet
 function signUV(row) {
   prepareStationSigns();
-  const rowsPerColumn = Math.min(64,SIGN_ROWS), columns = Math.ceil(SIGN_ROWS / rowsPerColumn);
+  const rowsPerColumn = Math.min(SIGN_COL,SIGN_ROWS), columns = Math.ceil(SIGN_ROWS / rowsPerColumn);
   const column = Math.floor(row / rowsPerColumn), r = row % rowsPerColumn;
   return { u0: column/columns, v0: 1-(r+1)/rowsPerColumn, u1: (column+1)/columns, v1: 1-r/rowsPerColumn };
 }
 function buildSignAtlas() {
   prepareStationSigns();
-  const rowsPerColumn = Math.min(64,SIGN_ROWS), columns = Math.ceil(SIGN_ROWS / rowsPerColumn);
+  const rowsPerColumn = Math.min(SIGN_COL,SIGN_ROWS), columns = Math.ceil(SIGN_ROWS / rowsPerColumn);
   const scale=Math.min(1,4096/(SIGN_W*columns));
   if (!signCanvas) { signCanvas=document.createElement("canvas"); signCanvas.width=SIGN_W*columns*scale;signCanvas.height=SIGN_H*rowsPerColumn*scale; }
   const cv=signCanvas,g=cv.getContext("2d");g.setTransform(scale,0,0,scale,0,0);g.fillStyle="#f3eddf";g.fillRect(0,0,SIGN_W*columns,SIGN_H*rowsPerColumn);
   signNames.forEach((name,i)=>{
-    g.save();g.translate(Math.floor(i/rowsPerColumn)*SIGN_W,0);
-    const y=(i%rowsPerColumn)*SIGN_H;
-    g.fillStyle="#f3eddf";g.fillRect(0,y,SIGN_W,SIGN_H);
-    g.fillStyle="#2e7166";g.fillRect(0,y,SIGN_W,5);g.fillRect(0,y+SIGN_H-5,SIGN_W,5);
-    g.fillRect(14,y+13,74,SIGN_H-26);g.fillStyle="#f3eddf";g.font="800 22px "+UI;g.textAlign="center";g.textBaseline="middle";g.fillText("NH",51,y+SIGN_H*.5);
-    g.fillStyle="#173740";g.font="700 30px "+UI;g.textAlign="left";clipText(g,name.replace(/ Station$/,""),108,y+SIGN_H*.43,SIGN_W-310);
-    g.fillStyle="#526d6b";g.font="500 16px "+UI;g.fillText("NHRail · 日本鉄道",108,y+SIGN_H*.79);
-    g.textAlign="right";g.fillStyle="#2e7166";g.font="600 17px "+UI;g.fillText("PLATFORMS →",SIGN_W-22,y+SIGN_H*.5);g.restore();
+    g.save();g.translate(Math.floor(i/rowsPerColumn)*SIGN_W,(i%rowsPerColumn)*SIGN_H);g.beginPath();g.rect(0,0,SIGN_W,SIGN_H);g.clip();
+    g.fillStyle="#f3eddf";g.fillRect(0,0,SIGN_W,SIGN_H);
+    g.fillStyle="#2e7166";g.fillRect(0,0,SIGN_W,9);g.fillRect(0,SIGN_H-9,SIGN_W,9);
+    roundRect(g,26,27,70,70,15);g.fill();g.fillStyle="#f3eddf";g.textAlign="center";g.textBaseline="middle";SignShape.text(g,"NH",61,64,56,34,"800 {}px "+UI);
+    g.fillStyle="#173740";g.textAlign="left";SignShape.text(g,name.replace(/ Station$/,""),116,50,436,52,"700 {}px "+UI);
+    g.fillStyle="#526d6b";SignShape.text(g,"NHRail · 日本鉄道",117,91,430,23,"500 {}px "+UI);
+    g.textAlign="right";g.fillStyle="#2e7166";SignShape.text(g,"PLATFORMS →",SIGN_W-28,63,170,24,"600 {}px "+UI);g.restore();
   });
   if (!signTex) { signTex=new THREE.CanvasTexture(cv);signTex.encoding=THREE.sRGBEncoding;signTex.anisotropy=4; }
   signTex.needsUpdate=true;return signTex;
@@ -17170,6 +17170,14 @@ function solidMesh(collide) {
       return this;
     },
     // An upright post: cheaper than a box when it is round and 90 mm across.
+    // the board of a sign: a box with rounded corners, thin along x or along z
+    plate(cx, cy, cz, sx, sy, sz, r) {
+      const ax = sx < sz, w = ax ? sz : sx, d = (ax ? sx : sz) / 2, P = SignShape.points(w, sy, r), n = P.length;
+      const at = (q, e) => ax ? [cx + e, cy + q[1], cz - q[0]] : [cx + q[0], cy + q[1], cz + e];
+      for (let i = 0; i < n; i++) { const a = P[i], b = P[(i + 1) % n]; quad(at(a, -d), at(b, -d), at(b, d), at(a, d)); }
+      for (let i = 0; i < n / 2 - 1; i++) { const a = P[i], b = P[i + 1], e = P[n - 2 - i], f = P[n - 1 - i]; quad(at(a, d), at(b, d), at(e, d), at(f, d)); quad(at(f, -d), at(e, -d), at(b, -d), at(a, -d)); }
+      return this;
+    },
     post(cx, cy, cz, r, h) {
       const S = 6;
       for (let i = 0; i < S; i++) {
@@ -17258,7 +17266,7 @@ function decoMesh() {
   };
   return {
     frame(x, y, z, yaw) { F.x = x; F.y = y; F.z = z; F.c = Math.cos(yaw); F.s = Math.sin(yaw); return this; },
-    panel(cx, cy, cz, w, h, axis, cell, varies, lift) {
+    panel(cx, cy, cz, w, h, axis, cell, varies, lift, round) {
       const f = AXES[axis] || AXES.R;
       const u = f[0], v = f[1], n = f[2];
       const off = lift === undefined ? 0.014 : lift;
@@ -17271,6 +17279,15 @@ function decoMesh() {
         ];
         return [F.x + p[0] * F.c + p[2] * F.s, F.y + p[1], F.z - p[0] * F.s + p[2] * F.c];
       };
+      if (round) {
+        const R = SignShape.points(w, h, round), nx = n[0] * F.c + n[2] * F.s, nz = -n[0] * F.s + n[2] * F.c;
+        for (let i = 1; i < R.length - 1; i++) [R[0], R[i], R[i + 1]].forEach(q => {
+          const su = q[0] * 2 / w, sv = q[1] * 2 / h, p = P(su, sv);
+          pos.push(p[0], p[1], p[2]); nrm.push(nx, n[1], nz); vary.push(varies ? 1 : 0);
+          uv.push(cell.u0 + (cell.u1 - cell.u0) * (su + 1) / 2, cell.v0 + (cell.v1 - cell.v0) * (sv + 1) / 2);
+        });
+        return this;
+      }
       const pts = [P(-1, -1), P(1, -1), P(1, 1), P(-1, 1)];
       const T = [[cell.u0, cell.v0], [cell.u1, cell.v0], [cell.u1, cell.v1], [cell.u0, cell.v1]];
       const nx = n[0] * F.c + n[2] * F.s, nz = -n[0] * F.s + n[2] * F.c;
@@ -17282,6 +17299,8 @@ function decoMesh() {
       });
       return this;
     },
+    // A sign: the same panel with rounded corners (solidMesh.plate is the board behind it).
+    sign(cx, cy, cz, w, h, axis, cell, lift, r) { return this.panel(cx, cy, cz, w, h, axis, cell, false, lift, r || SignShape.radius(w, h)); },
     // The same panel on both flanks, which is what a livery or an advert is.
     flanks(halfW, cy, cz, w, h, cell, varies) {
       this.panel(halfW, cy, cz, w, h, "R", cell, varies);
@@ -17829,7 +17848,7 @@ function pvDecal(key) {
     g.fillStyle = "#2c6e3c"; g.beginPath(); g.arc(w * 0.16, h * 0.42, h * 0.18, 0, Math.PI * 2); g.fill();
     g.fillStyle = "#f3f3f0"; g.font = "900 120px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("岩", w * 0.16, h * 0.43);
     g.fillStyle = "#1d2a22"; g.font = "900 110px " + UI; g.textAlign = "left"; g.fillText("ガンセキ運輸", w * 0.3, h * 0.38);
-    g.font = "700 40px " + UI; g.fillText("GANSEKI TRANSPORT   0120-11-2233", w * 0.3, h * 0.6);
+    SignShape.text(g, "GANSEKI TRANSPORT   0120-11-2233", w * 0.3, h * 0.6, w * 0.64, 40, "700 {}px " + UI);
   });
   if (key === "hayabin") return pvCanvas(key, 256, 256, (g, w, h) => {
     g.fillStyle = "#f2b81c"; g.fillRect(0, 0, w, h); g.fillStyle = "#1a1a1a"; g.font = "900 64px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("はや便", w / 2, h * 0.42);
@@ -21030,18 +21049,20 @@ const dressTex = {};
 function kanbanTexture(v) {
   const key = "k" + v; if (dressTex[key]) return dressTex[key];
   const cv = document.createElement("canvas"); cv.width = 128; cv.height = 1024; const g = cv.getContext("2d");
-  const n = 6, th = cv.height / n;
+  const n = 6, th = cv.height / n, R = 24;
+  g.fillStyle = "#1c1e21"; g.fillRect(0, 0, 128, cv.height);                   // the frame the tenants' boards sit in
   for (let i = 0; i < n; i++) {
     const r = rnd(v, i, 7717), col = KANBAN_COLS[Math.floor(r * KANBAN_COLS.length)], word = KANBAN_WORDS[Math.floor(rnd(i, v, 7719) * KANBAN_WORDS.length)];
     // every tenant's board has its own typeface and lettering (SignFonts), so a stack of six never looks stamped out
-    const st = window.SignFonts ? SignFonts.style("kanban|" + v + "|" + i + "|" + word, { text: word }) : null;
-    if (st) SignFonts.panel(g, 0, i * th, 128, th, st, col[0], col[1]); else { g.fillStyle = col[0]; g.fillRect(0, i * th, 128, th); }
-    g.fillStyle = "rgba(0,0,0,0.35)"; g.fillRect(0, i * th + th - 3, 128, 3);
-    g.fillStyle = col[1]; const chars = [...word], fs = Math.min(64, (th - 22) / chars.length * 0.95);
-    if (st) SignFonts.vertical(g, word, 64, i * th + 18, i * th + th - 8, st, col[1], col[0], fs);
-    else { g.font = "900 " + Math.round(fs) + "px " + UI; g.textAlign = "center"; g.textBaseline = "middle";
-      chars.forEach((ch, k) => g.fillText(ch, 64, i * th + 12 + fs * (k + 0.55) + (th - 22 - fs * chars.length) / 2)); }
-    g.fillStyle = col[1]; g.font = "700 15px " + UI; g.textAlign = "left"; g.textBaseline = "middle"; g.fillText((n - i + 1) + "F", 6, i * th + 13);
+    const st = window.SignFonts ? SignFonts.style("kanban|" + v + "|" + i + "|" + word, { text: word }) : null, y = i * th + 5, h = th - 10;
+    g.save(); SignShape.path(g, 5, y, 118, h, R); g.clip();
+    if (st) SignFonts.panel(g, 5, y, 118, h, st, col[0], col[1]); else { g.fillStyle = col[0]; g.fillRect(5, y, 118, h); }
+    g.restore();
+    const top = y + 30, foot = y + h - 13, chars = [...word], fs = Math.min(64, (foot - top) / chars.length * 0.95);
+    g.fillStyle = col[1];
+    if (st) SignFonts.vertical(g, word, 64, top, foot, st, col[1], col[0], fs, 84);
+    else { g.font = "900 " + Math.round(fs) + "px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; chars.forEach((ch, k) => g.fillText(ch, 64, top + (foot - top) * (k + 0.5) / chars.length)); }
+    g.fillStyle = col[1]; g.font = "700 14px " + UI; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText((n - i + 1) + "F", 64, y + 20);
   }
   const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
   return (dressTex[key] = t);
@@ -21055,22 +21076,22 @@ function billboardTexture(v) {
   const [big, small, bg, fg] = BILLBOARDS[v % BILLBOARDS.length];
   const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 384;
   const g = cv.getContext("2d"); g.fillStyle = bg; g.fillRect(0, 0, 1024, 384);
-  g.strokeStyle = fg; g.globalAlpha = 0.3; g.lineWidth = 2; g.strokeRect(18, 18, 988, 348); g.globalAlpha = 1;
-  g.fillStyle = fg; g.font = "700 20px " + UI; g.textAlign = "left"; g.fillText("TŌKONTO · LOCAL BUSINESS", 52, 59);
-  g.fillRect(52, 83, 62, 5);
+  g.strokeStyle = fg; g.globalAlpha = 0.3; SignShape.border(g, 0, 0, 1024, 384, 18, 3); g.globalAlpha = 1;
+  g.fillStyle = fg; g.font = "700 20px " + UI; g.textAlign = "left"; g.fillText("TŌKONTO · LOCAL BUSINESS", 84, 59);
+  g.fillRect(84, 83, 62, 5);
   g.textAlign = "center"; g.textBaseline = "middle";
   if (window.SignFonts) {
     // the headline and the strapline each get a face of their own, picked for the business (a hotel is not set like a yakiniku)
     const st = SignFonts.style("billboard|" + big, { text: big, panel: "solid" }), st2 = SignFonts.style("billboard2|" + small, { text: small, treatment: "flat", avoid: ["script", "outline"] });
-    SignFonts.text(g, big, 512, 174, st, fg, bg, 126, 920);
-    SignFonts.text(g, small, 512, 272, st2, fg, bg, 42, 900);
+    SignFonts.text(g, big, 512, 174, st, fg, bg, 126, 860, 140);
+    SignFonts.text(g, small, 512, 278, st2, fg, bg, 42, 860);
   } else {
     let size = 126; g.font = "800 " + size + "px " + JP;
     while (g.measureText(big).width > 920 && size > 24) { size--; g.font = "800 " + size + "px " + JP; }
     g.fillText(big, 512, 174);
     g.font = "500 42px " + JP; g.fillText(small, 512, 272, 900);
   }
-  g.globalAlpha = .3; g.fillRect(52, 321, 920, 1); g.globalAlpha = 1;
+  g.globalAlpha = .3; g.fillRect(92, 321, 840, 1); g.globalAlpha = 1;
   const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
   return (dressTex[key] = t);
 }
@@ -21173,14 +21194,15 @@ function buildFacadeDressing(city, root, boxes) {
     root.add(im); return im;
   };
   const std = (c, rough, extra) => kitAuto(gfx.high ? new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: rough, metalness: 0 }, extra || {})) : new THREE.MeshLambertMaterial(Object.assign({ color: c }, extra && extra.map ? { map: extra.map } : {}, extra && extra.emissive ? { emissive: extra.emissive, emissiveMap: extra.emissiveMap } : {})));
+  const boardMesh = (mat, list) => { const m = new THREE.Mesh(SignShape.merge(list), mat); m.castShadow = m.receiveShadow = true; m.frustumCulled = false; root.add(m); return m; };
   // signs: one mesh per design, the broad faces along the street and the texture on both
   for (let v = 0; v < NSIGN; v++) {
     const list = signs.filter(s => s.v === v); if (!list.length) continue;
     const tex = kanbanTexture(v);
     const mat = std(0xffffff, 0.45, { map: tex, emissive: new THREE.Color(1, 1, 1), emissiveMap: tex, emissiveIntensity: 0.0 });
     nightMats.push({ m: mat, gain: 0.85 });
-    // a box: thin along the face (x), out from the wall along z; its ±x faces carry the sign
-    inst(new THREE.BoxGeometry(0.28, 1, 1.3), mat, list, o => new THREE.Vector3(1, o.h, 1));
+    // a rounded board standing out from the wall, thin along the face; its broad sides carry the sign. Cut to each building's height, so the corners stay round
+    boardMesh(mat, list.map(o => ({ w: 1.3, h: o.h, d: 0.28, x: o.x, y: o.y, z: o.z, ry: o.ry, turn: Math.PI / 2 })));
   }
   inst(new THREE.BoxGeometry(1, 0.18, 1.1), std(0xc9c6bd, 0.85), decks, o => new THREE.Vector3(o.w, 1, 1));
   inst(new THREE.BoxGeometry(1, 1.0, 0.06), std(0xdfe3e6, 0.4, { transparent: true, opacity: 0.88 }), rails, o => new THREE.Vector3(o.w, 1, 1), { noShadow: true });
@@ -21197,7 +21219,7 @@ function buildFacadeDressing(city, root, boxes) {
     const tex = billboardTexture(v);
     const mat = std(0xffffff, 0.5, { map: tex, emissive: new THREE.Color(1, 1, 1), emissiveMap: tex, emissiveIntensity: 0.0 });
     nightMats.push({ m: mat, gain: 0.8 });
-    inst(new THREE.BoxGeometry(1, 3.6, 0.3), mat, list, o => new THREE.Vector3(o.w, 1, 1));
+    boardMesh(mat, list.map(o => ({ w: o.w, h: 3.6, d: 0.3, x: o.x, y: o.y, z: o.z, ry: o.ry })));
     inst(new THREE.BoxGeometry(1, 2.0, 0.12), std(0x3d4248, 0.6), list.map(o => Object.assign({}, o, { y: o.y - 2.8 })), o => new THREE.Vector3(o.w * 0.9, 1, 1));
   }
   city.retailWindows = retailWindows; city.shopFaces = shopFaces;
@@ -21513,9 +21535,9 @@ function buildStreetFurniture(w, city, root, boxes) {
       const cell = signUV(row);
       [-PL * 0.26, PL * 0.26].forEach(z => {
         if (inGap(z, 2)) return;
-        solid.colour(FURN.steel).box(px - sideIdx * 0.1, 3.52, z, 0.10, 0.62, 3.40);
+        solid.colour(FURN.steel).plate(px - sideIdx * 0.1, 3.52, z, 0.10, 0.62, 3.42);
         if (FST) [-1.4, 1.4].forEach(dz => solid.box(px - sideIdx * 0.1, 4.2, z + dz, 0.04, 0.8, 0.04));
-        signs.back(px - sideIdx * 0.1, 3.52, z, 3.36, 0.56, cell, false);
+        ["R", "L"].forEach(f => signs.sign(px - sideIdx * 0.1, 3.52, z, 3.36, 0.56, f, cell, 0.06));      // along the board, so you read it from the train
       });
       // Benches, a few vending machines and a bin: the furniture of a platform.
       if (FST) return;
@@ -21560,8 +21582,8 @@ function buildStreetFurniture(w, city, root, boxes) {
     solid.colour(FURN.glass).box(0, conY + 2.4, conZ + 10.1 * fz, 20, 3.4, 0.30);
     solid.colour(FURN.green).box(0, conY + 6.8, conZ, 26.4, 0.5, 20.4);
     }
-    badges.panel(0, conY + 5.3, conZ + 10.3 * fz, 4.2, 1.9, face, badgeUV("nhrail"), false);
-    signs.panel(0, conY + 2.9, conZ + 10.3 * fz, 7.0, 1.1, face, signUV(row), false);
+    badges.sign(0, conY + 5.3, conZ + 10.3 * fz, 4.2, 1.9, face, badgeUV("nhrail"));
+    signs.sign(0, conY + 2.9, conZ + 10.3 * fz, 7.0, 1.1, face, signUV(row));
     if (t.elevated) {
       // The stair up to the platform, as a run of treads under a sloping roof.
       solid.colour(FURN.concrete).box(0, conY + (railY - groundAt(t.x, t.z)) * 0.5,
@@ -21569,8 +21591,8 @@ function buildStreetFurniture(w, city, root, boxes) {
     }
     // The advertising hoarding on the concourse flank, which is where a
     // Japanese station makes most of its money.
-    ads.panel(13.1, conY + 4.2, conZ, 17.0, 2.1, "R", nextAd(), false);
-    ads.panel(-13.1, conY + 4.2, conZ, 17.0, 2.1, "L", nextAd(), false);
+    ads.sign(13.1, conY + 4.2, conZ, 17.0, 2.1, "R", nextAd());
+    ads.sign(-13.1, conY + 4.2, conZ, 17.0, 2.1, "L", nextAd());
     // (the concourse stands at the end of the platform, in the frame the station is drawn in, and that is where you walk into it)
     solids.push({ c: [t.x + Math.sin(t.yaw) * conZ, t.z + Math.cos(t.yaw) * conZ], size: [26, 20], yaw: t.yaw * 180 / Math.PI,
                   y: groundAt(t.x, t.z), h: 6.6 });
@@ -21659,14 +21681,13 @@ function buildStreetFurniture(w, city, root, boxes) {
       // The flag: a round sign on a pole, readable along the street in both
       // directions, which is why it faces the way the traffic comes.
       solid.colour(FURN.steel).post(0, 0, 0, 0.055, 2.55);
-      solid.colour(FURN.white).box(0, 2.30, 0, 0.09, 0.70, 0.70);
-      badges.back(0, 2.30, 0, 0.66, 0.66, badgeUV("busFlag"), false);
-      solid.colour(FURN.busBlue).box(0, 1.70, 0, 0.10, 0.34, 0.62);
-      badges.panel(0, 1.70, 0, 0.58, 0.30, inward > 0 ? "R" : "L", badgeUV("busBrand"), false);
+      solid.colour(FURN.white).plate(0, 2.30, 0, 0.70, 0.70, 0.13, 0.35);
+      ["F", "B"].forEach(f => badges.sign(0, 2.30, 0, 0.66, 0.66, f, badgeUV("busFlag"), 0.075, 0.33));
+      solid.colour(FURN.busBlue).plate(0, 1.70, 0, 0.13, 0.34, 0.62);
+      badges.sign(0, 1.70, 0, 0.58, 0.30, inward > 0 ? "R" : "L", badgeUV("busBrand"), 0.075);
       // The timetable, which faces the person waiting rather than the road.
-      solid.colour(FURN.white).box(-inward * 0.10, 1.25, 0, 0.07, 0.62, 0.46);
-      badges.panel(-inward * 0.14, 1.25, 0, 0.44, 0.60,
-        inward > 0 ? "L" : "R", badgeUV("busTimes"), false);
+      solid.colour(FURN.white).plate(-inward * 0.10, 1.25, 0, 0.07, 0.62, 0.46);
+      badges.sign(-inward * 0.14, 1.25, 0, 0.44, 0.60, inward > 0 ? "L" : "R", badgeUV("busTimes"));
       if (R(i, ri) > 0.62) {
         // A shelter: four posts, a roof, a bench and the advert on its back.
         const sx = -inward * 0.95;        // set back from the kerb
@@ -21677,8 +21698,7 @@ function buildStreetFurniture(w, city, root, boxes) {
         solid.colour(FURN.glass).box(-inward * 2.55, 1.25, 0, 0.10, 2.40, 2.4);
         solid.colour(FURN.timber).box(-inward * 1.9, 0.46, 0, 0.42, 0.10, 2.0);
         solid.colour(FURN.steel).box(-inward * 1.9, 0.22, 0, 0.42, 0.44, 0.10);
-        ads.panel(-inward * 2.60, 1.60, 0, 2.30, 0.29,
-          inward > 0 ? "L" : "R", nextAd(), false);
+        ads.sign(-inward * 2.60, 1.60, 0, 2.30, 0.29, inward > 0 ? "L" : "R", nextAd());
       }
       built.stops.push([x, y, z, yaw]);
       stops++;
@@ -21746,8 +21766,8 @@ function buildStreetFurniture(w, city, root, boxes) {
       solid.colour(FURN.steel);
       solid.post(0, 0, -3.4, 0.14, 7.0);
       solid.post(0, 0, 3.4, 0.14, 7.0);
-      solid.colour(FURN.dark).box(0, 7.90, 0, 0.34, 1.60, 11.2);
-      ads.panel(inward * 0.19, 7.90, 0, 11.0, 1.38, inward > 0 ? "R" : "L", nextAd(), false);
+      solid.colour(FURN.dark).plate(0, 7.90, 0, 0.34, 1.60, 11.2);
+      ads.sign(inward * 0.19, 7.90, 0, 11.0, 1.38, inward > 0 ? "R" : "L", nextAd());
       built.hoardings.push([x, y, z, yaw]);
       hoardings++;
     }
@@ -21768,11 +21788,11 @@ function buildStreetFurniture(w, city, root, boxes) {
     const halfOut = (alongX ? k.size[1] : k.size[0]) * 0.5;
     solid.colour(FURN.dark);
     if (alongX) {
-      solid.box(0, h * 0.5 + 0.2, halfOut - 0.35, len, h, 0.30);
-      ads.panel(0, h * 0.5 + 0.2, halfOut - 0.19, len, h, "F", nextAd(), false);
+      solid.plate(0, h * 0.5 + 0.2, halfOut - 0.35, len, h, 0.30);
+      ads.sign(0, h * 0.5 + 0.2, halfOut - 0.19, len, h, "F", nextAd());
     } else {
-      solid.box(halfOut - 0.35, h * 0.5 + 0.2, 0, 0.30, h, len);
-      ads.panel(halfOut - 0.19, h * 0.5 + 0.2, 0, len, h, "R", nextAd(), false);
+      solid.plate(halfOut - 0.35, h * 0.5 + 0.2, 0, 0.30, h, len);
+      ads.sign(halfOut - 0.19, h * 0.5 + 0.2, 0, len, h, "R", nextAd());
     }
   }
 
@@ -21804,7 +21824,7 @@ function buildStreetFurniture(w, city, root, boxes) {
     solid.box(0, 4.84, half * 0.86, 5.60, 0.22, 0.40);
     solid.box(0, 3.62, half * 0.86, 5.10, 0.26, 0.34);
     solid.colour(FURN.timber).box(0, 4.08, half * 0.86, 0.52, 0.66, 0.30);
-    badges.panel(0, 4.08, half * 0.86 + 0.16, 0.46, 0.46, "F", badgeUV("shrineSign"), false);
+    badges.sign(0, 4.08, half * 0.86 + 0.16, 0.46, 0.46, "F", badgeUV("shrineSign"));
 
     // the hall: a raised timber floor, posts, and a steep tiled roof
     const hz = -half * 0.55;
@@ -21908,7 +21928,8 @@ function buildStreetFurniture(w, city, root, boxes) {
     solid.frame(sc.at[0], y, sc.at[1], yaw);
 
     solid.colour(FURN.steel).post(r * 0.82, 0, -r * 1.05, 0.07, 2.70);
-    badges.back(r * 0.82, 2.35, -r * 1.05, 0.72, 0.72, badgeUV("crossingSign"), false);
+    solid.colour(FURN.white).plate(r * 0.82, 2.35, -r * 1.05, 0.76, 0.76, 0.16);
+    ["F", "B"].forEach(f => badges.sign(r * 0.82, 2.35, -r * 1.05, 0.72, 0.72, f, badgeUV("crossingSign"), 0.09));
 
     // The police box: a kōban, which is on a corner of every busy junction in
     // Japan, with its blue lamp over the door.
@@ -21917,7 +21938,7 @@ function buildStreetFurniture(w, city, root, boxes) {
     solid.colour(FURN.glass).box(kx, 2.00, kz + 2.85, 4.4, 2.00, 0.22);
     solid.colour(FURN.dark).box(kx, 3.92, kz, 6.8, 0.26, 6.0);
     solid.colour(FURN.lamp).box(kx, 4.32, kz, 0.62, 0.52, 0.62);
-    badges.panel(kx, 2.95, kz + 2.95, 2.20, 0.60, "F", badgeUV("policeDoor"), false);
+    badges.sign(kx, 2.95, kz + 2.97, 2.20, 0.60, "F", badgeUV("policeDoor"));
     solids.push({ c: [sc.at[0] + kx * Math.cos(yaw) + kz * Math.sin(yaw),
                       sc.at[1] - kx * Math.sin(yaw) + kz * Math.cos(yaw)],
                   size: [6.4, 5.6], yaw: sc.yaw, y: y, h: 3.8 });
@@ -21946,7 +21967,7 @@ function buildStreetFurniture(w, city, root, boxes) {
     solid.box(dx - 0.12, 2.20, dz + 0.42, 0.10, 0.22, 0.14, { tx: 0.2 });
     solid.box(dx + 0.12, 2.20, dz + 0.42, 0.10, 0.22, 0.14, { tx: 0.2 });
     solid.box(dx, 1.74, dz - 0.52, 0.16, 0.50, 0.16, { shift: -0.16 });
-    badges.panel(dx, 0.80, dz + 0.86, 1.10, 0.52, "F", badgeUV("dogPlaque"), false);
+    badges.sign(dx, 0.80, dz + 0.86, 1.10, 0.52, "F", badgeUV("dogPlaque"));
 
     // The screens. Every building within sight of the crossing that is tall
     // enough gets wrapped, which is the whole reason the junction is famous.
@@ -21968,16 +21989,16 @@ function buildStreetFurniture(w, city, root, boxes) {
         const bh = clamp(len / 8, 1.2, 3.4);
         solid.colour(FURN.screen);
         if (alongX) {
-          solid.box(0, by, out + 0.22, len, bh + 0.3, 0.44);
-          ads.panel(0, by, out + 0.46, len, bh, "F", nextAd(), false);
-          ads.panel(0, by, -out - 0.46, len, bh, "B", nextAd(), false);
+          solid.plate(0, by, out + 0.22, len, bh + 0.3, 0.44);
+          ads.sign(0, by, out + 0.46, len, bh, "F", nextAd());
+          ads.sign(0, by, -out - 0.46, len, bh, "B", nextAd());
         } else {
-          solid.box(out + 0.22, by, 0, 0.44, bh + 0.3, len);
-          ads.panel(out + 0.46, by, 0, len, bh, "R", nextAd(), false);
-          ads.panel(-out - 0.46, by, 0, len, bh, "L", nextAd(), false);
+          solid.plate(out + 0.22, by, 0, 0.44, bh + 0.3, len);
+          ads.sign(out + 0.46, by, 0, len, bh, "R", nextAd());
+          ads.sign(-out - 0.46, by, 0, len, bh, "L", nextAd());
         }
-        if (!alongX) solid.box(-out - 0.22, by, 0, 0.44, bh + 0.3, len);
-        else solid.box(0, by, -out - 0.22, len, bh + 0.3, 0.44);
+        if (!alongX) solid.plate(-out - 0.22, by, 0, 0.44, bh + 0.3, len);
+        else solid.plate(0, by, -out - 0.22, len, bh + 0.3, 0.44);
       }
     });
   }
@@ -25962,10 +25983,10 @@ function tollSign(w, h, bg, fg, l1, l2) {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round(512 * h / w);
   const g = cv.getContext("2d");
   g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height);
-  g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(8, 8, cv.width - 16, cv.height - 16);
+  g.strokeStyle = fg; SignShape.border(g, 0, 0, cv.width, cv.height, 11, 7);
   g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
-  g.font = "800 " + Math.round(cv.height * (l2 ? 0.40 : 0.55)) + "px " + JP; g.fillText(l1, cv.width / 2, cv.height * (l2 ? 0.34 : 0.52));
-  if (l2) { g.font = "700 " + Math.round(cv.height * 0.30) + "px " + UI; g.fillText(l2, cv.width / 2, cv.height * 0.72, cv.width - 48); }
+  SignShape.text(g, l1, cv.width / 2, cv.height * (l2 ? 0.34 : 0.52), cv.width - 90, cv.height * (l2 ? 0.38 : 0.55), "800 {}px " + JP);
+  if (l2) SignShape.text(g, l2, cv.width / 2, cv.height * 0.72, cv.width - 76, cv.height * 0.28, "700 {}px " + UI);
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
   return new THREE.MeshBasicMaterial({ map: tex });
 }
@@ -26029,7 +26050,7 @@ function buildTolls(root) {
     // signs, facing both ways
     const cash = tollSign(3.0, 1.6, "#1b4f9c", "#ffffff", "一般", "CASH ¥" + price);
     const mid = tollSign(5.0, 1.8, "#0b5a3a", "#ffffff", "料金所", name.toUpperCase() + " ¥" + price);
-    const panel = (x, w, h, mat, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), [dark, dark, dark, dark, mat, mat]); m.position.set(x, y, 0); gr.add(m); };
+    const panel = (x, w, h, mat, y) => { const m = new THREE.Mesh(SignShape.geo(w, h, 0.2), SignShape.mats(dark, mat, mat)); m.position.set(x, y, 0); gr.add(m); };
     TOLL_LANES.forEach(l => panel(l.x, 3.0, 1.6, l.kind === "etc" ? etcSign : cash, 5.7));
     panel(0, 5.0, 1.8, mid, 8.6);
     // islands, with a booth on the two between the lanes and the outside
@@ -30637,25 +30658,25 @@ function buildShopSigns(root) {
     G.fillStyle = b.stripes[0]; G.fillRect(0, H * 0.86, W, H * 0.14);
     if (b.stripes[1]) { G.fillStyle = b.stripes[1]; G.fillRect(0, H * 0.82, W, H * 0.04); }
     // the logo mark: a roundel in the second colour with the first letter
-    const m = H * 0.62, mx = H * 0.12, my = H * 0.1;
+    const m = H * 0.56, mx = H * 0.17, my = H * 0.13;
     G.fillStyle = b.stripes[1] || b.ink; G.beginPath(); G.arc(mx + m / 2, my + m / 2, m / 2, 0, Math.PI * 2); G.fill();
     G.fillStyle = b.stripes[0]; G.beginPath(); G.arc(mx + m / 2, my + m / 2, m * 0.4, 0, Math.PI * 2); G.fill();
     const st = SF ? SF.style("brand|" + s.brand, { text: b.name, stable: true, avoid: ["hand", "cute"] }) : null;
     G.textBaseline = "middle";
     if (SF) { G.textAlign = "center"; const inner = new THREE.Color(b.stripes[0]).getHSL({}).l > 0.6, band = new THREE.Color(b.band).getHSL({}).l > 0.6;
-      SF.text(G, (b.name.match(/[A-Za-z0-9]/) || ["S"])[0], mx + m / 2, my + m / 2, st, inner ? (band ? (b.stripes[1] || "#14171b") : b.band) : "#ffffff", b.stripes[0], m * 0.62, m * 0.8); }
-    const x0 = mx + m + H * 0.14, jpW = b.jp ? Math.min(W * 0.3, H * 0.42 * [...b.jp].length) : 0, room = W - x0 - jpW - H * 0.2;
+      SF.text(G, (b.name.match(/[A-Za-z0-9]/) || ["S"])[0], mx + m / 2, my + m / 2, st, inner ? (band ? (b.stripes[1] || "#14171b") : b.band) : "#ffffff", b.stripes[0], m * 0.62, m * 0.56, m * 0.56); }
+    const x0 = mx + m + H * 0.14, jpW = b.jp ? Math.min(W * 0.3, H * 0.42 * [...b.jp].length) : 0, room = W - x0 - jpW - H * 0.34;
     G.textAlign = "left";
-    if (SF) SF.text(G, b.name, x0, H * 0.34, st, b.ink, b.band, H * 0.42, room);
+    if (SF) SF.text(G, b.name, x0, H * 0.35, st, b.ink, b.band, H * 0.42, room, H * 0.44);
     else { G.fillStyle = b.ink; G.font = "900 " + Math.round(H * 0.4) + "px " + UI; G.fillText(b.name, x0, H * 0.34, room); }
     // this branch and its hours, small, under the name
-    G.globalAlpha = 0.88; G.fillStyle = b.ink; G.font = "600 " + Math.round(H * 0.13) + "px " + UI;
-    G.fillText((shopBranchName(s) + " store  \u00b7  " + shopHours(s, b)).toUpperCase(), x0, H * 0.67, room + jpW * 0.6);
+    G.globalAlpha = 0.88; G.fillStyle = b.ink;
+    SignShape.text(G, (shopBranchName(s) + " store  \u00b7  " + shopHours(s, b)).toUpperCase(), x0, H * 0.69, room + jpW, H * 0.13, "600 {}px " + UI);
     G.globalAlpha = 1;
-    if (b.jp && SF) { G.textAlign = "right"; const sj = SF.style("brandjp|" + s.brand, { text: b.jp, script: "jp", stable: true, treatment: "flat" }); SF.text(G, b.jp, W - H * 0.16, H * 0.38, sj, b.ink, b.band, H * 0.4, jpW); }
+    if (b.jp && SF) { G.textAlign = "right"; const sj = SF.style("brandjp|" + s.brand, { text: b.jp, script: "jp", stable: true, treatment: "flat" }); SF.text(G, b.jp, W - H * 0.2, H * 0.36, sj, b.ink, b.band, H * 0.4, jpW, H * 0.42); }
     // the acrylic: a faint sheen across the top and the frame's shadow at the edges
     const sh = G.createLinearGradient(0, 0, 0, H * 0.3); sh.addColorStop(0, "rgba(255,255,255,0.10)"); sh.addColorStop(1, "rgba(255,255,255,0)"); G.fillStyle = sh; G.fillRect(0, 0, W, H * 0.3);
-    G.strokeStyle = "rgba(0,0,0,0.35)"; G.lineWidth = Math.max(2, H * 0.03); G.strokeRect(0, 0, W, H);
+    G.strokeStyle = "rgba(0,0,0,0.35)"; SignShape.border(G, 0, 0, W, H, 0, Math.max(2, H * 0.03));
     G.restore();
   };
   const paintBlade = (g, r) => {
@@ -30666,8 +30687,8 @@ function buildShopSigns(root) {
     G.fillStyle = bg; G.fillRect(0, 0, W, H);
     G.fillStyle = b.stripes[0]; G.fillRect(0, 0, W, W * 0.18); G.fillRect(0, H - W * 0.18, W, W * 0.18);
     const txt = b.jp || b.name;
-    if (SF && b.jp) { const sj = SF.style("blade|" + s.brand, { text: b.jp, script: "jp", stable: true }); SF.vertical(G, b.jp, W / 2, W * 0.3, H - W * 0.3, sj, ink, bg, W * 0.7); }
-    else { G.translate(W / 2, H / 2); G.rotate(Math.PI / 2); G.fillStyle = ink; G.textAlign = "center"; G.textBaseline = "middle"; G.font = "900 " + Math.round(W * 0.55) + "px " + UI; G.fillText(txt.toUpperCase(), 0, 0, H - W * 0.7); }
+    if (SF && b.jp) { const sj = SF.style("blade|" + s.brand, { text: b.jp, script: "jp", stable: true }); SF.vertical(G, b.jp, W / 2, W * 0.3, H - W * 0.3, sj, ink, bg, W * 0.7, W * 0.76); }
+    else { G.translate(W / 2, H / 2); G.rotate(Math.PI / 2); G.fillStyle = ink; G.textAlign = "center"; G.textBaseline = "middle"; SignShape.text(G, txt.toUpperCase(), 0, 0, H - W * 0.7, W * 0.55, "900 {}px " + UI); }
     G.restore();
   };
   rects.forEach(r => { const g = signs[r.i]; if (r.k === "face") paintFace(g, r); else paintBlade(g, r); g[r.k] = r; });
@@ -30677,10 +30698,8 @@ function buildShopSigns(root) {
   const quad = (cx, cy, cz, yaw, w, h, r, flip) => {
     const rx = Math.cos(yaw), rz = -Math.sin(yaw), fx = Math.sin(yaw), fz = Math.cos(yaw);
     const u0 = (r.x + 0.5) / AT, u1 = (r.x + r.pw - 0.5) / AT, v0 = 1 - (r.y + r.ph - 0.5) / AT, v1 = 1 - (r.y + 0.5) / AT;
-    const P = (a, b2) => [cx + rx * a, cy + b2, cz + rz * a];
-    const A = P(-w / 2, -h / 2), B = P(w / 2, -h / 2), C = P(w / 2, h / 2), D = P(-w / 2, h / 2);
-    const ua = flip ? u1 : u0, ub = flip ? u0 : u1;
-    [[A, ua, v0], [B, ub, v0], [C, ub, v1], [A, ua, v0], [C, ub, v1], [D, ua, v1]].forEach(q => { pos.push(...q[0]); uv.push(q[1], q[2]); nor.push(fx, 0, fz); });
+    const ua = flip ? u1 : u0, ub = flip ? u0 : u1, O = SignShape.points(w, h);
+    for (let i = 1; i < O.length - 1; i++) for (const q of [O[0], O[i], O[i + 1]]) { pos.push(cx + rx * q[0], cy + q[1], cz + rz * q[0]); uv.push(ua + (ub - ua) * (q[0] / w + 0.5), v0 + (v1 - v0) * (q[1] / h + 0.5)); nor.push(fx, 0, fz); }
   };
   const frames = [];
   signs.forEach(g => {
@@ -30711,12 +30730,13 @@ function buildShopSigns(root) {
   nightMats.push({ m: faceM, gain: 1.15, floor: 0.4 });
   const faces = new THREE.Mesh(fg, faceM); faces.name = "shop sign faces"; faces.castShadow = false; faces.receiveShadow = false;
   root.add(faces);
-  // ---- the frames: painted metal, one instanced box, tinted per shop
-  const box = new THREE.BoxGeometry(1, 1, 1), frameM = pbrMat("metal", 0xffffff, { roughness: 0.45 });
-  const fr = new THREE.InstancedMesh(box, frameM, frames.length);
-  const m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), e4 = new THREE.Euler(), p4 = new THREE.Vector3(), s4 = new THREE.Vector3(), c4 = new THREE.Color();
-  frames.forEach((f, i) => { e4.set(0, f.yaw, 0); q4.setFromEuler(e4); p4.set(f.x, f.y, f.z); s4.set(f.sx, f.sy, f.sz); m4.compose(p4, q4, s4); fr.setMatrixAt(i, m4); c4.set(f.c).lerp(new THREE.Color(0x2a2c30), 0.55); fr.setColorAt(i, c4); });
-  fr.instanceMatrix.needsUpdate = true; if (fr.instanceColor) fr.instanceColor.needsUpdate = true;
+  // ---- the frames: painted metal, one mesh, rounded like the faces and tinted per shop
+  const frameM = pbrMat("metal", 0xffffff, { roughness: 0.45, vertexColors: true });
+  const fgeo = SignShape.merge(frames.map(f => ({ w: f.sx, h: f.sy, d: f.sz, x: f.x, y: f.y, z: f.z, ry: f.yaw }))), tint = new Float32Array(fgeo.attributes.position.count * 3);
+  const per = fgeo.attributes.position.count / frames.length, grey = new THREE.Color(0x2a2c30), c4 = new THREE.Color();
+  frames.forEach((f, i) => { c4.set(f.c).lerp(grey, 0.55); for (let k = 0; k < per; k++) c4.toArray(tint, (i * per + k) * 3); });
+  fgeo.setAttribute("color", new THREE.BufferAttribute(tint, 3));
+  const fr = new THREE.Mesh(fgeo, frameM);
   fr.castShadow = true; fr.receiveShadow = true; fr.name = "shop sign frames";
   root.add(fr);
   window.SHOP_SIGNS = { count: signs.length, blades: signs.filter(g => g.blade).length, atlas: AT, ppm: PPM, scale: +scale.toFixed(2), canvas: cv };
@@ -30949,20 +30969,23 @@ function mallRoofTex(kind) {
     g.fillStyle = "#ffd21c"; g.fillRect(246, 190, 20, 130); g.beginPath(); g.moveTo(236, 200); g.lineTo(256, 160); g.lineTo(276, 200); g.fill();
   });
 }
+function dokotoSign(g, w, h, P) {                   // the camera shop's board, on the mall and on a shop of its own
+  g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle";
+  SignShape.text(g, "DOKOTO", 168, 78, 400, 84, "900 {}px " + UI); g.fillStyle = P.acc2; SignShape.text(g, "CAMERA", 168, 154, 320, 58, "800 {}px " + UI);
+  g.fillStyle = "#fff"; g.textAlign = "right"; SignShape.text(g, "ドコトカメラ", 974, 76, 380, 62, "900 {}px " + JP); g.fillStyle = "#ffe9a0"; SignShape.text(g, "スマホ・ゲーム・カメラ", 974, 150, 380, 30, "700 {}px " + JP);
+  [[56, "#fff"], [42, "#14171b"], [25, "#3a4a8a"]].forEach(q => { g.fillStyle = q[1]; g.beginPath(); g.arc(94, 110, q[0], 0, 7); g.fill(); }); g.fillStyle = "rgba(255,255,255,0.7)"; g.beginPath(); g.arc(86, 100, 7, 0, 7); g.fill();
+}
 function mallSignTex(kind) {
   const P = MALL_PAL[kind];
   return mallCanvas("sign:" + kind, 1024, 256, (g, w, h) => {
     g.fillStyle = P.acc; g.fillRect(0, 0, w, h);
     g.fillStyle = P.acc2; g.fillRect(0, h - 44, w, 44); g.fillStyle = P.dark; for (let x = 0; x < w; x += 64) g.fillRect(x, h - 44, 32, 44);
-    g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle";
-    if (kind === "dokoto") {
-      g.font = "900 86px " + UI; g.fillText("DOKOTO", 160, 80); g.fillStyle = P.acc2; g.font = "800 60px " + UI; g.fillText("CAMERA", 160, 156);
-      g.fillStyle = "#fff"; g.font = "900 64px " + JP; g.textAlign = "right"; g.fillText("ドコトカメラ", 1000, 76); g.font = "700 30px " + JP; g.fillStyle = "#ffe9a0"; g.fillText("スマホ・ゲーム・カメラ", 1000, 150);
-      g.fillStyle = "#fff"; g.beginPath(); g.arc(88, 110, 56, 0, 7); g.fill(); g.fillStyle = "#14171b"; g.beginPath(); g.arc(88, 110, 42, 0, 7); g.fill(); g.fillStyle = "#3a4a8a"; g.beginPath(); g.arc(88, 110, 25, 0, 7); g.fill(); g.fillStyle = "rgba(255,255,255,0.7)"; g.beginPath(); g.arc(80, 100, 7, 0, 7); g.fill();
-    } else {
-      g.font = "900 104px " + UI; g.fillText("KONTO PLAZA", 150, 84); g.fillStyle = P.acc2; g.font = "700 44px " + UI; g.fillText("FOUR FLOORS OF EVERYTHING", 152, 160);
-      g.fillStyle = "#fff"; g.font = "900 70px " + JP; g.textAlign = "right"; g.fillText("コント・プラザ", 990, 70);
-      g.fillStyle = P.acc2; roundRect(g, 40, 56, 84, 100, 12); g.fill(); g.strokeStyle = P.acc2; g.lineWidth = 10; g.beginPath(); g.arc(82, 56, 26, Math.PI, 0); g.stroke();
+    if (kind === "dokoto") dokotoSign(g, w, h, P);
+    else {
+      g.fillStyle = "#fff"; g.textAlign = "left"; g.textBaseline = "middle";
+      SignShape.text(g, "KONTO PLAZA", 158, 80, 480, 92, "900 {}px " + UI); g.fillStyle = P.acc2; SignShape.text(g, "FOUR FLOORS OF EVERYTHING", 160, 156, 480, 40, "700 {}px " + UI);
+      g.fillStyle = "#fff"; g.textAlign = "right"; SignShape.text(g, "コント・プラザ", 974, 80, 310, 60, "900 {}px " + JP);
+      g.fillStyle = P.acc2; roundRect(g, 46, 62, 84, 96, 16); g.fill(); g.strokeStyle = P.acc2; g.lineWidth = 10; g.beginPath(); g.arc(88, 62, 24, Math.PI, 0); g.stroke();
     }
   });
 }
@@ -30987,17 +31010,17 @@ function mallLedTex(kind, i) {
     g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 54px " + JP;
     const t = kind === "dokoto" ? (i ? ["SALE", "最大50%OFF"] : ["NEW", "新作入荷"]) : (i ? ["SALE", "春のセール"] : ["OPEN", "毎日10-22時"]);
     if (window.SignFonts) { const st = SignFonts.style("led|" + kind + i, { text: t[0], mood: "play" }), s2 = SignFonts.style("led2|" + kind + i, { text: t[1], treatment: "flat" });
-      SignFonts.text(g, t[0], w / 2, h * 0.38, st, "#ffffff", "#000000", 54, w - 24); SignFonts.text(g, t[1], w / 2, h * 0.72, s2, "#ffffff", "#000000", 30, w - 24); }
+      SignFonts.text(g, t[0], w / 2, h * 0.38, st, "#ffffff", "#000000", 54, w - 56, h * 0.36); SignFonts.text(g, t[1], w / 2, h * 0.72, s2, "#ffffff", "#000000", 30, w - 56); }
     else { g.fillText(t[0], w / 2, h * 0.38); g.font = "800 30px " + JP; g.fillText(t[1], w / 2, h * 0.72); }
-    g.strokeStyle = "#fff"; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6);
+    g.strokeStyle = "#fff"; SignShape.border(g, 0, 0, w, h, 6, 5);
   });
 }
 function mallLogoWallTex(kind) {
   const P = MALL_PAL[kind];
   return mallCanvas("logo:" + kind, 1024, 256, (g, w, h) => {
     g.fillStyle = P.acc; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(255,255,255,0.08)"; for (let x = -h; x < w; x += 64) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 32, h); g.lineTo(x + 32 + h, 0); g.lineTo(x + h, 0); g.fill(); }
-    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 150px " + JP; g.fillText(P.jp, w / 2, h * 0.46, w - 60);
-    g.fillStyle = P.acc2; g.font = "800 50px " + UI; g.fillText(P.name + (kind === "dokoto" ? "  " + P.sub : ""), w / 2, h * 0.86, w - 60);
+    g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, P.jp, w / 2, h * 0.41, w - 120, 138, "900 {}px " + JP);
+    g.fillStyle = P.acc2; SignShape.text(g, P.name + (kind === "dokoto" ? "  " + P.sub : ""), w / 2, h * 0.8, w - 120, 44, "800 {}px " + UI);
     g.fillStyle = P.acc2; g.fillRect(0, 0, w, 10); g.fillRect(0, h - 10, w, 10);
   });
 }
@@ -31017,11 +31040,11 @@ function buildMallBlocks(root) {
     const gr = new THREE.Group(); gr.position.set(s.at[0], s.groundY, s.at[1]); gr.rotation.y = s.yaw; root.add(gr);
     const box = mallBlockBox(W, H, D, kind); box.position.y = H / 2; gr.add(box);
     const plinth = new THREE.Mesh(new THREE.BoxGeometry(W + 0.4, 2.4, D + 0.4), pbrMat("concrete", 0x23262b)); plinth.position.y = -0.9; gr.add(plinth);
-    const flat = (map, w, h, x, y, z, ry, basic) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: map }) : new THREE.MeshLambertMaterial({ map: map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.5 })); m.position.set(x, y, z); m.rotation.y = ry || 0; gr.add(m); return m; };
+    const flat = (map, w, h, x, y, z, ry, basic) => { const m = new THREE.Mesh(basic ? SignShape.geo(w, h) : new THREE.PlaneGeometry(w, h), basic ? new THREE.MeshBasicMaterial({ map: map }) : new THREE.MeshLambertMaterial({ map: map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.5 })); m.position.set(x, y, z); m.rotation.y = ry || 0; gr.add(m); return m; };
     const zf = D / 2 + 0.06;
     // the name, across the top of the front
     const sw = clamp(W * 0.62, 20, 54), sh = sw / 4;
-    const board = new THREE.Mesh(new THREE.BoxGeometry(sw + 0.6, sh + 0.6, 0.7), pbrMat("plastic", 0x15171b)); board.position.set(0, H - sh / 2 - 2.2, zf + 0.25); gr.add(board);
+    const board = new THREE.Mesh(SignShape.geo(sw + 0.6, sh + 0.6, 0.7), pbrMat("plastic", 0x15171b)); board.position.set(0, H - sh / 2 - 2.2, zf + 0.25); gr.add(board);
     flat(mallSignTex(kind), sw, sh, 0, H - sh / 2 - 2.2, zf + 0.62, 0, true);
     // the entrance: a glazed hall two floors high under a canopy
     const aw = clamp(W * 0.3, 10, 17);
@@ -31031,7 +31054,7 @@ function buildMallBlocks(root) {
     [-1, 1].forEach(sd => { const pl = new THREE.Mesh(new THREE.BoxGeometry(0.5, 4.2, 0.5), pbrMat("plastic", 0xcfd3d8)); pl.position.set(sd * (aw / 2 + 1.0), 2.1, zf + 1.2); gr.add(pl); });
     // LED screens either side of the hall, high up
     const sx = Math.max(aw / 2 + 6, W * 0.32);
-    [-1, 1].forEach((sd, i) => { if (sx < W / 2 - 4.5) { const f = flat(mallLedTex(kind, i), 8.4, 6.3, sd * sx, H * 0.46, zf + 0.22, 0, true); const fr = new THREE.Mesh(new THREE.BoxGeometry(8.8, 6.7, 0.3), pbrMat("plastic", 0x15171b)); fr.position.set(sd * sx, H * 0.46, zf + 0.0); gr.add(fr); } });
+    [-1, 1].forEach((sd, i) => { if (sx < W / 2 - 4.5) { const f = flat(mallLedTex(kind, i), 8.4, 6.3, sd * sx, H * 0.46, zf + 0.22, 0, true); const fr = new THREE.Mesh(SignShape.geo(8.8, 6.7, 0.3), pbrMat("plastic", 0x15171b)); fr.position.set(sd * sx, H * 0.46, zf + 0.0); gr.add(fr); } });
     // the painted wall on each flank
     const lw = clamp(D * 0.6, 12, 40);
     [-1, 1].forEach(sd => flat(mallLogoWallTex(kind), lw, lw / 4, sd * (W / 2 + 0.06), H * 0.55, 0, sd * Math.PI / 2, true));
@@ -31039,66 +31062,41 @@ function buildMallBlocks(root) {
     const par = pbrMat("concrete", 0xcfd3d8);
     [[W, 0.9, 0.5, 0, D / 2], [W, 0.9, 0.5, 0, -D / 2], [0.5, 0.9, D, W / 2, 0], [0.5, 0.9, D, -W / 2, 0]].forEach(p => { const m = new THREE.Mesh(new THREE.BoxGeometry(p[0], p[1], p[2]), par); m.position.set(p[3], H + 0.4, p[4]); gr.add(m); });
     for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(3 + mallRnd(i + W) * 3, 2.4, 3 + mallRnd(i * 3) * 3), pbrMat("plastic", 0x8d939c)); m.position.set(-W * 0.3 + i * W * 0.2, H + 1.2, -D * 0.28); gr.add(m); }
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(3.4, 22, 0.8), [pbrMat("plastic", 0x15171b), pbrMat("plastic", 0x15171b), pbrMat("paint", 0x15171b), pbrMat("paint", 0x15171b), new THREE.MeshBasicMaterial({ color: new THREE.Color(P.acc) }), new THREE.MeshBasicMaterial({ color: new THREE.Color(P.acc) })]);
+    const blM = new THREE.MeshBasicMaterial({ color: new THREE.Color(P.acc) }), bl = new THREE.Mesh(SignShape.geo(3.4, 22, 0.8), SignShape.mats(pbrMat("plastic", 0x15171b), blM, blM));
     bl.position.set(W / 2 - 2.2, H - 8, zf + 0.5); gr.add(bl);
-    const bt = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 21), new THREE.MeshBasicMaterial({ map: mallBladeTex(kind) })); bt.position.set(W / 2 - 2.2, H - 8, zf + 0.92); gr.add(bt);
+    const bt = new THREE.Mesh(SignShape.geo(2.8, 21), new THREE.MeshBasicMaterial({ map: mallBladeTex(kind) })); bt.position.set(W / 2 - 2.2, H - 8, zf + 0.92); gr.add(bt);
     s.signY = s.groundY + H + 2;
   });
 }
+function bladePaint(g, w, h, acc, acc2, jp, en) {      // 128 wide: the name down the board, the English up its foot
+  g.fillStyle = acc; g.fillRect(0, 0, w, h); g.fillStyle = acc2; g.fillRect(0, 0, 10, h); g.fillRect(w - 10, 0, 10, h);
+  const n = [...jp].length, top = h * 0.05, foot = h * 0.6, step = (foot - top) / n;
+  g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; [...jp].forEach((c, i) => SignShape.text(g, c, w / 2, top + step * (i + 0.5), w - 40, Math.min(70, step * 0.92), "900 {}px " + JP));
+  g.fillStyle = acc2; g.save(); g.translate(w / 2, h * 0.79); g.rotate(-Math.PI / 2); SignShape.text(g, en, 0, 0, h * 0.3, 44, "800 {}px " + UI); g.restore();
+}
 function mallBladeTex(kind) {
   const P = MALL_PAL[kind];
-  return mallCanvas("blade:" + kind, 128, 512, (g, w, h) => {
-    g.fillStyle = P.acc; g.fillRect(0, 0, w, h); g.fillStyle = P.acc2; g.fillRect(0, 0, 12, h); g.fillRect(w - 12, 0, 12, h);
-    g.fillStyle = "#fff"; g.font = "900 64px " + JP; g.textAlign = "center"; g.textBaseline = "middle";
-    (kind === "dokoto" ? "ドコト" : "プラザ").split("").forEach((c, i) => g.fillText(c, w / 2, 70 + i * 78));
-    g.fillStyle = P.acc2; g.font = "800 38px " + UI; g.save(); g.translate(w / 2, 410); g.rotate(-Math.PI / 2); g.fillText(kind === "dokoto" ? "CAMERA" : "PLAZA", 0, 0); g.restore();
-  });
+  return mallCanvas("blade:" + kind, 128, 960, (g, w, h) => bladePaint(g, w, h, P.acc, P.acc2, kind === "dokoto" ? "ドコト" : "プラザ", kind === "dokoto" ? "CAMERA" : "PLAZA"));
 }
 
 function buildMallSigns(root) {
   buildMallBlocks(root);
   const malls = shops.list.filter(s => s.mall && !s.built);
   if (!malls.length) return;
-  const tex = (() => {
-    const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 256;
-    const g = cv.getContext("2d");
-    g.fillStyle = "#d4152c"; g.fillRect(0, 0, 1024, 256);
-    g.fillStyle = "#ffd21c"; g.fillRect(0, 214, 1024, 42);
-    g.fillStyle = "#14171b"; for (let x = 0; x < 1024; x += 64) g.fillRect(x, 214, 32, 42);
-    g.fillStyle = "#ffffff"; g.font = "900 100px " + UI; g.textAlign = "left"; g.textBaseline = "middle";
-    g.fillText("DOKOTO", 150, 84);
-    g.fillStyle = "#ffd21c"; g.font = "800 66px " + UI; g.fillText("CAMERA", 150, 164);
-    g.fillStyle = "#ffffff"; g.font = "900 78px " + JP; g.textAlign = "right"; g.fillText("ドコトカメラ", 990, 80);
-    g.font = "700 36px " + JP; g.fillStyle = "#ffe9a0"; g.fillText("スマホ・ゲーム・カメラ", 990, 160);
-    g.fillStyle = "#ffffff"; g.beginPath(); g.arc(78, 120, 52, 0, 7); g.fill();
-    g.fillStyle = "#14171b"; g.beginPath(); g.arc(78, 120, 38, 0, 7); g.fill();
-    g.fillStyle = "#3a4a8a"; g.beginPath(); g.arc(78, 120, 22, 0, 7); g.fill();
-    g.fillStyle = "rgba(255,255,255,0.7)"; g.beginPath(); g.arc(70, 110, 6, 0, 7); g.fill();
-    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
-  })();
-  const blade = (() => {
-    const cv = document.createElement("canvas"); cv.width = 128; cv.height = 512;
-    const g = cv.getContext("2d");
-    g.fillStyle = "#d4152c"; g.fillRect(0, 0, 128, 512);
-    g.fillStyle = "#ffd21c"; g.fillRect(0, 0, 14, 512); g.fillRect(114, 0, 14, 512);
-    g.fillStyle = "#fff"; g.font = "900 64px " + JP; g.textAlign = "center"; g.textBaseline = "middle";
-    "ドコト".split("").forEach((c, i) => g.fillText(c, 64, 70 + i * 78));
-    g.fillStyle = "#ffd21c"; g.font = "800 40px " + UI; g.save(); g.translate(64, 400); g.rotate(-Math.PI / 2); g.fillText("CAMERA", 0, 0); g.restore();
-    const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
-  })();
+  const tex = mallSignTex("dokoto"), blade = mallBladeTex("dokoto");
   const mat = new THREE.MeshBasicMaterial({ map: tex });
   const bmat = new THREE.MeshBasicMaterial({ map: blade });
   const dark = pbrMat("paint", 0x15171b);
   malls.forEach(s => {
     const gr = new THREE.Group();
     const w = clamp(s.size[0] * 0.9, 14, 34);
-    const face = new THREE.Mesh(new THREE.BoxGeometry(w, w / 4, 0.7), [dark, dark, dark, dark, mat, dark]);
+    const face = new THREE.Mesh(SignShape.geo(w, w / 4, 0.7), SignShape.mats(dark, mat));
     face.position.set(0, 7.2 + w / 8, 0.2); gr.add(face);
     const awn = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w, 12), 0.35, 2.2), pbrMat("fabric", 0xd4152c));
     awn.position.set(0, 3.7, 1.0); awn.rotation.x = 0.18; gr.add(awn);
     const stripe = new THREE.Mesh(new THREE.BoxGeometry(Math.min(w, 12), 0.12, 0.2), new THREE.MeshBasicMaterial({ color: 0xffd21c }));
     stripe.position.set(0, 3.48, 2.0); gr.add(stripe);
-    const bl = new THREE.Mesh(new THREE.BoxGeometry(2.6, 13, 0.5), [dark, dark, dark, dark, bmat, bmat]);
+    const bl = new THREE.Mesh(SignShape.geo(2.6, 13, 0.5), SignShape.mats(dark, bmat, bmat));
     bl.position.set(w / 2 - 1.2, 9, 1.6); gr.add(bl);
     const glow = new THREE.PointLight(0xff6a4a, 0.8, 30); glow.position.set(0, 5, 3); gr.add(glow);
     gr.position.set(s.door[0], s.groundY, s.door[1]);
@@ -31480,18 +31478,19 @@ function buildSafeSigns(root) {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = 128;
   const g = cv.getContext("2d");
   g.fillStyle = "#1a2230"; g.fillRect(0, 0, 512, 128);
-  g.strokeStyle = "#7ad0ff"; g.lineWidth = 6; g.strokeRect(6, 6, 500, 116);
-  g.fillStyle = "#ffffff"; g.font = "900 54px " + JP; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("カプセルホテル", 256, 48);
-  g.fillStyle = "#7ad0ff"; g.font = "800 32px " + UI; g.fillText("CAPSULE HOTEL  ·  ¥" + CAPSULE_FEE, 256, 96);
+  g.strokeStyle = "#7ad0ff"; SignShape.border(g, 0, 0, 512, 128, 8, 5);
+  g.fillStyle = "#ffffff"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, "カプセルホテル", 256, 48, 430, 52, "900 {}px " + JP);
+  g.fillStyle = "#7ad0ff"; SignShape.text(g, "CAPSULE HOTEL  ·  ¥" + CAPSULE_FEE, 256, 95, 430, 28, "800 {}px " + UI);
   const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding;
   const mat = new THREE.MeshBasicMaterial({ map: t });
+  const bmat = new THREE.MeshBasicMaterial({ map: mallCanvas("blade:capsule", 128, 228, (q, w, h) => { q.fillStyle = "#1a2230"; q.fillRect(0, 0, w, h); q.strokeStyle = "#7ad0ff"; SignShape.border(q, 0, 0, w, h, 8, 5); q.fillStyle = "#ffffff"; q.textAlign = "center"; q.textBaseline = "middle"; ["宿", "泊"].forEach((c, i) => SignShape.text(q, c, w / 2, 70 + i * 82, 84, 74, "900 {}px " + JP)); }) });
   const dark = pbrMat("paint", 0x151a22);
   list.forEach(s => {
     const gr = new THREE.Group();
     const w = clamp(s.size[0] * 0.8, 9, 16);
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(w, w / 4, 0.5), [dark, dark, dark, dark, mat, dark]);
+    const sign = new THREE.Mesh(SignShape.geo(w, w / 4, 0.5), SignShape.mats(dark, mat));
     sign.position.set(0, 4.6, 0.1); gr.add(sign);
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.5, 3.2, 1.8), [mat, mat, dark, dark, dark, dark]);
+    const blade = new THREE.Mesh(SignShape.geo(1.8, 3.2, 0.5), SignShape.mats(dark, bmat, bmat)); blade.rotation.y = Math.PI / 2;
     blade.position.set(w / 2 + 0.4, 6.2, 0.9); gr.add(blade);
     gr.position.set(s.door[0], s.groundY, s.door[1]); gr.rotation.y = s.yaw; root.add(gr);
   });
@@ -32333,7 +32332,7 @@ function buildFamilyHome(root) {
   // the name plate on the gate post
   const pc = document.createElement("canvas"); pc.width = 64; pc.height = 128; { const g = pc.getContext("2d"); g.fillStyle = "#d8c89a"; g.fillRect(0, 0, 64, 128); g.fillStyle = "#1a1a1a"; g.font = "900 44px " + JP; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("志", 32, 36); g.fillText("具", 32, 90); }
   const pt = new THREE.CanvasTexture(pc); pt.encoding = THREE.sRGBEncoding;
-  { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.44), new THREE.MeshLambertMaterial({ map: pt })); const p = W(1.65, -1.38); m.position.set(p[0] + out[0] * 0.18, gy + 1.5, p[1] + out[1] * 0.18); m.rotation.y = yaw; grp.add(m); }
+  { const m = new THREE.Mesh(SignShape.geo(0.22, 0.44), new THREE.MeshLambertMaterial({ map: pt })); const p = W(1.65, -1.38); m.position.set(p[0] + out[0] * 0.18, gy + 1.5, p[1] + out[1] * 0.18); m.rotation.y = yaw; grp.add(m); }
   // a paper lantern over the door, which is the one light that is on all night
   const lamp = new THREE.MeshStandardMaterial({ color: 0xd8442f, emissive: new THREE.Color(1, 0.4, 0.2), emissiveIntensity: 0.5, roughness: 0.6 });
   nightMats.push({ m: lamp, gain: 1.6, floor: 0.35 });
@@ -39109,11 +39108,11 @@ function skiSignTexture(title, sub) {
   const cv = document.createElement("canvas"); cv.width = 768; cv.height = 192;
   const g = cv.getContext("2d");
   g.fillStyle = "#12356b"; g.fillRect(0, 0, 768, 192);
-  g.fillStyle = "#ffffff"; g.fillRect(0, 0, 768, 12); g.fillRect(0, 180, 768, 12);
-  g.save(); g.translate(96, 96); g.fillStyle = "#1b72d0"; g.beginPath(); g.arc(0, 0, 72, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); drawSkiGlyph(g, 56); g.restore();
+  g.strokeStyle = "#ffffff"; SignShape.border(g, 0, 0, 768, 192, 10, 7);
+  g.save(); g.translate(104, 96); g.fillStyle = "#1b72d0"; g.beginPath(); g.arc(0, 0, 64, 0, 7); g.fill(); g.lineWidth = 6; g.strokeStyle = "#fff"; g.stroke(); drawSkiGlyph(g, 50); g.restore();
   g.fillStyle = "#ffffff"; g.textAlign = "left"; g.textBaseline = "middle";
-  g.font = "800 56px " + UI; g.fillText(title, 190, 78);
-  g.font = "600 34px " + UI; g.fillStyle = "#bcd7f7"; g.fillText(sub, 190, 134);
+  SignShape.text(g, title, 196, 76, 530, 56, "800 {}px " + UI);
+  g.fillStyle = "#bcd7f7"; SignShape.text(g, sub, 196, 132, 530, 34, "600 {}px " + UI);
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
   return tex;
 }
@@ -39296,16 +39295,16 @@ function buildBikeParks(root) {
     // ---- signs and gates
     const sign = (u, text, sub, wx, wz) => {
       const cv = document.createElement("canvas"); cv.width = 768; cv.height = 192; const g = cv.getContext("2d");
-      g.fillStyle = "#1f3a2b"; g.fillRect(0, 0, 768, 192); g.fillStyle = "#f2c230"; g.fillRect(0, 0, 768, 10); g.fillRect(0, 182, 768, 10);
-      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "900 66px " + UI; g.fillText(text, 384, 78);
-      g.font = "700 34px " + UI; g.fillStyle = "#f2c230"; g.fillText(sub, 384, 142);
+      g.fillStyle = "#1f3a2b"; g.fillRect(0, 0, 768, 192); g.strokeStyle = "#f2c230"; SignShape.border(g, 0, 0, 768, 192, 10, 7);
+      g.fillStyle = "#fff"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, text, 384, 76, 670, 66, "900 {}px " + UI);
+      g.fillStyle = "#f2c230"; SignShape.text(g, sub, 384, 138, 670, 34, "700 {}px " + UI);
       const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
       const grp = new THREE.Group(); const gy = H(wx, wz);
       grp.position.set(wx, gy, wz); grp.rotation.y = yaw; root.add(grp);
       const postM = pbrMat("wood", 0x5a3b22);
       [-4.2, 4.2].forEach(x => { const post = new THREE.Mesh(new THREE.BoxGeometry(0.4, 5.4, 0.4), postM); post.position.set(x, 2.7, 0); grp.add(post); });
       const beam = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.4, 0.5), postM); beam.position.set(0, 5.3, 0); grp.add(beam);
-      const bn = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.9), new THREE.MeshBasicMaterial({ map: tex })); bn.position.set(0, 4.05, 0.28); grp.add(bn);
+      const bn = new THREE.Mesh(SignShape.geo(7.6, 1.9), new THREE.MeshBasicMaterial({ map: tex })); bn.position.set(0, 4.05, 0.28); grp.add(bn);
       const bn2 = bn.clone(); bn2.rotation.y = Math.PI; bn2.position.z = -0.28; grp.add(bn2);
     };
     const nm = (R.name || r.name || "Mountain");
@@ -39393,7 +39392,7 @@ function buildSki(root) {
       const door = new THREE.Mesh(new THREE.BoxGeometry(0.2, 2.6, 2.2), dark); door.position.set(-3.25, 1.4, 0); b.add(door);
       const win = new THREE.Mesh(new THREE.BoxGeometry(0.15, 1.3, 2.2), lamb(0xbfe0f2)); win.position.set(-3.25, 2.5, 3.6); b.add(win);
       const tex = skiSignTexture(base ? "CHAIRLIFT" : "SKI RENTAL", base ? "Take me to the summit" : r.name + " summit");
-      const sign = new THREE.Mesh(new THREE.PlaneGeometry(5.2, 1.3), new THREE.MeshBasicMaterial({ map: tex }));
+      const sign = new THREE.Mesh(SignShape.geo(5.2, 1.3), new THREE.MeshBasicMaterial({ map: tex }));
       sign.rotation.y = -Math.PI / 2; sign.position.set(-3.38, 3.55, 0); b.add(sign);
       // the turnstile and rope line
       const turn = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 1.6), steel); turn.position.set(-2.2, 0.55, 0); s.add(turn);
@@ -39774,13 +39773,13 @@ function skiRunStart(R, courseId) {
     const cv = document.createElement("canvas"); cv.width = 1024; cv.height = 192;
     const bg = cv.getContext("2d"); bg.fillStyle = colour; bg.fillRect(0, 0, 1024, 192);
     bg.fillStyle = "#fff"; bg.fillRect(0, 0, 1024, 12); bg.fillRect(0, 180, 1024, 12);
-    bg.font = "800 120px " + UI; bg.textAlign = "center"; bg.textBaseline = "middle"; bg.fillStyle = "#fff"; bg.fillText(text, 512, 100);
+    bg.textAlign = "center"; bg.textBaseline = "middle"; bg.fillStyle = "#fff"; SignShape.text(bg, text, 512, 100, 900, 120, "800 {}px " + UI);
     const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding;
     const grp = new THREE.Group(); grp.position.set(p.x, y, p.z); grp.rotation.y = -p.th;
     const w = Math.min(P.width * 0.9, 26);
     const dark = pbrMat("metal", skiLin(0x23272d));
     [-w / 2, w / 2].forEach(x => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7, 0.5), dark); m.position.set(x, 3.5, 0); grp.add(m); });
-    const bn = new THREE.Mesh(new THREE.PlaneGeometry(w, w * 0.19), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); bn.position.set(0, 6.4, 0); grp.add(bn);
+    const bn = new THREE.Mesh(SignShape.geo(w, w * 0.19), new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); bn.position.set(0, 6.4, 0); grp.add(bn);
     sc.add(grp);
   };
   banner("START", 10, "#12356b"); banner("FINISH", P.len - 70, P.col === "#1c1f24" ? "#1c1f24" : P.col);
@@ -39793,7 +39792,7 @@ function skiRunStart(R, courseId) {
     const walls = new THREE.Mesh(new THREE.BoxGeometry(14, 5, 8), wood); walls.position.set(0, 2.5, -4); st.add(walls);
     const roof = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 4), roofM); roof.rotation.y = Math.PI / 4; roof.scale.set(10.5, 3.2, 6); roof.position.set(0, 6.6, -4); st.add(roof);
     const wheel = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.6, 20), pbrMat("rubber", skiLin(0x6b7279))); wheel.rotation.z = Math.PI / 2; wheel.position.set(0, 7, 3); st.add(wheel);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(8, 2), new THREE.MeshBasicMaterial({ map: skiSignTexture("CHAIRLIFT", "Back to the top") })); sign.position.set(0, 4.2, 0.05); st.add(sign);
+    const sign = new THREE.Mesh(SignShape.geo(8, 2), new THREE.MeshBasicMaterial({ map: skiSignTexture("CHAIRLIFT", "Back to the top") })); sign.position.set(0, 4.2, 0.05); st.add(sign);
     // the cables go up and away behind it
     [-2.4, 2.4].forEach(x => { const c = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 180), dark); c.position.set(x, 7.4, 90); st.add(c); });
   }
@@ -40120,10 +40119,11 @@ function airShell(root, W, D, H, opts) {
 }
 function airBoard(root, x, y, z, ry, w, h, lines, title) {
   const c = document.createElement("canvas"); c.width = 768; c.height = Math.round(768 * h / w); const g = c.getContext("2d");
-  g.fillStyle = "#06101c"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#ffd21c"; g.font = "800 38px 'Konto Sans','Segoe UI', sans-serif"; g.fillText(title, 24, 50);
-  g.font = "700 28px 'Consolas','Courier New',monospace"; lines.forEach((l, i) => { g.fillStyle = l[3] || "#f2f4f6"; const y0 = 98 + i * 40; g.fillText(l[0], 24, y0); g.fillText(l[1], 190, y0); g.fillText(l[2], 560, y0); });
+  const step = Math.min(40, (c.height - 104) / Math.max(1, lines.length)), f = "700 {}px 'Consolas','Courier New',monospace";       // as many rows as there are flights, inside the board
+  g.fillStyle = "#06101c"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#ffd21c"; SignShape.text(g, title, 40, 56, 690, 38, "800 {}px 'Konto Sans','Segoe UI', sans-serif");
+  lines.forEach((l, i) => { g.fillStyle = l[3] || "#f2f4f6"; const y0 = 98 + i * step, px = Math.min(28, step * 0.76); SignShape.text(g, l[0], 32, y0, 150, px, f); SignShape.text(g, l[1], 194, y0, 350, px, f); SignShape.text(g, l[2], 556, y0, 184, px, f); });
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, fog: false })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m;
+  const m = new THREE.Mesh(SignShape.geo(w, h), new THREE.MeshBasicMaterial({ map: t, fog: false })); m.position.set(x, y, z); m.rotation.y = ry; root.add(m); return m;
 }
 function airFront(root, room, spots, x, z, w, brand, face) {      // a pop-up shopfront on a wall, and the way in
   const b = SHOP_BRANDS[brand] || { name: brand, band: "#444", ink: "#fff" };
@@ -40622,15 +40622,17 @@ const DEST_SIGN_MATS = new Map();
 function destSign(text, w, h, bg, fg, font) {
   const key = [text, w, h, bg, fg, font || ""].join("|");
   const shared = DEST_SIGN_MATS.get(key);
-  if (shared) return new THREE.Mesh(new THREE.PlaneGeometry(w, h), shared);
-  const cw = w < 3 ? 256 : 512, c = document.createElement("canvas"); c.width = cw; c.height = Math.max(64, Math.min(1024, Math.round(cw * h / w))); const g = c.getContext("2d");
-  g.fillStyle = bg; g.fillRect(0, 0, c.width, c.height); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(5, 5, c.width - 10, c.height - 10);
-  g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle"; let fs = c.height * 0.55; g.font = "900 " + fs + "px " + (font || "'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo','Noto Sans CJK KR','Konto Sans','Segoe UI',sans-serif");
-  while (g.measureText(text).width > c.width - 28 * cw / 512 && fs > 14) { fs -= 3; g.font = "900 " + fs + "px " + (font || "'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo','Noto Sans CJK KR','Konto Sans','Segoe UI',sans-serif"); }
-  g.fillText(text, c.width / 2, c.height / 2 + 2);
+  if (shared) return new THREE.Mesh(SignShape.geo(w, h), shared);
+  const cw = w < 3 ? 256 : w > h * 7 ? 1024 : 512, c = document.createElement("canvas"); c.width = cw; c.height = Math.max(32, Math.min(1024, Math.round(cw * h / w))); const g = c.getContext("2d");
+  const W = c.width, H = c.height, F = font || "'Malgun Gothic','Noto Sans KR','Apple SD Gothic Neo','Noto Sans CJK KR','Konto Sans','Segoe UI',sans-serif", edge = Math.min(W, H) * 0.06, chars = [...text];
+  g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; SignShape.border(g, 0, 0, W, H, edge, Math.max(2, Math.min(W, H) * 0.035));
+  g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
+  if (H > W * 1.5 && chars.length > 1 && !/[a-z ]/i.test(text)) {       // a tall board reads from the top down
+    const top = H * 0.06 + edge, step = (H - top * 2) / chars.length; chars.forEach((ch, i) => SignShape.text(g, ch, W / 2, top + step * (i + 0.5), W * 0.66, Math.min(W * 0.66, step * 0.86), "900 {}px " + F));
+  } else SignShape.text(g, text, W / 2, H / 2 + H * 0.02, W - edge * 2 - Math.min(W, H) * 0.3, H * 0.55, "900 {}px " + F);
   const t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
   const mat = new THREE.MeshBasicMaterial({ map: t, fog: false, side: THREE.DoubleSide }); DEST_SIGN_MATS.set(key, mat);
-  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+  return new THREE.Mesh(SignShape.geo(w, h), mat);
 }
 function destKiosk(G, site, x, z, ry, label) {
   const g = new THREE.Group(); g.position.set(x, site.h(x - site.cx, z - site.cz), z); g.rotation.y = ry; G.add(g);

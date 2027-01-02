@@ -202,9 +202,9 @@
       if (SF) {
         const st = SF.style(v.name + "|" + v.station, { text: v.jp, mood: k.mood });
         try { SF.panel(g, 0, 0, w, h, st, bg, ink); } catch (e) { /* plain board */ }
-        SF.text(g, v.jp, w / 2, h * 0.4, st, ink, bg, h * 0.42, w * 0.9);
+        SF.text(g, v.jp, w / 2, h * 0.4, st, ink, bg, h * 0.42, w * 0.82, h * 0.46);
         const st2 = SF.style(v.name + "|latin", { text: v.name, mood: k.mood });
-        SF.text(g, v.name.toUpperCase(), w / 2, h * 0.8, st2, v.kind === "izakaya" ? "#f2b84b" : "#ffffff", bg, h * 0.17, w * 0.9);
+        SF.text(g, v.name.toUpperCase(), w / 2, h * 0.77, st2, v.kind === "izakaya" ? "#f2b84b" : "#ffffff", bg, h * 0.17, w * 0.76, h * 0.2);
       } else {
         g.fillStyle = ink; g.font = "800 " + (h * 0.4) + "px serif"; g.fillText(v.jp, w / 2, h * 0.4);
         g.font = "700 " + (h * 0.16) + "px sans-serif"; g.fillStyle = "#fff"; g.fillText(v.name.toUpperCase(), w / 2, h * 0.8);
@@ -230,7 +230,7 @@
     box(4.2, 3.4, 0.4, 0, 1.7, -0.5, brick);
     const stair = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 2.3), O.screenMat(O.canvas(64, 128, (x, w, h) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#2a1a10"); gr.addColorStop(1, "#050302"); x.fillStyle = gr; x.fillRect(0, 0, w, h); x.fillStyle = "rgba(255,190,120,.25)"; for (let i = 0; i < 8; i++) x.fillRect(4, h - i * 14 - 10, w - 8, 3); })));
     stair.position.set(0, 1.15, -0.29); g.add(stair);
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.75), O.screenMat(signCanvas(v, 512, 148)));
+    const sign = new THREE.Mesh(SignShape.geo(2.6, 0.75), O.screenMat(signCanvas(v, 512, 148)));
     sign.position.set(0, 2.75, -0.28); g.add(sign);
     box(0.08, 2.5, 0.08, -0.85, 1.25, -0.25, metal); box(0.08, 2.5, 0.08, 0.85, 1.25, -0.25, metal);
     const light = new THREE.PointLight(new THREE.Color(KINDS[v.kind].col).getHex(), 0.9, 9, 2); light.position.set(0, 2.4, 0.8); g.add(light);
@@ -262,7 +262,7 @@
     stool: (g, w, h) => { g.fillStyle = "#7a1a14"; g.fillRect(0, 0, w, h); noise(g, w, h, 4000, 0.12); },
     mirror: (g, w, h) => { for (let i = 0; i < 16; i++) for (let j = 0; j < 16; j++) { const v = 150 + Math.random() * 100 | 0; g.fillStyle = "rgb(" + v + "," + v + "," + (v + 10) + ")"; g.fillRect(i * w / 16 + 1, j * h / 16 + 1, w / 16 - 2, h / 16 - 2); } }
   };
-  const menuStrip = (lines) => O.canvas(128, 512, (g, w, h) => { g.fillStyle = "#efe4c8"; g.fillRect(0, 0, w, h); g.fillStyle = "#1b120c"; g.font = "800 46px serif"; g.textAlign = "center"; let y = 56; for (const ch of lines[0]) { g.fillText(ch, w / 2, y); y += 52; } g.fillStyle = "#b8281c"; g.font = "800 30px sans-serif"; g.fillText(lines[1], w / 2, h - 28); });
+  const menuStrip = (lines) => O.canvas(128, 512, (g, w, h) => { g.fillStyle = "#efe4c8"; g.fillRect(0, 0, w, h); g.fillStyle = "#1b120c"; g.font = "800 46px serif"; g.textAlign = "center"; const cs = [...lines[0]], step = Math.min(52, 390 / cs.length); g.font = "800 " + Math.min(46, step * 0.9) + "px serif"; let y = 62; for (const ch of cs) { g.fillText(ch, w / 2, y); y += step; } g.fillStyle = "#b8281c"; SignShape.text(g, lines[1], w / 2, h - 28, w * 0.74, 30, "800 {}px sans-serif"); });
   const backbar = () => O.canvas(1024, 512, (g, w, h) => {
     g.fillStyle = "#1a1210"; g.fillRect(0, 0, w, h);
     for (let s = 0; s < 3; s++) { const y = 70 + s * 150; g.fillStyle = "rgba(255,190,110,.18)"; g.fillRect(0, y + 118, w, 6); for (let x = 16; x < w - 30; x += 30 + Math.random() * 14) { const bh = 70 + Math.random() * 45, hue = [30, 40, 15, 200, 120, 0][Math.random() * 6 | 0]; const gr = g.createLinearGradient(x, 0, x + 22, 0); gr.addColorStop(0, "hsla(" + hue + ",60%,18%,1)"); gr.addColorStop(0.5, "hsla(" + hue + ",70%,45%,1)"); gr.addColorStop(1, "hsla(" + hue + ",60%,18%,1)"); g.fillStyle = gr; g.fillRect(x, y + 118 - bh, 22, bh); g.fillRect(x + 7, y + 118 - bh - 22, 8, 24); g.fillStyle = "#e9dcc4"; g.fillRect(x + 3, y + 118 - bh * 0.55, 16, 18); } }
@@ -313,7 +313,7 @@
       box(6.5, 1.0, 0.7, 0, 0.5, -Dr / 2 + 2.0, hinoki); box(6.7, 0.06, 0.9, 0, 1.03, -Dr / 2 + 2.0, dark); solid(0, -Dr / 2 + 2.0, 6.7, 0.9);
       for (let x = -2.6; x <= 2.7; x += 0.9) stool(x, -Dr / 2 + 2.75);
       const strips = [["生ビール", "¥480"], ["焼鳥", "¥180"], ["枝豆", "¥320"], ["唐揚げ", "¥580"], ["日本酒", "¥650"], ["ハイボール", "¥450"], ["冷奴", "¥300"], ["おでん", "¥520"]];
-      strips.forEach((s, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 1.25), O.screenMat(menuStrip(s))); m.position.set(-3.2 + i * 0.9, 2.3, -Dr / 2 + 0.12); root.add(m); });
+      strips.forEach((s, i) => { const m = new THREE.Mesh(SignShape.geo(0.32, 1.25), O.screenMat(menuStrip(s))); m.position.set(-3.2 + i * 0.9, 2.3, -Dr / 2 + 0.12); root.add(m); });
       const lm = O.screenMat(lanternCanvas());
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.5, 14), lm); l.position.set(-3.6 + i * 2.4, 2.75, 0.5); root.add(l); lamp(-3.6 + i * 2.4, 2.4, 0.5, 0xff7a40, 0.55, 6); }
       [[-2.6, 1.6], [2.6, 1.6], [-2.6, 4.2]].forEach(t => { box(1.2, 0.05, 0.8, t[0], 0.72, t[1], hinoki); box(0.08, 0.7, 0.08, t[0], 0.35, t[1], metal); solid(t[0], t[1], 1.2, 0.8); stool(t[0] - 0.85, t[1]); stool(t[0] + 0.85, t[1]); stool(t[0], t[1] - 0.7); stool(t[0], t[1] + 0.7); });

@@ -307,7 +307,7 @@ export class CellBuilder {
         signs.blade(slot, x, y, z, tx, tz, 0.12, h, 1.0);
         lights.push({ pos: [x + ox + nx * 0.6, y + oy, z + oz + nz * 0.6], colour: new T.Color(col).getHex(), range: 9, intensity: 0.6, sign: true });
       } else {
-        const w = Math.min(len * 0.8, s.width || len - 1), t = s.at != null ? s.at : 0.5;
+        const w = Math.min(len * 0.8, s.width || len - 1, 7.2), t = s.at != null ? s.at : 0.5;
         const x = p0[0] + ex * t + nx * 0.18, z = p0[1] + ez * t + nz * 0.18, y = y0 + groundH - 0.55;
         const slot = signs.fascia(text, col, key + "|" + (b.id || b.c) + "|f");
         signs.panel(slot, x, y, z, tx, tz, nx, nz, w, 0.9);
@@ -352,7 +352,7 @@ class SignAtlas {
     if (SF) {
       const st = SF.style("cell|" + (seed || "") + "|" + text, { text }), ink = light ? "#141414" : "#ffffff";
       SF.panel(c, s.x, s.y, s.w, s.h, st, col, ink);
-      SF.vertical(c, text, s.x + s.w / 2, s.y + 10, s.y + s.h - 6, st, ink, col, 48);
+      SF.vertical(c, text, s.x + s.w / 2, s.y + 12, s.y + s.h - 12, st, ink, col, 48, s.w * 0.72);
       return s;
     }
     c.fillStyle = col; c.fillRect(s.x, s.y, s.w, s.h);
@@ -370,35 +370,32 @@ class SignAtlas {
       const st = SF.style("cell|" + (seed || "") + "|" + text, { text }), ink = light ? "#141414" : "#ffffff";
       SF.panel(c, s.x, s.y, s.w, s.h, st, col, ink);
       c.textAlign = "center"; c.textBaseline = "middle";
-      SF.text(c, text, s.x + s.w / 2, s.y + s.h / 2 + 2, st, ink, col, 50, s.w - 40);
+      SF.text(c, text, s.x + s.w / 2, s.y + s.h / 2 + 2, st, ink, col, 50, s.w - 56, s.h * 0.72);
       return s;
     }
     c.fillStyle = col; c.fillRect(s.x, s.y, s.w, s.h);
     c.fillStyle = light ? "#141414" : "#ffffff"; c.font = this._font(50); c.textAlign = "center"; c.textBaseline = "middle";
-    c.fillText(text, s.x + s.w / 2, s.y + s.h / 2 + 2);
+    c.fillText(text, s.x + s.w / 2, s.y + s.h / 2 + 2, s.w - 56);
     return s;
   }
-  _quad(slot, corners, n) {
+  // a board w x h with round corners (Web/art/signshape.js); at(a, b) is the place a across and b up from its middle
+  _board(slot, w, h, at, n) {
     if (!slot) return;
-    const S = this.size, u0 = slot.x / S, u1 = (slot.x + slot.w) / S, v1 = 1 - slot.y / S, v0 = 1 - (slot.y + slot.h) / S;
-    const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
-    for (const k of [0, 1, 2, 0, 2, 3]) { this.pos.push(...corners[k]); this.uv.push(...uvs[k]); this.nor.push(...n); }
+    const S = this.size, SS = globalThis.SignShape, O = SS ? SS.points(w, h) : [[w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2], [-w / 2, -h / 2]];
+    const put = (q) => { this.pos.push(...at(q[0], q[1])); this.uv.push((slot.x + slot.w * (q[0] / w + 0.5)) / S, 1 - (slot.y + slot.h * (0.5 - q[1] / h)) / S); this.nor.push(...n); };
+    for (let i = 1; i < O.length - 1; i++) { put(O[0]); put(O[i]); put(O[i + 1]); }
   }
   // a blade sign sticking out from the wall: text on both faces
   blade(slot, x, y, z, tx, tz, thick, h, w) {
     const nx = -tz, nz = tx;
-    const cx = (a, b) => [x + nx * a + tx * b, 0, z + nz * a + tz * b];
-    const face = (side) => {
-      const off = side * thick / 2;
-      const c = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([a, yy]) => { const p = cx(side > 0 ? a : -a, off); p[1] = y + yy; return p; });
-      this._quad(slot, c, [tx * side, 0, tz * side]);
-    };
-    face(1); face(-1);
+    // (across runs to the reader's right on either face, so the words read the right way round from both ways along the street)
+    const at = (a, b, t) => [x - nx * a + tx * t, y + b, z - nz * a + tz * t], e = thick / 2;
+    for (const s of [1, -1]) this._board(slot, w, h, (a, b) => at(a * s, b, e * s), [tx * s, 0, tz * s]);
+    if (!slot || !globalThis.SignShape) return;
+    const O = SignShape.points(w, h), S = this.size, uv = (q) => [(slot.x + slot.w * (q[0] / w * 0.97 + 0.5)) / S, 1 - (slot.y + slot.h * (0.5 - q[1] / h * 0.97)) / S];
+    O.forEach((p, i) => { const q = O[(i + 1) % O.length]; for (const [c, t] of [[p, e], [p, -e], [q, -e], [p, e], [q, -e], [q, e]]) { this.pos.push(...at(c[0], c[1], t)); this.uv.push(...uv(c)); this.nor.push(-nx * c[2], c[3], -nz * c[2]); } });
   }
-  panel(slot, x, y, z, tx, tz, nx, nz, w, h) {
-    const c = [[-w / 2, -h / 2], [w / 2, -h / 2], [w / 2, h / 2], [-w / 2, h / 2]].map(([a, yy]) => [x + tx * a, y + yy, z + tz * a]);
-    this._quad(slot, c, [nx, 0, nz]);
-  }
+  panel(slot, x, y, z, tx, tz, nx, nz, w, h) { this._board(slot, w, h, (a, b) => [x + tx * a, y + b, z + tz * a], [nx, 0, nz]); }
   mesh() {
     if (!this.pos.length) return null;
     const T = this.T, g = new T.BufferGeometry();

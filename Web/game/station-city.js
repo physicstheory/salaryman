@@ -84,29 +84,29 @@
   let SIGNS = null; const P = (key, w, h, draw) => { const f = () => SR.print("sc|" + key, Math.round(w), Math.round(h), draw); return SIGNS && key.slice(0, 5) !== "shop|" ? SR.scope(SIGNS, f) : f(); };
   function shopSign(name, jp, bg, ink, mood, w, h) {
     const W = clamp(Math.round(w * 58), 90, 420), H = Math.round(W * h / w);
-    return P(["shop", name, bg, W, H].join("|"), W, H, (g, a, b) => {
+    return SM.signed(P(["shop", name, bg, W, H].join("|"), W, H, (g, a, b) => {
       const SF = window.SignFonts, st = SF && SF.style("sc|" + name, { text: name, mood: mood || "shop", stable: true }); if (st && SF.panel) SF.panel(g, 0, 0, a, b, st, bg, ink); else { g.fillStyle = bg; g.fillRect(0, 0, a, b); }
-      g.textAlign = "center"; g.textBaseline = "middle"; if (st) SF.text(g, name, a * 0.4, b * 0.53, st, ink, bg, b * 0.6, a * 0.62); else { g.fillStyle = ink; g.font = "800 " + b * 0.5 + "px " + HEAD; g.fillText(name, a * 0.4, b * 0.53, a * 0.62); }
-      g.fillStyle = ink; g.globalAlpha = 0.9; g.font = "700 " + Math.round(b * 0.34) + "px " + BODY; g.fillText(jp, a * 0.85, b * 0.54, a * 0.25);
-    });
+      g.textAlign = "center"; g.textBaseline = "middle"; if (st) SF.text(g, name, a * 0.39, b * 0.53, st, ink, bg, b * 0.6, a * 0.6, b * 0.68); else { g.fillStyle = ink; SignShape.text(g, name, a * 0.39, b * 0.53, a * 0.6, b * 0.5, "800 {}px " + HEAD); }
+      g.fillStyle = ink; g.globalAlpha = 0.9; SignShape.text(g, jp, a * 0.83, b * 0.54, a * 0.24, b * 0.34, "700 {}px " + BODY);
+    }));
   }
   // the station's own signs: charcoal boards, white lettering, the line's colour as a block with the platform number, exits in yellow
   const INK = "#20262b", YEL = "#ffcf1a";
   function wayUv(list, w, h, bg) {
     const W = clamp(Math.round(w * 82), 64, 620), H = Math.round(W * h / w);
-    return P("way|" + JSON.stringify(list) + bg + W + "x" + H, W, H, (g, a, b) => {
-      g.fillStyle = bg || INK; g.fillRect(0, 0, a, b); let x = b * 0.22; const ink = bg === YEL || bg === "#ffffff" ? "#16191c" : "#ffffff"; g.textBaseline = "middle"; g.textAlign = "left";
+    return SM.signed(P("way|" + JSON.stringify(list) + bg + W + "x" + H, W, H, (g, a, b) => {
+      g.fillStyle = bg || INK; g.fillRect(0, 0, a, b); let x = b * 0.24; const ink = bg === YEL || bg === "#ffffff" ? "#16191c" : "#ffffff"; g.textBaseline = "middle"; g.textAlign = "left";
       const tot = list.length;
       list.forEach((q, i) => {
         if (q.n !== undefined) { const s = b * 0.68; g.fillStyle = q.c; g.beginPath(); const r = s * 0.16, X = x, Y = b * 0.16; g.moveTo(X + r, Y); g.arcTo(X + s, Y, X + s, Y + s, r); g.arcTo(X + s, Y + s, X, Y + s, r); g.arcTo(X, Y + s, X, Y, r); g.arcTo(X, Y, X + s, Y, r); g.fill(); g.fillStyle = dark(q.c) ? "#fff" : "#16191c"; g.textAlign = "center"; g.font = "800 " + s * 0.72 + "px " + BODY; g.fillText(q.n, X + s / 2, Y + s * 0.54); g.textAlign = "left"; x += s + b * 0.2; if (!q.jp) return; }
         if (q.a) { g.fillStyle = ink; g.save(); g.translate(x + b * 0.3, b / 2); g.rotate({ up: 0, right: PI / 2, down: PI, left: -PI / 2 }[q.a]); g.beginPath(); g.moveTo(0, -b * 0.28); g.lineTo(b * 0.25, 0); g.lineTo(b * 0.1, 0); g.lineTo(b * 0.1, b * 0.28); g.lineTo(-b * 0.1, b * 0.28); g.lineTo(-b * 0.1, 0); g.lineTo(-b * 0.25, 0); g.fill(); g.restore(); x += b * 0.72; if (!q.jp) return; }
-        const room = (a - x - b * 0.15) / Math.max(1, list.slice(i).filter(v => v.jp).length); g.fillStyle = q.exit ? YEL : ink; if (q.exit) { g.fillRect(x - b * 0.08, b * 0.12, room, b * 0.76); g.fillStyle = "#16191c"; }
-        g.font = "800 " + b * 0.38 + "px " + BODY; const w1 = Math.min(room * 0.96, g.measureText(q.jp).width); g.fillText(q.jp, x, b * (q.en ? 0.38 : 0.53), room * 0.94); if (q.en) { g.font = "600 " + b * 0.22 + "px " + BODY; g.fillText(q.en, x, b * 0.74, room * 0.94); } x += tot > 1 ? Math.min(room, Math.max(w1, q.en ? g.measureText(q.en).width : 0) + b * 0.45) : room;
+        const room = (a - x - b * 0.24) / Math.max(1, list.slice(i).filter(v => v.jp).length); g.fillStyle = q.exit ? YEL : ink; if (q.exit) { g.fillRect(x - b * 0.08, b * 0.12, room, b * 0.76); g.fillStyle = "#16191c"; }
+        SignShape.text(g, q.jp, x, b * (q.en ? 0.38 : 0.53), room * 0.94, b * 0.38, "800 {}px " + BODY); const w1 = Math.min(room * 0.96, SignShape.ink(g, q.jp)); let w2 = 0; if (q.en) { SignShape.text(g, q.en, x, b * 0.74, room * 0.94, b * 0.22, "600 {}px " + BODY); w2 = SignShape.ink(g, q.en); } x += tot > 1 ? Math.min(room, Math.max(w1, w2) + b * 0.45) : room;
       });
-    });
+    }));
   }
   function hang(B, x, y, z, ry, w, h, list, o) {
-    o = o || {}; const uv = wayUv(list, w, h, o.bg), back = o.back ? wayUv(o.back, w, h, o.bg) : uv; B.push(x, y, z, ry); B.box("darksteel", w + 0.08, h + 0.08, 0.14, 0, 0, 0, { c: 0xdddddd }); B.quad("goodsglow", w, h, 0, 0, 0.075, uv); if (!o.wall) B.quad("goodsglow", w, h, 0, 0, -0.075, back, { ry: PI });
+    o = o || {}; const uv = wayUv(list, w, h, o.bg), back = o.back ? wayUv(o.back, w, h, o.bg) : uv; B.push(x, y, z, ry); B.plate("darksteel", w + 0.08, h + 0.08, 0.14, 0, 0, 0, { c: 0xdddddd }); B.quad("goodsglow", w, h, 0, 0, 0.075, uv); if (!o.wall) B.quad("goodsglow", w, h, 0, 0, -0.075, back, { ry: PI });
     if (!o.wall) for (const s of [-1, 1]) B.box("steel", 0.035, o.drop || 0.7, 0.035, s * w * 0.4, h / 2 + (o.drop || 0.7) / 2, 0); B.pop();
   }
   // what the screens show: our own shops, trains and seasons
@@ -125,7 +125,7 @@
     if (d[4] === "berry") for (const k of [[-0.45, 0.1], [0.45, 0.05], [0, -0.45]]) { C(k[0], k[1], 0.34, "#d8243a"); C(k[0], k[1] - 0.3, 0.13, "#4a8a3a"); for (let e = 0; e < 7; e++) C(k[0] + Math.cos(e) * 0.2, k[1] + Math.sin(e * 2) * 0.2, 0.02, "#fbe7b0"); }
     g.restore(); g.fillStyle = d[3]; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 " + Math.min(a * 0.15, b * 0.15) + "px " + HEAD; g.fillText(d[0], a / 2, b * 0.12, a * 0.9); g.font = "700 " + Math.min(a * 0.08, b * 0.08) + "px " + BODY; g.fillText(d[1], a / 2, b * 0.92, a * 0.9);
   });
-  const nameUv = (jp, kana, en, c) => P("name" + jp, 420, 150, (g, a, b) => { g.fillStyle = "#fbfbf8"; g.fillRect(0, 0, a, b); g.fillStyle = c; g.fillRect(0, b * 0.7, a, b * 0.13); g.fillStyle = mix(c, "#000000", 0.35); g.fillRect(a * 0.47, b * 0.68, a * 0.06, b * 0.17); g.fillStyle = "#16191c"; g.textAlign = "center"; g.textBaseline = "middle"; g.font = "800 " + b * 0.33 + "px " + BODY; g.fillText(jp, a / 2, b * 0.25, a * 0.9); g.font = "600 " + b * 0.12 + "px " + BODY; g.fillText(kana, a / 2, b * 0.5, a * 0.8); g.font = "700 " + b * 0.11 + "px " + BODY; g.fillText(en, a / 2, b * 0.92, a * 0.9); });
+  const nameUv = (jp, kana, en, c) => SM.signed(P("name" + jp, 420, 150, (g, a, b) => { g.fillStyle = "#fbfbf8"; g.fillRect(0, 0, a, b); g.fillStyle = c; g.fillRect(0, b * 0.7, a, b * 0.13); g.fillStyle = mix(c, "#000000", 0.35); g.fillRect(a * 0.47, b * 0.68, a * 0.06, b * 0.17); g.fillStyle = "#16191c"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, jp, a / 2, b * 0.27, a * 0.86, b * 0.33, "800 {}px " + BODY); SignShape.text(g, kana, a / 2, b * 0.52, a * 0.8, b * 0.12, "600 {}px " + BODY); SignShape.text(g, en, a / 2, b * 0.915, a * 0.8, b * 0.11, "700 {}px " + BODY); }));
 
   // ---- a floor being fitted out ---------------------------------------------------------------------------------------------------------------
   // one of these per level: it hands the shops' own fixtures (game/shop-rooms.js) a room to stand in, at the right height
@@ -196,7 +196,7 @@
       for (const s of [-1, 1]) { B.box("paint", 0.14, H + 0.3, dp, s * (w / 2 - 0.07), (H + 0.3) / 2, dp / 2, { c: hex(q0[4]) }); B.box("limestone", 0.34, H, 0.34, s * (w / 2 - 0.1), H / 2, dp - 0.1, { c: 0xf3ead8 }); }
       for (let p = -w / 2 + 0.9; p < w / 2 - 0.4; p += 1.5) for (const e of [1.3, dp - 1.2]) { rod(B, "steel", 0.13, 0.05, p, H + 0.28, e); rod(B, "lum", 0.1, 0.03, p, H + 0.255, e, { c: 0xfff1d8 }); }
       // the name over the mouth, on a board that carries on from shop to shop
-      B.box("paint", w, top - H + 0.02, 0.24, 0, (top + H) / 2, dp - 0.12, { c: 0xf4ecdc }); const sw = Math.min(w - 0.7, 5.4); B.box("wood", sw + 0.16, sh + 0.1, 0.1, 0, H + 0.12 + sh / 2, dp + 0.02, { c: hex(mix(ac, "#000000", 0.25)) }); B.quad("goodsglow", sw, sh, 0, H + 0.12 + sh / 2, dp + 0.078, shopSign(nm[0], nm[1], ac, dark(ac) ? "#fff6e4" : "#2a1c14", plan === "bar" ? "trad" : plan === "case" ? "food" : "shop", sw, sh));
+      B.box("paint", w, top - H + 0.02, 0.24, 0, (top + H) / 2, dp - 0.12, { c: 0xf4ecdc }); const sw = Math.min(w - 0.7, 5.4); B.plate("wood", sw + 0.16, sh + 0.1, 0.1, 0, H + 0.12 + sh / 2, dp + 0.02, { c: hex(mix(ac, "#000000", 0.25)) }); B.quad("goodsglow", sw, sh, 0, H + 0.12 + sh / 2, dp + 0.078, shopSign(nm[0], nm[1], ac, dark(ac) ? "#fff6e4" : "#2a1c14", plan === "bar" ? "trad" : plan === "case" ? "food" : "shop", sw, sh));
       B.box("lum", sw, 0.03, 0.05, 0, H + 0.03, dp + 0.05, { c: 0xffe9c4 });
       B.push(0, 0, 0.12, 0); const y0 = plan === "case" || plan === "office" ? 1.0 : 0.95; try { SH[q0[1]](B, -w / 2 + 0.25, w / 2 - 0.25, y0, H - 0.1, r, hex(ac)); } catch (e) { M.errors.push(kind + " " + e); } B.pop(); B.box("wood", w - 0.3, y0, 0.36, 0, y0 / 2, 0.3, { c: hex(mix(ac, "#8a6240", 0.55)) });
       const W = q(-w / 2 + 0.07, dp / 2), E = q(w / 2 - 0.07, dp / 2), along = Math.abs(Math.sin(ry)) > 0.5; for (const e of [W, E]) F.solid(e[0] - (along ? dp / 2 : 0.2), e[0] + (along ? dp / 2 : 0.2), e[1] - (along ? 0.2 : dp / 2), e[1] + (along ? 0.2 : dp / 2));
@@ -522,7 +522,7 @@
       // ---- 2F, outside the gates
       arcade(F1, -1, 57.6, GZ, 5, 11.45 - 6, ["coffee", "@clothes", "bags", "crafts", "=optician", "paper", "travel", "drug"]); arcade(F1, 1, 57.6, GZ, 5, 5.45, ["wear", "@eleven", "cosme", "=records", "toys", "books", "flowers", "gifts"]); gatesRow(F1, -10.5, 10.5, GZ, -31, 31);
       for (const s of [-1, 1]) { K.ticketMachines(R, B1, 1, s * 17.6, GZ + 0.5, 7, 0); island(F1, s * 24.4, 26, 4.4, 3.3, s < 0 ? "wagashi" : "cakes"); island(F1, s * 24.4, 18.6, 4.4, 3.3, s < 0 ? "tea" : "bakery"); for (let i = 0; i < 3; i++) F1.fix(DESIGN("coffee"), f => f.dine(s * (15.4 + i * 4.4), 54.6, 2, { ry: PI / 2 })); seat(F1, s * 21, 46, s * PI / 2, 2.4); seat(F1, s * 21, 40, s * PI / 2, 2.4); K.plant(root, s * 15.4, 6, 46, true); F1.solid(s * 15.4 - 0.45, s * 15.4 + 0.45, 45.5, 46.5); }
-      B1.box("wood", 18.6, 1.62, 0.16, 0, 10.6, GZ + 1.5, { c: 0xb98450 }); hang(B1, 0, 11.2, GZ + 1.6, 0, 17.8, 0.3, [{ jp: "発車案内", en: "" }, { jp: "Departures", en: "" }, { jp: "1–8番線", en: "" }], { wall: 1 }); hang(B1, 10.4, 10.75, 15.4, 0, 4.6, 0.6, [{ a: "up" }, { jp: "レストラン街 3F", en: "Restaurants · Train terrace" }], { drop: 0.3 });
+      B1.plate("wood", 18.6, 1.62, 0.16, 0, 10.6, GZ + 1.5, { c: 0xb98450 }); hang(B1, 0, 11.2, GZ + 1.6, 0, 17.8, 0.3, [{ jp: "発車案内", en: "" }, { jp: "Departures", en: "" }, { jp: "1–8番線", en: "" }], { wall: 1 }); hang(B1, 10.4, 10.75, 15.4, 0, 4.6, 0.6, [{ a: "up" }, { jp: "レストラン街 3F", en: "Restaurants · Train terrace" }], { drop: 0.3 });
       // ---- inside the gates, on the way to the trains
       arcade(F1, -1, GZ, BACK, 5, 5.45, ["bento", "gifts"]); arcade(F1, 1, GZ, BACK, 5, 5.45, ["bakery", "@sushi"]); island(F1, -21, 1.2, 5, 3.4, "bento"); island(F1, 21, 1.2, 5, 3.4, "wagashi"); island(F1, -9, 0.6, 4.6, 3.2, "bakery"); island(F1, 9, 0.6, 4.6, 3.2, "cakes");
       // ---- 3F: restaurant street, and the terrace over the trains
@@ -549,7 +549,7 @@
       // platform furniture: names, boards, benches, kiosks, waiting rooms, vending machines
       const tt = []; [[-34.1, [0]], [-19.05, [1, 2]], [0, [3, 4]], [19.05, [5, 6]], [34.1, [7]]].forEach((q, pi) => { const x = q[0], wide = q[1].length > 1;
         for (const z of [-10.6, -28, -45]) { q[1].forEach((ti, k) => { const t = ts[ti], X = wide ? x + (k ? 1 : -1) * 2.6 : x; hang(BH, X, 9.5, z, 0, wide ? 4.3 : 3.4, 0.56, [{ n: t.num, c: t.c, jp: ti > 5 ? "新幹線" : ["環状線", "東西線", "港線", "中央線", "南北線", "湾岸線"][ti], en: ti > 5 ? "Shinkansen" : ["Kanjō Loop", "Tōzai Line", "Harbour Line", "Chūō Line", "Namboku Line", "Bayside Line"][ti] }], { drop: 4 }); tt.push([X, 8.9, z, 0, ti, wide ? 4.3 : 3.4]); BH.box("darksteel", (wide ? 4.3 : 3.4) + 0.06, 0.58, 0.15, X, 8.9, z); }); }
-        if (!wide) return; for (const z of [-17, -24, -38]) { seat(H1, x - 0.32, z, -PI / 2, 2.6); seat(H1, x + 0.32, z, PI / 2, 2.6); BH.push(x, 6, z - 2.1, 0); for (const a of [-1.5, 1.5]) BH.box("steel", 0.06, 2.3, 0.06, a, 1.15, 0); for (const f of [0, PI]) { BH.push(0, 2.0, 0, f); BH.quad("goodsglow", 3.0, 1.07, 0, 0, 0.05, nameUv("東都", "とうこんと", "Tōkonto", "#15894f")); BH.pop(); } BH.box("darksteel", 3.1, 1.16, 0.08, 0, 2.0, 0); BH.pop(); H1.solid(x - 1.6, x + 1.6, z - 2.2, z - 2.0); }
+        if (!wide) return; for (const z of [-17, -24, -38]) { seat(H1, x - 0.32, z, -PI / 2, 2.6); seat(H1, x + 0.32, z, PI / 2, 2.6); BH.push(x, 6, z - 2.1, 0); for (const a of [-1.5, 1.5]) BH.box("steel", 0.06, 2.3, 0.06, a, 1.15, 0); for (const f of [0, PI]) { BH.push(0, 2.0, 0, f); BH.quad("goodsglow", 3.0, 1.07, 0, 0, 0.05, nameUv("東都", "とうこんと", "Tōkonto", "#15894f")); BH.pop(); } BH.plate("darksteel", 3.1, 1.16, 0.08, 0, 2.0, 0); BH.pop(); H1.solid(x - 1.6, x + 1.6, z - 2.2, z - 2.0); }
         for (let k = 0; k < 4; k++) K.vendMachine(BH, K.VEND_ORDER[(pi * 4 + k) % K.VEND_ORDER.length], x - 1.62 + k * 1.08, 6, -32.6, 0); K.bin3(BH, x + 3.2, 6, -32.6, 0); H1.solid(x - 2.2, x + 4, -33.1, -32.1); H1.post(x - 0.6, -31.5, PI, "look"); island(H1, x, -49.6, 4.2, 3.0, ["deli", "bento", "gifts"][pi - 1] === "gifts" ? "cakes" : ["deli", "bento"][pi - 1]); });
       for (let i = 0; i < 8; i++) tt.push([-6.6 + (i >> 1) * 4.4, 10.74 - (i & 1) * 0.54, GZ + 1.56, 0, i, 4.3]);
       R.trackList = tt; hang(BH, 0, 9.8, END + 1, 0, 4.4, 0.5, [{ a: "up" }, { jp: "屋外ホーム", en: "Open-air platforms" }], { drop: 3 });
@@ -586,7 +586,7 @@
       island(F0, -9.6, 14, 4.4, 3.2, ["cakes", "bento", "wagashi"][seed % 3]); island(F0, 9.6, 14, 4.4, 3.2, ["bakery", "deli", "juice"][seed % 3]); K.lockers(R, B0, 0, -7.4, z1 - 3.4, PI, 7); seat(F0, 7.4, z1 - 3.4, 0, 2.6); for (const s of [-1, 1]) { K.plant(root, s * 5.4, 0, 27.4, true); F0.solid(s * 5.4 - 0.4, s * 5.4 + 0.4, 27, 27.8); }
       hang(B0, -2, Math.min(hU + 1.6, H - 1), z0 + 1.2, 0, 5, 0.66, [{ a: "up" }, { n: "1", c }, { n: "2", c: mix(c, "#000000", 0.25), jp: "改札・のりば", en: "Gates · Platforms" }], { drop: 1 }); hang(B0, 9.5, hU - 1.15, z1 - 4, 0, 4.4, 0.5, [{ jp: "食品・おみやげ", en: "Food and gifts" }], { drop: 0.3 });
       // the gate floor
-      const nU = 1; arcade(F1, -1, z1 - 0.3, GZ, dp, 5.2, [["coffee", "wear", "books"][seed % 3]].slice(0, nU)); arcade(F1, 1, z1 - 0.3, GZ, dp, 5.2, [["drug", "flowers", "cosme"][seed % 3]]); gatesRow(F1, -6.3, 6.3, GZ, -line, line); B1.box("wood", 6.7, 1.72, 0.16, 0, hU + 4.85, GZ + 0.36, { c: 0xb98450 }); K.ticketMachines(R, B1, 1, 11.4, GZ + 0.5, 4, 0); K.ticketMachines(R, B1, 1, -11.4, GZ + 0.5, 4, 0);
+      const nU = 1; arcade(F1, -1, z1 - 0.3, GZ, dp, 5.2, [["coffee", "wear", "books"][seed % 3]].slice(0, nU)); arcade(F1, 1, z1 - 0.3, GZ, dp, 5.2, [["drug", "flowers", "cosme"][seed % 3]]); gatesRow(F1, -6.3, 6.3, GZ, -line, line); B1.plate("wood", 6.7, 1.72, 0.16, 0, hU + 4.85, GZ + 0.36, { c: 0xb98450 }); K.ticketMachines(R, B1, 1, 11.4, GZ + 0.5, 4, 0); K.ticketMachines(R, B1, 1, -11.4, GZ + 0.5, 4, 0);
       const inner = (GZ - BACK) / 2 > 5 ? 2 : 1; arcade(F1, -1, GZ, BACK, dp, 5.2, ["bento", S1[0]].slice(0, inner + 0)); arcade(F1, 1, GZ, BACK, dp, 5.2, [S0[1], "gifts"].slice(0, inner)); if (GZ - BACK > 9) { island(F1, -8.6, (GZ + BACK) / 2 - 0.6, 4.2, 3.0, "bakery"); island(F1, 8.6, (GZ + BACK) / 2 - 0.6, 4.2, 3.0, "wagashi"); }
       for (const s of [-1, 1]) { planter(F1, s * 2.9, BACK + 2.8, 0, 4.4); screenColumn(F1, s * 13.6, BACK + 1.0, hU + 4.9, seed + 2 + s, { s: 0.8 }); screenColumn(F1, s * 13.8, z1 - 2.2, hU + 5, seed + 5 + s, { s: 0.8 }); planter(F0, s * 11, 21, PI / 2, 5); }
       // the platforms: trains through the building, the far platform across the tracks

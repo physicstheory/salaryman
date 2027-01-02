@@ -276,6 +276,14 @@
     const f = (a, b, d, e, k) => quad(B, T(...a), T(...b), T(...d), T(...e), k || col);
     f([-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1], front); f([1, -1, -1], [-1, -1, -1], [-1, 1, -1], [1, 1, -1]); f([1, -1, 1], [1, -1, -1], [1, 1, -1], [1, 1, 1]); f([-1, -1, -1], [-1, -1, 1], [-1, 1, 1], [-1, 1, -1]); f([-1, 1, 1], [1, 1, 1], [1, 1, -1], [-1, 1, -1]); f([-1, -1, -1], [1, -1, -1], [1, -1, 1], [-1, -1, 1]);
   }
+  // a sign's board: a box with round corners (art/signshape.js), the same colour all round but for its face
+  const corner = (w, h) => Math.min(SignShape.radius(w, h), 0.34);
+  function plate(B, at, yaw, o, s, r, col, front, seg) {
+    const c = Math.cos(yaw), n = Math.sin(yaw), P = SignShape.points(s[0], s[1], r, seg), T = (q, z) => { const X = o[0] + q[0], Z = o[2] + z * s[2] / 2; return [at[0] + X * c + Z * n, at[1] + o[1] + q[1], at[2] - X * n + Z * c]; }, N = P.length;
+    const tri = (a, b, d, k) => { const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [d[0] - a[0], d[1] - a[1], d[2] - a[2]], m = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], l = Math.hypot(...m) || 1; for (const q of [a, b, d]) { B.p.push(q[0], q[1], q[2]); B.n.push(m[0] / l, m[1] / l, m[2] / l); B.c.push(k[0], k[1], k[2]); } };
+    for (let i = 1; i < N - 1; i++) { tri(T(P[0], 1), T(P[i], 1), T(P[i + 1], 1), front || col); tri(T(P[0], -1), T(P[i + 1], -1), T(P[i], -1), col); }
+    for (let i = 0; i < N; i++) { const q = P[(i + 1) % N]; quad(B, T(P[i], 1), T(P[i], -1), T(q, -1), T(q, 1), col); }
+  }
   function tube(B, at, yaw, a, b, r, col, sides) {                 // a round bar from a to b, in the frame of `at`
     const c = Math.cos(yaw), n = Math.sin(yaw), W = p => [at[0] + p[0] * c + p[2] * n, at[1] + p[1], at[2] - p[0] * n + p[2] * c], d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], l = Math.hypot(...d) || 1; d[0] /= l; d[1] /= l; d[2] /= l;
     const e = Math.abs(d[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0], u = [d[1] * e[2] - d[2] * e[1], d[2] * e[0] - d[0] * e[2], d[0] * e[1] - d[1] * e[0]], ul = Math.hypot(...u); u[0] /= ul; u[1] /= ul; u[2] /= ul;
@@ -575,7 +583,7 @@
       const B = at(s), yaw = s.yaw, o = [s.x, s.y, s.z]; HW.posts++;
       // the frame of the sign: +z towards the driver. Is its +x to the traffic's left or right?
       const lx = Math.cos(yaw) * s.left[0] - Math.sin(yaw) * s.left[1] > 0 ? 1 : -1, foot = s.high ? -0.6 : (s.how === "low" ? -0.6 : -2.2);
-      const panel = (x, y, p) => { const col = p.k === "park" ? [b0.r, b0.g, b0.b] : p.k === "limit" ? grey : [g0.r, g0.g, g0.b]; box(B, o, yaw, [x, y, 0], [p.w, p.h, 0.09], grey, col); if (p.w > 2) for (const q of [-0.3, 0.3]) box(B, o, yaw, [x + p.w * q, y, -0.13], [0.1, p.h * 0.94, 0.16], DK);
+      const panel = (x, y, p) => { const col = p.k === "park" ? [b0.r, b0.g, b0.b] : p.k === "limit" ? grey : [g0.r, g0.g, g0.b]; plate(B, o, yaw, [x, y, 0], [p.w, p.h, 0.09], corner(p.w, p.h), grey, col); if (p.w > 2) for (const q of [-0.3, 0.3]) box(B, o, yaw, [x + p.w * q, y, -0.13], [0.1, p.h * 0.94, 0.16], DK);
         const c = Math.cos(yaw), n = Math.sin(yaw); p.face = { x: o[0] + x * c + 0.06 * n, y: o[1] + y, z: o[2] - x * n + 0.06 * c, yaw: yaw, w: p.w, h: p.h, p: p }; HW.faces.push(p.face); };
       const mast = (x, h, r) => { tube(B, o, yaw, [x, foot, -0.4], [x, h, -0.4], r, G, 12); if (!s.high) box(B, o, yaw, [x, foot + (s.how === "arm" ? 2.25 : 0.1), -0.4], [r * 3.4, 0.12, r * 3.4], DK); const c = Math.cos(yaw), n = Math.sin(yaw), px = o[0] + x * c - 0.4 * n, pz = o[2] - x * n - 0.4 * c; trunkAdd("city", px, pz, r + 0.06, o[1] - 1, h + 1); };
       if (s.how === "over") {
@@ -586,7 +594,7 @@
       } else if (s.how === "side" || s.how === "arm") {
         const p = s.panels[0], x1 = lx * (s.hw + 0.95), y = (s.how === "arm" ? 5.1 : 5.6) + p.h / 2, x0 = x1 - lx * (p.w + 0.35); mast(x1, y + p.h * 0.36, 0.2);
         for (const q of [-0.26, 0.26]) tube(B, o, yaw, [x1, y + p.h * q, -0.4], [x0 + lx * 0.3, y + p.h * q, -0.4], 0.085, G, 8); panel(x1 - lx * (p.w / 2 + 0.35), y, p);
-      } else if (s.how === "post") { const p = s.panels[0], x1 = lx * (s.hw + 0.75); mast(x1, 2.5 + p.h, 0.06); tube(B, o, yaw, [x1, 1.9 + p.h / 2, -0.4], [x1, 1.9 + p.h / 2, 0], 0.04, G, 6); box(B, o, yaw, [x1, 1.9 + p.h / 2, -0.02], [p.w * 0.66, p.h * 0.66, 0.04], grey); const c = Math.cos(yaw), n = Math.sin(yaw); p.face = { x: o[0] + x1 * c + 0.03 * n, y: o[1] + 1.9 + p.h / 2, z: o[2] - x1 * n + 0.03 * c, yaw: yaw, w: p.w, h: p.h, p: p }; HW.faces.push(p.face); }
+      } else if (s.how === "post") { const p = s.panels[0], x1 = lx * (s.hw + 0.75); mast(x1, 2.5 + p.h, 0.06); tube(B, o, yaw, [x1, 1.9 + p.h / 2, -0.4], [x1, 1.9 + p.h / 2, 0], 0.04, G, 6); plate(B, o, yaw, [x1, 1.9 + p.h / 2, -0.02], [p.w, p.h, 0.04], p.w / 2, grey, grey, 6); const c = Math.cos(yaw), n = Math.sin(yaw); p.face = { x: o[0] + x1 * c + 0.03 * n, y: o[1] + 1.9 + p.h / 2, z: o[2] - x1 * n + 0.03 * c, yaw: yaw, w: p.w, h: p.h, p: p }; HW.faces.push(p.face); }
       else { const p = s.panels[0], x1 = lx * (s.hw + 1.5 + p.w / 2), y = 1.9 + p.h / 2; for (const q of [-0.3, 0.3]) mast(x1 + p.w * q, y + p.h * 0.45, 0.065); panel(x1, y, p); }
     });
     chunks.forEach(b => mesh(b, M.steel, 1700, true)); pool(); HW.at = -1;
@@ -595,7 +603,7 @@
   // ---- what they say ------------------------------------------------------------------------------------------------------------------------------------------------
   const KJ = '"Konto Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif', RM = '"Konto Text","Konto Sans","Helvetica Neue",Arial,sans-serif';
   const U = 100;      // the painter works in centimetres of the sign
-  function fit(g, s, x, y, w, size, font, weight, align) { let z = size; g.font = weight + " " + z + "px " + font; const m = g.measureText(s).width; if (m > w) { z = Math.max(8, z * w / m); g.font = weight + " " + z + "px " + font; } g.textAlign = align || "left"; g.textBaseline = "alphabetic"; g.fillText(s, x, y); return Math.min(m, w); }
+  function fit(g, s, x, y, w, size, font, weight, align) { SignShape.fit(g, s, w, size, weight + " {}px " + font); g.textAlign = align || "left"; g.textBaseline = "alphabetic"; g.fillText(s, x, y); return Math.min(SignShape.ink(g, s), w); }
   function rr(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
   function arrow(g, x, y, s, way) { g.save(); g.translate(x, y); g.rotate({ u: 0, l: -Math.PI / 4, r: Math.PI / 4, L: -Math.PI / 2, R: Math.PI / 2, d: Math.PI }[way] || 0); g.beginPath(); g.moveTo(0, -s / 2); g.lineTo(s * 0.34, -s * 0.10); g.lineTo(s * 0.13, -s * 0.13); g.lineTo(s * 0.13, s / 2); g.lineTo(-s * 0.13, s / 2); g.lineTo(-s * 0.13, -s * 0.13); g.lineTo(-s * 0.34, -s * 0.10); g.closePath(); g.fill(); g.restore(); }
   function shield(g, x, y, s, t) { g.save(); rr(g, x, y, s * 1.45, s, s * 0.2); g.fillStyle = "#ffffff"; g.fill(); rr(g, x + s * 0.06, y + s * 0.06, s * 1.33, s * 0.88, s * 0.15); g.fillStyle = t[0] === "C" ? "#14803c" : GREEN; g.fill(); g.fillStyle = "#ffffff"; fit(g, t, x + s * 0.725, y + s * 0.78, s * 1.2, s * 0.74, RM, 700, "center"); g.restore(); }
@@ -610,8 +618,8 @@
   }
   function paint(g, W, H, p) {                                     // W, H: the canvas
     const w = p.w * U, h = p.h * U, white = "#ffffff"; g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, W, H); g.setTransform(W / w, 0, 0, H / h, 0, 0);
-    if (p.k === "limit") { const r = w / 2; g.fillStyle = "#c8202a"; g.beginPath(); g.arc(r, r, r * 0.98, 0, TAU); g.fill(); g.fillStyle = white; g.beginPath(); g.arc(r, r, r * 0.76, 0, TAU); g.fill(); g.fillStyle = "#1d3f9a"; fit(g, String(p.n), r, r * 1.33, r * 1.3, r * 0.95, RM, 700, "center"); return; }
-    const bg = p.k === "park" || p.icon === "rest" && p.k !== "next" ? BLUE : GREEN; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = white; g.lineWidth = 6; rr(g, 9, 9, w - 18, h - 18, 22); g.stroke(); g.fillStyle = white;
+    if (p.k === "limit") { const r = w / 2; g.fillStyle = "#c8202a"; g.fillRect(0, 0, w, h); g.fillStyle = white; g.beginPath(); g.arc(r, r, r * 0.76, 0, TAU); g.fill(); g.fillStyle = "#1d3f9a"; fit(g, String(p.n), r, r * 1.33, r * 1.3, r * 0.95, RM, 700, "center"); return; }
+    const bg = p.k === "park" || p.icon === "rest" && p.k !== "next" ? BLUE : GREEN; g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = white; g.lineWidth = 6; rr(g, 9, 9, w - 18, h - 18, corner(w / U, h / U) * U - 9); g.stroke(); g.fillStyle = white;
     const m = 34, badge = (x, y) => { const t = String(p.no); g.save(); rr(g, x, y, 92, 54, 9); g.fillStyle = white; g.fill(); g.fillStyle = bg; fit(g, t, x + 46, y + 44, 80, 46, RM, 700, "center"); g.restore(); return 92; };
     if (p.k === "exit" || p.k === "ahead") {
       let x = m; if (p.no) x += badge(x, 30) + 14; if (p.shield) { shield(g, x, 30, 54, p.shield); x += 92; }
@@ -624,13 +632,13 @@
       p.list.forEach((q, i) => { const y = y0 + i * h * 0.235 + h * 0.10; if (n > 1) { const a = fit(g, q[0], m, y, w * 0.4, h * 0.165, KJ, 700); fit(g, q[1], m + a + 20, y, w - m * 2 - a - 20, h * 0.15, RM, 700); } else { fit(g, q[0], w / 2, y, w - m * 2, h * 0.22, KJ, 700, "center"); fit(g, q[1], w / 2, y + h * 0.15, w - m * 2, h * 0.15, RM, 700, "center"); } });
     } else if (p.k === "next") {
       const n = p.rows.length, rh = (h - 60) / n; if (p.shield) shield(g, w - m - 78, 24, 48, p.shield);
-      p.rows.forEach((q, i) => { const y = 30 + rh * (i + 0.5), z = Math.min(rh * 0.5, 62); fit(g, q[0], m, y + z * 0.08, w * 0.55, z * 0.86, KJ, 700); fit(g, q[1], m, y + z * 0.72, w * 0.55, z * 0.64, RM, 700); fit(g, q[2], w - m - (i ? 0 : 0), y + z * (i || !p.shield ? 0.4 : 0.72), w * 0.34, z * 0.92, RM, 700, "right"); });
+      p.rows.forEach((q, i) => { const y = 30 + rh * (i + 0.5), z = Math.min(rh * 0.5, 62); fit(g, q[0], m, y + z * 0.08, w * 0.51, z * 0.86, KJ, 700); fit(g, q[1], m, y + z * 0.72, w * 0.51, z * 0.64, RM, 700); fit(g, q[2], w - m - (i ? 0 : 0), y + z * (i || !p.shield ? 0.4 : 0.72), w * 0.34, z * 0.92, RM, 700, "right"); });
     } else if (p.k === "air") { const s = h * 0.56; icon(g, "plane", m + s / 2, h / 2, s); const x = m + s + 24; fit(g, p.jp, x, h * 0.44, w - x - m, h * 0.24, KJ, 700); fit(g, p.en, x, h * 0.62, w - x - m, h * 0.13, RM, 700); fit(g, p.dist, w - m, h * 0.87, w * 0.4, h * 0.2, RM, 700, "right"); }
     else if (p.k === "term") { icon(g, "plane", w - 82, 82, 84); fit(g, "T" + p.n, m, 150, 200, 150, RM, 700); fit(g, "第" + p.n + "ターミナル", m, h * 0.67, w - m * 2 - 120, h * 0.13, KJ, 700); fit(g, "Terminal " + p.n, m, h * 0.85, w - m * 2 - 120, h * 0.145, RM, 700); arrow(g, w - 82, h - 88, 110, p.arrow); }
-    else if (p.k === "park") { const s = h * 0.42; rr(g, m, h * 0.13, s, s, 14); g.fill(); g.fillStyle = BLUE; fit(g, "P", m + s / 2, h * 0.13 + s * 0.86, s, s * 0.94, RM, 700, "center"); g.fillStyle = white; fit(g, p.jp, m + s + 26, h * 0.33, w - s - m * 2 - 26, h * 0.2, KJ, 700); fit(g, p.en, m + s + 26, h * 0.5, w - s - m * 2 - 26, h * 0.14, RM, 700); fit(g, p.p, w / 2, h * 0.85, w - m * 2 - (p.arrow ? 120 : 0), h * 0.24, KJ, 700, "center"); if (p.arrow) arrow(g, w - 80, h * 0.74, 96, p.arrow); }
+    else if (p.k === "park") { const s = h * 0.42; rr(g, m, h * 0.13, s, s, 14); g.fill(); g.fillStyle = BLUE; fit(g, "P", m + s / 2, h * 0.13 + s * 0.86, s, s * 0.94, RM, 700, "center"); g.fillStyle = white; fit(g, p.jp, m + s + 26, h * 0.33, w - s - m * 2 - 26, h * 0.2, KJ, 700); fit(g, p.en, m + s + 26, h * 0.5, w - s - m * 2 - 26, h * 0.14, RM, 700); fit(g, p.p, w / 2, h * 0.85, w - m * 2 - (p.arrow ? 180 : 0), h * 0.24, KJ, 700, "center"); if (p.arrow) arrow(g, w - 80, h * 0.74, 96, p.arrow); }
     else if (p.k === "end") { fit(g, p.jp, w / 2, h * 0.5, w - m * 2, h * 0.24, KJ, 700, "center"); fit(g, p.en, w / 2, h * 0.74, w - m * 2, h * 0.16, RM, 700, "center"); }
-    else if (p.k === "enter") { shield(g, m, 28, 50, p.shield); fit(g, "入口", m + 92, 72, 110, 46, KJ, 700); fit(g, "ENTRANCE", m + 196, 70, w * 0.4, 32, RM, 700); const r = p.arrow ? 110 : 0, x = p.arrow === "l" ? m + r : m, tw = w - m * 2 - r - (p.icon ? 74 : 0); if (p.arrow) arrow(g, p.arrow === "l" ? 84 : w - 84, h * 0.58, h * 0.36, p.arrow); if (p.icon) icon(g, p.icon, (p.arrow === "r" ? w - 150 : w - m) - 30, h * 0.5, 66); fit(g, p.name[0], x, h * 0.55, tw, h * 0.17, KJ, 700); fit(g, p.name[1], x, h * 0.72, w - m * 2 - r, h * 0.13, RM, 700); if (p.sub) fit(g, p.sub, w - m, h * 0.91, w * 0.6, h * 0.13, RM, 700, "right"); }
-    else if (p.k === "fork") { shield(g, w / 2 - 36, 24, 50, p.shield); [[p.l, "L"], [p.r, "R"]].forEach(([q, a], i) => { const c = w * (i ? 0.75 : 0.25), t = w * 0.5 - m - 6; fit(g, q[0], c, h * 0.52, t - 10, h * 0.2, KJ, 700, "center"); fit(g, q[1], c, h * 0.67, t - 10, h * 0.135, RM, 700, "center"); arrow(g, c, h * 0.82, h * 0.24, a); }); g.fillRect(w / 2 - 2, h * 0.36, 4, h * 0.52); }
+    else if (p.k === "enter") { shield(g, m, 28, 50, p.shield); fit(g, "入口", m + 92, 72, 110, 46, KJ, 700); fit(g, "ENTRANCE", m + 196, 70, Math.min(w * 0.4, w - m * 2 - 196), 32, RM, 700); const r = p.arrow ? 110 : 0, x = p.arrow === "l" ? m + r : m, tw = w - m * 2 - r - (p.icon ? 74 : 0); if (p.arrow) arrow(g, p.arrow === "l" ? 84 : w - 84, h * 0.58, h * 0.36, p.arrow); if (p.icon) icon(g, p.icon, (p.arrow === "r" ? w - 150 : w - m) - 30, h * 0.5, 66); fit(g, p.name[0], x, h * 0.55, tw, h * 0.17, KJ, 700); fit(g, p.name[1], x, h * 0.72, w - m * 2 - r, h * 0.13, RM, 700); if (p.sub) fit(g, p.sub, w - m, h * 0.91, w * 0.6, h * 0.13, RM, 700, "right"); }
+    else if (p.k === "fork") { shield(g, w / 2 - 36, 24, 50, p.shield); [[p.l, "L"], [p.r, "R"]].forEach(([q, a], i) => { const c = w * (i ? 0.75 : 0.25), t = w * 0.5 - m - 6; fit(g, q[0], c, h * 0.52, t - 10, h * 0.2, KJ, 700, "center"); fit(g, q[1], c, h * 0.67, t - 10, h * 0.135, RM, 700, "center"); arrow(g, c, h * 0.81, h * 0.22, a); }); g.fillRect(w / 2 - 2, h * 0.36, 4, h * 0.52); }
   }
   HW.paint = paint;
   const words = p => Object.values(p).map(v => typeof v === "string" ? v : v && typeof v === "object" && !v.p ? JSON.stringify(v) : "").join("");
@@ -639,13 +647,12 @@
   let pl = [];
   function pool() {
     pl.forEach(q => { q.tex.dispose(); q.m.material.dispose(); }); const lean = gfx.tier === "low" || (window.GPU_GUARD && GPU_GUARD.legacy), n = lean ? 8 : 16, W = lean ? 448 : 768, H = lean ? 256 : 448; pl = HW.pool = []; HW.reach = lean ? 380 : 620;
-    HW.geo = HW.geo || new THREE.PlaneGeometry(1, 1);
     for (let i = 0; i < n; i++) {
       const cv = document.createElement("canvas"); cv.width = W; cv.height = H; const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
       // retroreflective sheeting: it gives back the headlamps, so at night a sign is the one thing out there you can read
-      const mt = gfx.high ? new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0, roughness: 0.55, metalness: 0, alphaTest: 0.5 }) : new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0, alphaTest: 0.5 });
+      const mt = gfx.high ? new THREE.MeshStandardMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0, roughness: 0.55, metalness: 0 }) : new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: new THREE.Color(1, 1, 1), emissiveIntensity: 0 });
       mt.defines = Object.assign(mt.defines || {}, { CLAY_OFF: 1 }); nightMats.push({ m: mt, gain: 0.62, floor: 0.04 });
-      const m = new THREE.Mesh(HW.geo, mt); m.visible = false; m.receiveShadow = true; m.userData.far = Infinity; HW.group.add(m); pl.push({ cv: cv, g: cv.getContext("2d"), tex: tex, m: m, f: null, ready: false, job: 0 });
+      const m = new THREE.Mesh(SignShape.geo(1, 1), mt); m.visible = false; m.receiveShadow = true; m.userData.far = Infinity; HW.group.add(m); pl.push({ cv: cv, g: cv.getContext("2d"), tex: tex, m: m, f: null, ready: false, job: 0 });
     }
   }
   const _v = [];
@@ -663,7 +670,7 @@
     const q = pl.find(o => o.f && !o.ready); if (!q || (window.KONTO_PERF && KONTO_PERF.budget && HW.at % 2 && KONTO_PERF.budget("signs", 2) < 0.5)) return;
     const f = q.f; if (!f.fonts) { f.fonts = 1; const t = words(f.p), F = document.fonts; if (F && F.load) Promise.all([F.load('700 40px "Konto Sans"', t), F.load('700 40px "Konto Text"', t)]).then(() => { f.fonts = 2; }, () => { f.fonts = 2; }); else f.fonts = 2; }
     if (f.fonts < 2) { pl.push(pl.splice(pl.indexOf(q), 1)[0]); return; }
-    paint(q.g, q.cv.width, q.cv.height, f.p); q.tex.needsUpdate = true; q.m.position.set(f.x, f.y, f.z); q.m.rotation.set(0, f.yaw, 0); q.m.scale.set(f.w, f.h, 1); q.m.visible = true; q.m.updateMatrixWorld(); q.ready = true;
+    paint(q.g, q.cv.width, q.cv.height, f.p); q.tex.needsUpdate = true; q.m.position.set(f.x, f.y, f.z); q.m.rotation.set(0, f.yaw, 0); q.m.geometry = f.p.k === "limit" ? SignShape.geo(f.w, f.h, 0, f.w / 2) : SignShape.geo(f.w, f.h, 0, corner(f.w, f.h)); q.m.visible = true; q.m.updateMatrixWorld(); q.ready = true;
   };
   // (photographs and tests: every sign in sight painted now)
   HW.settle = async function () { for (let i = 0, t = performance.now(); i < 24 || performance.now() - t < 9000; i++) { HW.tick(); if (i > 24 && !pl.some(q => q.f && !q.ready)) break; if (i % 10 === 9) await new Promise(r => setTimeout(r, 20)); } return pl.filter(q => q.ready).length; };

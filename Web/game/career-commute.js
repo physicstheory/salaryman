@@ -99,8 +99,8 @@
     box(2.8, 0.12, 1.6, 0, 0.06, -0.4, conc);
     box(0.08, 2.6, 0.08, -1.3, 1.3, 0.3, metal); box(0.08, 2.6, 0.08, 1.3, 1.3, 0.3, metal);
     box(3.0, 0.1, 1.8, 0, 2.65, -0.4, metal);
-    const sign = O.screenMat(O.canvas(512, 128, (x, w, h) => { x.fillStyle = "#1b1f25"; x.fillRect(0, 0, w, h); x.fillStyle = "#f2efe6"; x.font = "700 46px " + (typeof UI === "string" ? UI : "sans-serif"); x.fillText("星空ハイツ", 22, 58); x.font = "600 30px " + (typeof UI === "string" ? UI : "sans-serif"); x.fillStyle = "#c9a24a"; x.fillText("HOSHIZORA HEIGHTS", 22, 104); }));
-    const sp = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.4), sign); sp.position.set(0, 2.35, 0.32); g.add(sp);
+    const sign = O.screenMat(O.canvas(512, 128, (x, w, h) => { x.fillStyle = "#1b1f25"; x.fillRect(0, 0, w, h); x.fillStyle = "#f2efe6"; x.textAlign = "center"; SignShape.text(x, "星空ハイツ", w / 2, 60, w * 0.8, 46, "700 {}px " + (typeof UI === "string" ? UI : "sans-serif")); x.fillStyle = "#c9a24a"; SignShape.text(x, "HOSHIZORA HEIGHTS", w / 2, 102, w * 0.8, 28, "600 {}px " + (typeof UI === "string" ? UI : "sans-serif")); }));
+    const sp = new THREE.Mesh(SignShape.geo(1.6, 0.4), sign); sp.position.set(0, 2.35, 0.32); g.add(sp);
     const mail = O.pbr("mailbox", 256, (x, w, h) => { x.fillStyle = "#b8bcc0"; x.fillRect(0, 0, w, h); x.strokeStyle = "#5b6066"; x.lineWidth = 3; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { x.strokeRect(8 + i * 61, 8 + j * 82, 55, 74); x.fillStyle = "#33373c"; x.fillRect(20 + i * 61, 20 + j * 82, 30, 5); x.fillStyle = "#fff"; x.fillRect(16 + i * 61, 60 + j * 82, 38, 12); x.fillStyle = "#222"; x.font = "700 10px sans-serif"; x.fillText((j + 1) + "0" + (i + 1), 22 + i * 61, 70 + j * 82); } }, { bump: 1.5, rough: [0.35, 0.55], metal: 0.5 });
     box(0.9, 1.1, 0.35, -1.0, 0.65, -0.9, mail);
     const inter = O.pbr("intercom", 128, (x, w, h) => { x.fillStyle = "#2b2f35"; x.fillRect(0, 0, w, h); x.fillStyle = "#9ad"; x.fillRect(30, 18, 68, 30); x.fillStyle = "#555b62"; for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) x.fillRect(28 + j * 26, 60 + i * 15, 20, 11); }, { bump: 1, rough: [0.3, 0.5], metal: 0.4 });
@@ -262,9 +262,9 @@
     // two pump islands
     const pumpFace = O.screenMat(O.canvas(256, 512, (x, w, h) => {
       x.fillStyle = "#f2f2f0"; x.fillRect(0, 0, w, h); x.fillStyle = "#c8102e"; x.fillRect(0, 0, w, 70);
-      x.fillStyle = "#fff"; x.font = "900 34px sans-serif"; x.fillText("KONTO OIL", 18, 48);
+      x.fillStyle = "#fff"; SignShape.text(x, "KONTO OIL", 26, 48, w - 52, 34, "900 {}px sans-serif");
       x.fillStyle = "#0d1117"; x.fillRect(24, 96, w - 48, 90); x.fillStyle = "#5fd38a"; x.font = "700 34px monospace"; x.fillText("¥ 0", 40, 154);
-      [["レギュラー Regular", "#e03b2c", PRICE], ["ハイオク High-octane", "#f0a400", PRICE_HI], ["軽油 Diesel", "#14b86a", 159]].forEach((r, i) => { x.fillStyle = r[1]; x.fillRect(24, 220 + i * 78, 40, 60); x.fillStyle = "#1d2a36"; x.font = "700 20px sans-serif"; x.fillText(r[0], 74, 246 + i * 78); x.font = "800 24px sans-serif"; x.fillText("¥" + r[2] + "/L", 74, 274 + i * 78); });
+      [["レギュラー Regular", "#e03b2c", PRICE], ["ハイオク High-octane", "#f0a400", PRICE_HI], ["軽油 Diesel", "#14b86a", 159]].forEach((r, i) => { x.fillStyle = r[1]; x.fillRect(24, 220 + i * 78, 40, 60); x.fillStyle = "#1d2a36"; SignShape.text(x, r[0], 74, 246 + i * 78, w - 92, 20, "700 {}px sans-serif"); x.font = "800 24px sans-serif"; x.fillText("¥" + r[2] + "/L", 74, 274 + i * 78); });
     }));
     const pumps = [];
     [-3.0, 3.0].forEach(px => {
@@ -281,10 +281,10 @@
     const kiosk = O.pbr("kiosk", 512, (x, w, h) => { x.fillStyle = "#e9e9e6"; x.fillRect(0, 0, w, h); x.fillStyle = "#26323d"; x.fillRect(w * 0.08, h * 0.25, w * 0.84, h * 0.55); x.fillStyle = "rgba(160,210,240,.6)"; for (let i = 0; i < 4; i++) x.fillRect(w * 0.1 + i * w * 0.205, h * 0.27, w * 0.19, h * 0.51); x.fillStyle = "#c8102e"; x.fillRect(0, 0, w, h * 0.14); x.fillStyle = "#fff"; x.font = "900 40px sans-serif"; x.fillText("KONTO OIL · SHOP", 24, 48); }, { bump: 1, rough: [0.35, 0.6] });
     box(7, 3.2, 4, 0, 1.6, kz, kiosk);
     if (typeof solids !== "undefined" && Array.isArray(solids)) { const kw = new THREE.Vector3(0, 0, kz).applyEuler(new THREE.Euler(0, yaw, 0)).add(g.position); solids.push({ c: [kw.x, kw.z], size: [7, 4], yaw: p.yaw, y: gy, h: 3.2 }); }
-    const tower = O.screenMat(O.canvas(256, 640, (x, w, h) => { x.fillStyle = "#c8102e"; x.fillRect(0, 0, w, h); x.fillStyle = "#fff"; x.font = "900 44px sans-serif"; x.fillText("KONTO", 34, 70); x.fillText("OIL", 34, 120); x.fillStyle = "#0d1117"; x.fillRect(16, 150, w - 32, h - 170);
-      [["R", PRICE, "#ff5a45"], ["H", PRICE_HI, "#ffd21c"], ["D", 159, "#5fd38a"]].forEach((r, i) => { x.fillStyle = r[2]; x.font = "800 46px sans-serif"; x.fillText(r[0], 32, 230 + i * 150); x.font = "700 86px monospace"; x.fillText(String(r[1]), 84, 240 + i * 150); }); }));
+    const tower = O.screenMat(O.canvas(256, 640, (x, w, h) => { x.fillStyle = "#c8102e"; x.fillRect(0, 0, w, h); x.fillStyle = "#fff"; x.font = "900 44px sans-serif"; x.textAlign = "center"; SignShape.text(x, "KONTO", w / 2, 74, w * 0.76, 46, "900 {}px sans-serif"); x.fillText("OIL", w / 2, 122); x.textAlign = "left"; x.fillStyle = "#0d1117"; SignShape.path(x, 16, 146, w - 32, h - 162, 40); x.fill();
+      [["R", PRICE, "#ff5a45"], ["H", PRICE_HI, "#ffd21c"], ["D", 159, "#5fd38a"]].forEach((r, i) => { x.fillStyle = r[2]; x.font = "800 42px sans-serif"; x.fillText(r[0], 32, 232 + i * 148); SignShape.text(x, String(r[1]), 76, 240 + i * 148, w - 76 - 30, 82, "700 {}px monospace"); }); }));
     box(0.3, 7, 0.3, sw * 0.5 - 1.2, 3.5, sd * 0.5 - 0.8, metal);
-    { const t = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 3.5), tower); t.position.set(sw * 0.5 - 1.2, 5.6, sd * 0.5 - 0.62); g.add(t); const t2 = t.clone(); t2.rotation.y = Math.PI; t2.position.z = sd * 0.5 - 0.98; g.add(t2); }
+    { const t = new THREE.Mesh(SignShape.geo(1.4, 3.5), tower); t.position.set(sw * 0.5 - 1.2, 5.6, sd * 0.5 - 0.62); g.add(t); const t2 = t.clone(); t2.rotation.y = Math.PI; t2.position.z = sd * 0.5 - 0.98; g.add(t2); }
     // no parked cars on the forecourt
     try {
       const c = Math.cos(-yaw), s = Math.sin(-yaw);

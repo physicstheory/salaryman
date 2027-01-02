@@ -8195,7 +8195,7 @@ void shSurface(vec3 wp, vec3 wn) {
           signs.blade(slot, x2, y2, z2, tx, tz, 0.12, h2, 1);
           lights.push({ pos: [x2 + ox + nx * 0.6, y2 + oy, z2 + oz + nz * 0.6], colour: new T2.Color(col).getHex(), range: 9, intensity: 0.6, sign: true });
         } else {
-          const w2 = Math.min(len * 0.8, s2.width || len - 1), t2 = s2.at != null ? s2.at : 0.5;
+          const w2 = Math.min(len * 0.8, s2.width || len - 1, 7.2), t2 = s2.at != null ? s2.at : 0.5;
           const x2 = p0[0] + ex * t2 + nx * 0.18, z2 = p0[1] + ez * t2 + nz * 0.18, y2 = y0 + groundH - 0.55;
           const slot = signs.fascia(text, col, key2 + "|" + (b2.id || b2.c) + "|f");
           signs.panel(slot, x2, y2, z2, tx, tz, nx, nz, w2, 0.9);
@@ -8257,7 +8257,7 @@ void shSurface(vec3 wp, vec3 wn) {
       if (SF) {
         const st = SF.style("cell|" + (seed || "") + "|" + text, { text }), ink = light ? "#141414" : "#ffffff";
         SF.panel(c2, s2.x, s2.y, s2.w, s2.h, st, col, ink);
-        SF.vertical(c2, text, s2.x + s2.w / 2, s2.y + 10, s2.y + s2.h - 6, st, ink, col, 48);
+        SF.vertical(c2, text, s2.x + s2.w / 2, s2.y + 12, s2.y + s2.h - 12, st, ink, col, 48, s2.w * 0.72);
         return s2;
       }
       c2.fillStyle = col;
@@ -8282,7 +8282,7 @@ void shSurface(vec3 wp, vec3 wn) {
         SF.panel(c2, s2.x, s2.y, s2.w, s2.h, st, col, ink);
         c2.textAlign = "center";
         c2.textBaseline = "middle";
-        SF.text(c2, text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, st, ink, col, 50, s2.w - 40);
+        SF.text(c2, text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, st, ink, col, 50, s2.w - 56, s2.h * 0.72);
         return s2;
       }
       c2.fillStyle = col;
@@ -8291,38 +8291,42 @@ void shSurface(vec3 wp, vec3 wn) {
       c2.font = this._font(50);
       c2.textAlign = "center";
       c2.textBaseline = "middle";
-      c2.fillText(text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2);
+      c2.fillText(text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, s2.w - 56);
       return s2;
     }
-    _quad(slot, corners, n2) {
+    // a board w x h with round corners (Web/art/signshape.js); at(a, b) is the place a across and b up from its middle
+    _board(slot, w2, h2, at, n2) {
       if (!slot) return;
-      const S4 = this.size, u0 = slot.x / S4, u1 = (slot.x + slot.w) / S4, v1 = 1 - slot.y / S4, v0 = 1 - (slot.y + slot.h) / S4;
-      const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
-      for (const k2 of [0, 1, 2, 0, 2, 3]) {
-        this.pos.push(...corners[k2]);
-        this.uv.push(...uvs[k2]);
+      const S4 = this.size, SS = globalThis.SignShape, O2 = SS ? SS.points(w2, h2) : [[w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2], [-w2 / 2, -h2 / 2]];
+      const put = (q2) => {
+        this.pos.push(...at(q2[0], q2[1]));
+        this.uv.push((slot.x + slot.w * (q2[0] / w2 + 0.5)) / S4, 1 - (slot.y + slot.h * (0.5 - q2[1] / h2)) / S4);
         this.nor.push(...n2);
+      };
+      for (let i2 = 1; i2 < O2.length - 1; i2++) {
+        put(O2[0]);
+        put(O2[i2]);
+        put(O2[i2 + 1]);
       }
     }
     // a blade sign sticking out from the wall: text on both faces
     blade(slot, x2, y2, z2, tx, tz, thick, h2, w2) {
       const nx = -tz, nz = tx;
-      const cx = (a2, b2) => [x2 + nx * a2 + tx * b2, 0, z2 + nz * a2 + tz * b2];
-      const face = (side) => {
-        const off = side * thick / 2;
-        const c2 = [[-w2 / 2, -h2 / 2], [w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2]].map(([a2, yy]) => {
-          const p2 = cx(side > 0 ? a2 : -a2, off);
-          p2[1] = y2 + yy;
-          return p2;
-        });
-        this._quad(slot, c2, [tx * side, 0, tz * side]);
-      };
-      face(1);
-      face(-1);
+      const at = (a2, b2, t2) => [x2 - nx * a2 + tx * t2, y2 + b2, z2 - nz * a2 + tz * t2], e2 = thick / 2;
+      for (const s2 of [1, -1]) this._board(slot, w2, h2, (a2, b2) => at(a2 * s2, b2, e2 * s2), [tx * s2, 0, tz * s2]);
+      if (!slot || !globalThis.SignShape) return;
+      const O2 = SignShape.points(w2, h2), S4 = this.size, uv = (q2) => [(slot.x + slot.w * (q2[0] / w2 * 0.97 + 0.5)) / S4, 1 - (slot.y + slot.h * (0.5 - q2[1] / h2 * 0.97)) / S4];
+      O2.forEach((p2, i2) => {
+        const q2 = O2[(i2 + 1) % O2.length];
+        for (const [c2, t2] of [[p2, e2], [p2, -e2], [q2, -e2], [p2, e2], [q2, -e2], [q2, e2]]) {
+          this.pos.push(...at(c2[0], c2[1], t2));
+          this.uv.push(...uv(c2));
+          this.nor.push(-nx * c2[2], c2[3], -nz * c2[2]);
+        }
+      });
     }
     panel(slot, x2, y2, z2, tx, tz, nx, nz, w2, h2) {
-      const c2 = [[-w2 / 2, -h2 / 2], [w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2]].map(([a2, yy]) => [x2 + tx * a2, y2 + yy, z2 + tz * a2]);
-      this._quad(slot, c2, [nx, 0, nz]);
+      this._board(slot, w2, h2, (a2, b2) => [x2 + tx * a2, y2 + b2, z2 + tz * a2], [nx, 0, nz]);
     }
     mesh() {
       if (!this.pos.length) return null;
@@ -11082,16 +11086,20 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         g2.fillRect(pad, H2 * 0.19, Math.max(3, W3 * 3e-3), H2 * 0.62);
         g2.globalAlpha = 1;
         const family = fonts?.style ? fonts.style("interior:" + text, { text, stable: true, prefer: ["gothic", "corporate"], avoid: ["pixel", "cute"] }).family : "'Konto Sans','Yu Gothic',sans-serif";
-        let size = Math.round(H2 * 0.43);
-        g2.font = `600 ${size}px ${family}`;
-        while (g2.measureText(text).width > W3 - pad * 4 && size > H2 * 0.2) {
-          size--;
-          g2.font = `600 ${size}px ${family}`;
-        }
+        const room = W3 - pad * 5, ink = () => {
+          const m2 = g2.measureText(text);
+          return Math.max(m2.width, (m2.actualBoundingBoxLeft || 0) + (m2.actualBoundingBoxRight || 0));
+        };
         g2.textAlign = "center";
         g2.textBaseline = "middle";
         g2.fillStyle = fg;
-        g2.fillText(text, W3 * 0.52, H2 * 0.52, W3 - pad * 4);
+        let size = Math.round(H2 * 0.43);
+        g2.font = `600 ${size}px ${family}`;
+        for (let k2 = 0; k2 < 6 && ink() > room; k2++) {
+          size = Math.max(1, Math.floor(size * Math.min(0.98, room / ink()) * 10) / 10);
+          g2.font = `600 ${size}px ${family}`;
+        }
+        g2.fillText(text, W3 * 0.51, H2 * 0.52);
         const map = new T2.CanvasTexture(c2);
         map.encoding = T2.sRGBEncoding;
         map.anisotropy = 4;
@@ -11099,12 +11107,15 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         mat.userData.shDry = true;
         this.signs.set(key2, mat);
       }
-      const mesh = new T2.Mesh(new T2.PlaneGeometry(w2, h2), mat);
+      const SS = globalThis.SignShape, face = SS ? SS.geo(w2, h2) : new T2.PlaneGeometry(w2, h2), mesh = new T2.Mesh(face, mat);
       mesh.name = "Architectural sign \xB7 " + text;
-      this.box(mesh, w2 + 0.035, h2 + 0.035, 0.045, 0, 0, -0.028, "metal", 7832458);
-      this.box(mesh, 0.012, h2 + 0.018, 0.012, -w2 / 2 - 8e-3, 0, 1e-3, "metal", 12108486);
-      this.box(mesh, 0.012, h2 + 0.018, 0.012, w2 / 2 + 8e-3, 0, 1e-3, "metal", 12108486);
-      const back = new T2.Mesh(new T2.PlaneGeometry(w2, h2), mat);
+      if (SS) {
+        const board = new T2.Mesh(SS.geo(w2 + 0.035, h2 + 0.035, 0.045), this.material("metal", 7832458));
+        board.position.z = -0.028;
+        board.userData.shDry = true;
+        mesh.add(board);
+      } else this.box(mesh, w2 + 0.035, h2 + 0.035, 0.045, 0, 0, -0.028, "metal", 7832458);
+      const back = new T2.Mesh(face, mat);
       back.position.z = -0.054;
       back.rotation.y = Math.PI;
       mesh.add(back);

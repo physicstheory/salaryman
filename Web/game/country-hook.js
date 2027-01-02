@@ -77,14 +77,12 @@
   }
   function sign(text, sub, w, h, bg, fg) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round(512 * h / w); const g = cv.getContext("2d");
-    g.fillStyle = bg; g.fillRect(0, 0, cv.width, cv.height); g.strokeStyle = fg; g.lineWidth = 6; g.strokeRect(8, 8, cv.width - 16, cv.height - 16);
-    const F = typeof JP !== "undefined" ? JP : "sans-serif"; g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
-    let px = Math.round(cv.height * (sub ? 0.4 : 0.52)); g.font = "800 " + px + "px " + F; while (g.measureText(text).width > cv.width - 44 && px > 14) { px -= 2; g.font = "800 " + px + "px " + F; }
-    g.fillText(text, cv.width / 2, cv.height * (sub ? 0.38 : 0.52));
-    if (sub) { let p2 = Math.round(cv.height * 0.2); g.font = "600 " + p2 + "px " + F; while (g.measureText(sub).width > cv.width - 44 && p2 > 10) { p2 -= 1; g.font = "600 " + p2 + "px " + F; } g.fillText(sub, cv.width / 2, cv.height * 0.76); }
+    const W = cv.width, H = cv.height, F = typeof JP !== "undefined" ? JP : "sans-serif"; g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = fg; SignShape.border(g, 0, 0, W, H, 9, 5);
+    g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, text, W / 2, H * (sub ? 0.38 : 0.52), W * 0.86, H * (sub ? 0.4 : 0.52), "800 {}px " + F);
+    if (sub) SignShape.text(g, sub, W / 2, H * 0.74, W * 0.8, H * 0.2, "600 {}px " + F);
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
     // two faces back to back, so the text reads the right way round from either side
-    const mat = new THREE.MeshBasicMaterial({ map: t }), pg = new THREE.PlaneGeometry(w, h), o = new THREE.Mesh(pg, mat), back = new THREE.Mesh(pg, mat);
+    const mat = new THREE.MeshBasicMaterial({ map: t }), pg = SignShape.geo(w, h), o = new THREE.Mesh(pg, mat), back = new THREE.Mesh(pg, mat);
     back.rotation.y = Math.PI; back.position.z = -0.02; o.add(back); return o;
   }
   // a name board on two posts, facing +z of the place
