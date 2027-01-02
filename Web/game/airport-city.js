@@ -13,7 +13,7 @@
 //   2F         departures: six check-in islands, the big board, security, and the Airport Line's platform along the glass on the same floor
 //   3F         Tsuru Yokochō, a lane of timber shopfronts and lanterns with a red bridge over a stream, and the flight deck over the apron
 //   AIRSIDE    a concourse of gates with the aircraft outside, moving walkways, duty free and a food hall
-//   OUTSIDE    AirportCity.buildTerminals(): roofs, kerbs, car parks (called by buildAirports in konto.html)
+//   OUTSIDE    game/airport-grounds.js; the train from the city game/airport-line.js
 // Off: ?airportcity=0 (the airport before this). Console: AirportCity.report().
 (function () {
   "use strict";
@@ -206,7 +206,7 @@
       const t = k.track(R, { ax: "x", num: "1", c0: 30.55, edge: 28.9, dir: 1, kind: "commuter", n: 4, u0: 40.2, y: 6, lv: 1, lim: [-60, 60], c: LINEC, from: 1, to: 1 }); k.platformEdge(F1, t); k.trackBed(BH, t, 6, -112, 112);
       for (const q of [-1, 1]) { K.ticketMachines(R, B1, 1, q * 14.5, GZ - 0.5, 6, PI); BH.box("concrete", 46, 7.4, 0.4, q * 89.3, 8, 28.3, { c: 0xb8b2a6 }); BH.box("concrete", 46, 7.4, 0.4, q * 89.3, 8, 33.4, { c: 0xb8b2a6 }); BH.box("concrete", 46, 0.4, 5.4, q * 89.3, 11, 30.8, { c: 0xa8a296 }); BH.box("rubber", 0.3, 8, 6, q * 112, 8, 30.8, { c: 0x17191b }); for (let x = 70; x < 110; x += 7) BH.box("lum", 1.4, 0.08, 0.1, q * x, 9.8, 28.56, { c: 0xfff0d6 }); F1.solid(q * 60.5 - 0.4, q * 60.5 + 0.4, GZ, 28.9); BH.box("glass", 0.04, 1.4, 4.4, q * 60.5, 6.7, 26.6); }
       const tt = []; for (const x of [-27, 0, 27]) { hang(B1, x, 9.6, 27.2, 0, 4.4, 0.56, [{ n: "1", c: LINEC, jp: "東都空港線", en: "Airport Line" }], { drop: 2 }); B1.box("darksteel", 4.46, 0.58, 0.15, x, 9.0, 27.2); tt.push([x, 9.0, 27.2, 0, 0, 4.4]); } for (const x of [-16, 16]) { seat(F1, x, 25.1, 0, 2.6); B1.push(x + (x < 0 ? -4.6 : 4.6), 6, 24.7, 0); for (const e of [-1.5, 1.5]) B1.box("steel", 0.06, 2.3, 0.06, e, 1.15, 0); B1.box("darksteel", 3.1, 1.16, 0.08, 0, 2.0, 0); B1.quad("goodsglow", 3, 1.07, 0, 2, 0.05, k.nameUv("東都国際空港", "とうとこくさいくうこう", "Tōkonto International Airport T" + term, LINEC)); B1.pop(); F1.solid(x + (x < 0 ? -4.6 : 4.6) - 1.6, x + (x < 0 ? -4.6 : 4.6) + 1.6, 24.55, 24.85); } for (let i = 0; i < 3; i++) K.vendMachine(B1, K.VEND_ORDER[(i * 2 + term) % K.VEND_ORDER.length], 36 + i * 1.08, 6, 24.85, 0); F1.solid(35.4, 38.8, 24.4, 25.3);
-      tt.push([0, 9.72 + 0.9, GZ - 0.42, PI, 0, 6.4]); R.trackList = tt; R.airStation = true;
+      tt.push([0, 9.72 + 0.9, GZ - 0.42, PI, 0, 6.4]); R.trackList = tt; R.airStation = true; R.stationRef = M.stationRef || null; R.platformGate = { x: 0, w: 3, z: 26, y: 6, arrive: [6, 27] };
 
       // ---- 3F: Tsuru Yokochō. A lane of old shopfronts, lanterns, a red bridge over the stream; the screen of gold leaf towards the hall
       const row1 = [["soba", "tempura", "wagashi", "izakaya", "crafts", "tea"], ["ramen", "sake", "udon", "crafts", "tempura", "curry"]], row2 = [["udon", "izakaya", "paper", "soba", "sake", "coffee"], ["wagashi", "tea", "ramen", "gifts", "izakaya", "soba"]];
@@ -280,7 +280,7 @@
   K.wrap("airLandside", orig => function (s, key) { if (!(s.ap && s.ap.big)) return orig.apply(this, arguments); try { return M.landside(s, key); } catch (e) { M.errors.push("landside " + (e.stack || e)); console.warn("[AirportCity] hall failed, the old one instead", e); return orig.apply(this, arguments); } });
   K.wrap("airAirside", orig => function (land) { if (!land.airCity) return orig.apply(this, arguments); try { return M.airside(land); } catch (e) { M.errors.push("airside " + (e.stack || e)); console.warn("[AirportCity] concourse failed, the old one instead", e); return orig.apply(this, arguments); } });
   M.report = () => Object.keys(interior.rooms).filter(q => interior.rooms[q].airCity).map(q => { const R = interior.rooms[q]; let tris = 0, draws = 0; R.group.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; if (o.isInstancedMesh && !o.count) return; const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count; draws++; tris += n / 3 * (o.isInstancedMesh ? o.count : 1); }); return { key: q, ms: R.buildMs, tris: Math.round(tris), draws, folk: R.folk ? R.folk.length : 0, atlas: [R.atlas.y + R.atlas.row, R.atlas.hs, R.signs.y + R.signs.row, R.signs.hs] }; });
-  M.audit = R => SC.audit(R);
+  M.audit = R => SC.audit(R); M.dress = dress;
   M.ready = true;
   console.log("[AirportCity] " + M.version + " ready");
 })();
