@@ -23,9 +23,21 @@ Hyper-realistic world and hyper-realistic characters. No anime or toon assets. E
 
 The game's error engine (`Web/game/error-engine.js`, plus the "error engine" section of `Game/main.js`) shows codes like `SM-GPU-001-3FA2` with a Copy report button. When Duncan pastes one, look it up in `docs/ERROR_CODES.md` (where to look for each kind) and use the pasted report. Adding a code: add it to the `CODES` table in error-engine.js, then run `node Tools/qa/error-codes.mjs` to regenerate the doc (`--check` verifies it). Test: `node Game/tools/error-engine-test.cjs`.
 
+## Roads and cars
+
+Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 4,000 to 6,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
+
+## Talking, eating, street food
+
+`Web/game/talk.js` (people answer; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). `Web/game/actions.js` (window.ACTS) is the list bottom right, as in RDR2: hold Z (L2 / LT) and it shows what he can do with whoever or whatever is in front of him, one button a line (E G B N; square triangle cross circle). Only what is listed can be pressed, and a new choice is a row there, never a prompt elsewhere. A meal is eaten one press at a time (J / R2) and X / circle puts it away. Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
+
 ## Stations
 
 `Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.
+
+## How people look (faces, clothes, weather)
+
+`Web/game/npc-look.js` (window.NPC_LOOK, off `?npclook=0`) gives every passer-by their own face, skin, hair, dyed clothes, coat, hat, bag and umbrella, worked out from their seed, the place (`STYLES`: office wards, shopping streets, docks, farms, Seoul, the islands...) and the day's temperature and rain. Any figure from `pplFigure(e, height, o)` goes through it: pass `{ look: false }` for story people, `{ clothes: false }` for uniforms, `{ keep: true }` to keep the given body, `{ seated: true }` in vehicles. Garment masks for the cast are built by `python3 Tools/characters/build_look_masks.py` (rerun after changing a body in `Web/people/real`). Viewer: `Web/engine/street-cast.html?style=coast&temp=8&rain=0.6`. Test: `node Game/tools/npc-look-test.mjs`.
 
 ## Web builds and prototype mode
 

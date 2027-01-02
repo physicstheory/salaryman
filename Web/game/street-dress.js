@@ -80,10 +80,13 @@
       if (xingRoadAt(x, z, 0.05)) return 0;                 // on a carriageway (a lane's own surface)
       return xingRoadAt(x, z, 4.6) ? 0.2 : 0.06;            // beside one: the footway; in a lane or a yard: the thin paving
     };
+    // the built shopfronts stand half a metre out from the wall: nothing may be put down inside their windows
+    const inFront = (x, z, r, y) => !!(window.ShopLife && ShopLife.hits && ShopLife.hits(x, z, r, y + 0.5, true));
     // can a thing of radius r stand here: on land, off every carriageway, out of every building, clear of the kept spots and of what is already placed
     const ok = (x, z, r, wallOk) => {
       const y = ground(x, z); if (y === null) return null;
       if (!wallOk && insideBuilding(x, z, r)) return null;
+      if (inFront(x, z, Math.min(r, 0.25), y)) return null;
       if (typeof xingRoadAt === "function" && xingRoadAt(x, z, 0.05)) return null;
       if (kept(x, z, r) || occupied(x, z, r)) return null;
       return y;
@@ -257,7 +260,7 @@
           break;
         }
         // stock crates at the other end, for the food shops and the convenience stores; pots for the small shops
-        let q = at(-sd * (half - 0.5), 0.45); for (const out of [0.7, 1.0, 1.4]) { if (!insideBuilding(q[0], q[1], 0.05)) break; q = at(-sd * (half - 0.5), out); }
+        let q = at(-sd * (half - 0.5), 0.45); for (const out of [0.7, 1.0, 1.4]) { if (!insideBuilding(q[0], q[1], 0.05) && !inFront(q[0], q[1], 0.25, s.groundY)) break; q = at(-sd * (half - 0.5), out); }
         const r2 = hash(s.at[1], s.at[0], 9303);
         if (r2 < 0.45) { const y = ok(q[0], q[1], 0.35, true); if (y !== null && !insideBuilding(q[0], q[1], 0.05)) { put("crate", q[0], q[1], s.yaw + (r2 - 0.2), y); if (r2 < 0.2) put("crate", q[0], q[1], s.yaw + 0.3, y + 0.6); } }
         else if (r2 < 0.75) { const y = ok(q[0], q[1], 0.3, true); if (y !== null && !insideBuilding(q[0], q[1], 0.05)) put("pots", q[0], q[1], s.yaw, y); }
@@ -270,7 +273,7 @@
         let n = 0;
         for (const lat of [0.78, 1.28]) {
           const x = v.at[0] + rx * sd * lat - fx * 0.05, z = v.at[1] + rz * sd * lat - fz * 0.05, y = ground(x, z);
-          if (y === null || insideBuilding(x, z, 0.02) || occupied(x, z, 0.2) || (typeof xingRoadAt === "function" && xingRoadAt(x, z, 0.05))) break;
+          if (y === null || insideBuilding(x, z, 0.02) || inFront(x, z, 0.1, y) || occupied(x, z, 0.2) || (typeof xingRoadAt === "function" && xingRoadAt(x, z, 0.05))) break;
           put("bin", x, z, v.yaw, y, { c: BINC[(n + (hash(x, z, 9403) < 0.5 ? 0 : 2)) % BINC.length] }); n++;
         }
       }

@@ -45,7 +45,7 @@
     ["sprint", "Sprint", "ShiftLeft"], ["jump", "Jump / handbrake", "Space"], ["enter", "Get in / out", "KeyF"], ["use", "Interact / help someone", "KeyE"],
     ["wheel", "Equipment wheel", "KeyQ"], ["phone", "Phone", "KeyP"], ["map", "Map", "KeyM"], ["radio", "Radio", "KeyR"], ["horn", "Horn / hail a taxi", "KeyH"],
     ["lights", "Headlights", "KeyL"], ["walk", "Walk / fly", "KeyG"], ["view", "Camera view", "KeyV"], ["regard", "Regard someone", "KeyZ"], ["bow", "Bow", "KeyB"],
-    ["antag", "Antagonise", "KeyN"], ["watch", "Look at your watch", "KeyT"]];
+    ["antag", "Disrespect", "KeyN"], ["watch", "Look at your watch", "KeyT"]];
   const bound = a => gameSet.keys[a[0]] || a[2];
   const keyName = c => !c ? "—" : c.startsWith("Key") ? c.slice(3) : c.startsWith("Digit") ? c.slice(5) : c.startsWith("Numpad") ? "Num " + c.slice(6) :
     ({ ShiftLeft: "Left Shift", ShiftRight: "Right Shift", ControlLeft: "Left Ctrl", ControlRight: "Right Ctrl", AltLeft: "Left Alt", AltRight: "Right Alt", Space: "Space", Backquote: "`", Minus: "-", Equal: "=", BracketLeft: "[", BracketRight: "]", Semicolon: ";", Quote: "'", Comma: ",", Period: ".", Slash: "/", Backslash: "\\", CapsLock: "Caps Lock", ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" })[c] || c;
@@ -58,6 +58,7 @@
     ACTIONS.forEach(a => { if (bound(a) !== a[2] && !using.has(a[2])) map.set(a[2], null); });
   }
   remap();
+  window.SETTINGS_KEY = code => { const a = ACTIONS.find(x => x[2] === code); return keyName(a ? bound(a) : code); };      // the key that really does it, for labels on screen
   SM.binds = () => ACTIONS.map(a => a[1] + ": " + keyName(bound(a))).join("\n");
   const inMenu = () => paused || (typeof title === "object" && title.on) || (window.career && career.menuState && career.menuState.on) || (typeof cut === "object" && cut.active);
   const held = new Map();       // physical -> what its keydown became, so the keyup matches even if a menu opened in between

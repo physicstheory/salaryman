@@ -183,7 +183,7 @@
   // ---- the company car --------------------------------------------------------------------------------------------------------------------
   function kerbNear(x, z) {
     let best = null, bd = 1e12;
-    (traffic.lanes || []).forEach((L, li) => { if (!L.pts || L.wide === false && false) return; for (let i = 0; i < L.pts.length; i += 2) { const q = L.pts[i], d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < bd) { bd = d; best = { L: L, i: i }; } } });
+    (traffic.lanes || []).forEach((L, li) => { if (!L.pts || L.conn || L.elevated) return; for (let i = 0; i < L.pts.length; i += 2) { const q = L.pts[i], d = (q[0] - x) * (q[0] - x) + (q[2] - z) * (q[2] - z); if (d < bd) { bd = d; best = { L: L, i: i }; } } });
     if (!best) return null;
     const P = best.L.pts, a = P[Math.max(0, best.i - 1)], b = P[Math.min(P.length - 1, best.i + 1)], q = P[best.i];
     const yaw = Math.atan2(b[0] - a[0], b[2] - a[2]);
