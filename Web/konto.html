@@ -9538,7 +9538,7 @@ function pollPad(dt) {
     }
     return;
   }
-  if (interior.active && interiorPad(pressed)) { pad.x = pad.y = pad.up = 0; pad.run = pad.handbrake = false; pad.throttle = pad.brake = 0; return; }
+  if (interior.active && !(window.ACTS && ACTS.pad) && interiorPad(pressed)) { pad.x = pad.y = pad.up = 0; pad.run = pad.handbrake = false; pad.throttle = pad.brake = 0; return; }
   if (home.inside) {
     if (pressed(PAD.UP)) homeMove(-1);
     if (pressed(PAD.DOWN)) homeMove(1);
@@ -9683,7 +9683,7 @@ function pollPad(dt) {
   radioPadFrame(!phone.open && held(PAD.LEFT), deadzone(gp.axes[2] || 0, 0.30), deadzone(gp.axes[3] || 0, 0.30), 1 / 60);
   // Y gets you in and out of whatever you are standing next to; LB is the
   // siren, if what you are in has one.
-  if (pressed(PAD.Y)) useRide();
+  if (pressed(PAD.Y) && !(window.ACTS && ACTS.pad)) useRide();
   if (pressed(PAD.LB)) toggleSiren();
 
   if (drive.car) { pad.x = deadzone(gp.axes[0] || 0, 0.1); pad.y = deadzone(gp.axes[1] || 0); }
@@ -9700,9 +9700,9 @@ function pollPad(dt) {
   pad.brake = trigger(PAD.LT, 4);
   pad.handbrake = held(PAD.A);
   // On foot, as in GTA V: A sprints (gun out or not), X jumps, B reloads; in a car the right trigger is the throttle.
-  pad.run = held(PAD.A) || (pad.throttle > 0.5 && !(typeof gunArmed === "function" && gunArmed()));
+  pad.run = !(window.ACTS && ACTS.pad) && held(PAD.A) || (pad.throttle > 0.5 && !(window.ACTS && (ACTS.pad || ACTS.rt)) && !(typeof gunArmed === "function" && gunArmed()));
   pad.up = (held(PAD.RB) ? 1 : 0) - (held(PAD.LB) ? 1 : 0);
-  if (pressed(PAD.X) && player.mode === "walk" && !drive.car && !drive.train
+  if (pressed(PAD.X) && !(window.ACTS && ACTS.pad) && player.mode === "walk" && !drive.car && !drive.train
       && player.down <= 0) FEEL.jump();
 }
 
@@ -9940,7 +9940,7 @@ function fillPause(name) {
       '<div><h3>Salary Man</h3><p>Seiko Shigu works at Soti, lives in a flat in Mizuho, and has to get to Tōkonto, the capital, and back. Konto is a fictionalised Honshu: one island, one seed, a long coast, mountains down the middle.</p>' +
       '<p>There is no score. Buy things, get on the trains, learn the roads, keep your stress down.</p></div>' +
       '<div><h3>Controls</h3>' + kvRow("Move / look", "WASD · mouse · sticks") + kvRow("Phone", "P · D-pad up") + kvRow("Map and pause", "Esc · M · Start") +
-      kvRow("Equipment wheel", "Q · hold LB") + kvRow("Radio", "R tap · hold · D-pad left") + kvRow("Headlights", "L · D-pad right") + kvRow("Hail a taxi (on foot)", "H · D-pad right") + kvRow("Regard someone (on foot)", "hold Z · hold LT, hands empty") + kvRow("Bow / antagonise", "B / N · B / RT while regarding") + kvRow("Help a stranger", "E · A") + kvRow("Get in / out", "F · Y") + kvRow("Walk / fly", "G · D-pad down") + '</div>' +
+      kvRow("Equipment wheel", "Q · hold LB") + kvRow("Radio", "R tap · hold · D-pad left") + kvRow("Headlights", "L · D-pad right") + kvRow("Hail a taxi (on foot)", "H · D-pad right") + kvRow("Talk, bow, disrespect, buy food, eat", "hold Z · hold LT, then pick from the list bottom right") + kvRow("Bite, or put food away", "J / X · RT / B") + kvRow("Help a stranger", "E · A") + kvRow("Get in / out", "F · Y") + kvRow("Walk / fly", "G · D-pad down") + '</div>' +
       '<div><h3>Developed by Ink Games</h3><p>Powered by Shigoto Engine. Thank you to the artists and open-source contributors who helped build Konto.</p><button class="menu-btn" type="button" onclick="document.getElementById(\'assetcredits\').showModal()">Credits &amp; licenses</button></div>' +
       '<div><h3>The island</h3>' + towns + '</div>' +
       '<div><h3>Good to know</h3><p>Food you buy can be eaten at once or kept: hold LB (or Q) and pick it from the wheel, or press J to eat what you are carrying. Stay fed and your health slowly mends.</p>' +
@@ -46982,6 +46982,7 @@ radioLoadMusic();
 <script src="game/phone-hand.js"></script>
 <script src="game/eat.js"></script>
 <script src="game/yatai.js"></script>
+<script src="game/actions.js"></script>
 <script src="game/title-board.js"></script>
 <script src="game/type-hook.js"></script>
 <script src="game/street-dress.js"></script>

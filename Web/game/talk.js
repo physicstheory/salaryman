@@ -1,11 +1,9 @@
 // Stopping to talk to people (2027-01-02). Anyone on the street, in a shop or in a station can be spoken to.
 //
-// Hold Z (gamepad LT) to face someone, as before (standing-hook.js). Now there are four things to do with them:
-//   E / A    talk. Say hello first; then they are in a conversation with Seiko and the button becomes the next thing to say: how they
-//            are, where to eat round here (the place goes on the map), what people are saying (which depends on his honor), goodbye.
-//   B        bow. N / RT  disrespect.
-//   G / X    offer them something to eat or drink out of his bag.
-// Once a conversation is going Z can be let go; walking off ends it. Near somebody, a small "Z Talk" says that it is possible.
+// Hold Z (L2 / LT) to face someone. What he can do with them is listed bottom right (actions.js): greet, offer them something out of his
+// bag, bow, disrespect. Greet them and they are in a conversation: the first lines become things to ask (how they are, where to eat round
+// here, which goes on the map, what people are saying, which depends on his honor) and the bow becomes goodbye.
+// Once a conversation is going Z can be let go for a while; walking off ends it. Near somebody, a small "Talk" says that it is possible.
 //
 // What they answer depends on who they are (temper, age, job, all from the realism engine), the weather and the hour, what Seiko has done
 // (honor: a bad name gets short answers, a very bad one none), and whether they have met. Disrespect builds: the timid leave, the polite
@@ -112,6 +110,21 @@
     if (!c || !c.steps) return ["Say hello", hello];
     const s = c.steps[0]; return [STEP[s], () => ask(s)];
   }
+  // the lines of the list (actions.js). The two questions keep their buttons: when one has been asked, only its place is filled again
+  T.rows = function (p, row) {
+    const c = T.c && T.c.p === p ? T.c : null, near4 = S.dist(p) <= 4, dim = !!(c && c.busy > 0), do_ = fn => () => { if (T.c && T.c.busy > 0) return; begin(p); fn(); }, l = [], it = present();
+    if (near4) {
+      if (!p._anger && c && c.steps) {
+        const left = c.steps.filter(k => k !== "bye"), sl = c.slots = (c.slots || [null, null]).map(k => left.includes(k) ? k : null);
+        for (let i = 0; i < 2; i++) if (!sl[i]) sl[i] = left.find(k => !sl.includes(k)) || null;
+        sl.forEach((k, i) => { if (k) l.push(row(i, STEP[k], do_(() => ask(k)), { dim: dim })); });
+        if (!sl[1] && it) l.push(row(1, "Offer " + it.name.toLowerCase(), T.give, { dim: dim }));
+        l.push(row(2, STEP.bye, do_(() => ask("bye")), { dim: dim })); l.push(S.plainRows(row)[1]); return l;
+      }
+      l.push(row(0, p._anger ? "Apologise" : "Greet", T.say, { dim: dim })); if (it) l.push(row(1, "Offer " + it.name.toLowerCase(), T.give, { dim: dim }));
+    }
+    return l.concat(S.plainRows(row));
+  };
   // E
   T.say = function () {
     const p = target(); if (!p || !S.onFoot() || (p.state === "ask" || p.state === "follow")) return false;
@@ -142,7 +155,7 @@
     });
   }
   function ask(s) {
-    const c = T.c; c.steps.shift();
+    const c = T.c; c.steps = c.steps.filter(k => k !== s);
     if (s === "bye") { goodbye(); return; }
     if (s === "how") exchange("ask_how", () => how(c.p));
     else if (s === "news") { const v = S.honor.value; exchange("ask_news", v > 35 ? "news_good" : v < -20 ? "news_bad" : "news_plain"); }
@@ -229,14 +242,8 @@
     return true;
   };
 
-  // ---- what you can press ----------------------------------------------------------------------------------------------------------------
-  const key = (k, t) => "<span><b>" + k + "</b>" + t + "</span>";
-  T.strip = function (p, gp) {
-    if (p.state === "ask" || p.state === "follow") return key("B", "Bow") + key(gp ? "RT" : "N", "Disrespect");
-    const it = present(), close = S.dist(p) <= 4;
-    return (close ? key(gp ? "A" : "E", next(p)[0]) : "") + key("B", "Bow") + key(gp ? "RT" : "N", "Disrespect") + (close && it ? key(gp ? "X" : "G", "Offer " + it.name.toLowerCase()) : "");
-  };
-  T.hint = () => (T.hintT > 0.5 ? key(pad.index >= 0 ? "LT" : "Z", "Hold to talk") : "");
+  // ---- is there somebody to talk to -------------------------------------------------------------------------------------------------------
+  T.hint = () => T.hintT > 0.5;
   function hintTick(dt) {
     const up = document.querySelector("#prompt.on, #iprompt.on") || (typeof wheel === "object" && wheel.open) || (S.req && S.dist(S.req.p) < 6);
     let ok = false;
@@ -251,8 +258,6 @@
     c.busy -= dt; c.idle += dt;
     if (!near(c.p) || (S.regard && S.regard !== c.p) || c.idle > 11 || !S.onFoot()) { if (!(S.regard === c.p && c.idle > 11)) finish(); else c.idle = 9; }
   };
-  // the pad's X is the jump: not while it means "offer"
-  if (window.FEEL && FEEL.jump) { const j = FEEL.jump; FEEL.jump = function () { if (pad.index >= 0 && target()) return; return j.apply(this, arguments); }; }
 
   // ---- gestures -----------------------------------------------------------------------------------------------------------------------------
   const sc = window.storySeikoClips, pc = window.storyPeoplePoses;
