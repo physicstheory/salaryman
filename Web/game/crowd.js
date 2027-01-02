@@ -18,7 +18,7 @@
   const CR = window.CROWD = { version: "1.0.0", on: !/[?&]crowd=0\b/.test(location.search), list: [], looks: [], full: 0, k: 1, stats: { looks: 0, lookMs: 0, met: 0, doors: 0, far: 0 } };
   if (!CR.on || typeof THREE === "undefined" || typeof pplFigure !== "function") { CR.on = false; CR.tick = () => {}; CR.count = () => 0; CR.adopt = () => false; CR.hide = () => {}; CR.alarm = () => {}; return; }
   const V3 = THREE.Vector3, clamp1 = v => v < 0 ? 0 : v > 1 ? 1 : v, rand = (a, b) => a + Math.random() * (b - a), TAU = Math.PI * 2;
-  const TIER = { low: { n: 70, R: 110, full: 4, looks: 10, mid: 22 }, medium: { n: 220, R: 170, full: 9, looks: 24, mid: 40 }, high: { n: 460, R: 220, full: 16, looks: 40, mid: 55 }, ultra: { n: 680, R: 280, full: 24, looks: 56, mid: 75 } };
+  const TIER = { low: { n: 70, R: 110, full: 4, looks: 10, mid: 22 }, medium: { n: 220, R: 170, full: 9, looks: 24, mid: 40 }, high: { n: 460, R: 220, full: 22, looks: 40, mid: 55 }, ultra: { n: 680, R: 280, full: 24, looks: 56, mid: 75 } };
   const set_ = () => {
     const t = Object.assign({}, TIER[gfx.tier] || TIER.low), M = typeof pcMode === "function" && pcMode();
     if (M && M.tier === "low" || (typeof perf === "object" && perf.potato)) { t.n = Math.min(t.n, 60); t.full = 4; t.looks = 10; t.R = 110; t.mid = 20; }
@@ -225,7 +225,7 @@
   // how many each block wants now
   function survey(at, T) {
     ground(); KINDS.forEach((k, i) => { hourNow[i] = hour(k) * (wet ? 0.72 : 1); }); near = pedNetNear(at.x, at.z, T.R, id => pedNet.adj[id].length > 0); want.clear(); total = 0;
-    for (const q of near) { const w = busy(q[1]) * (q[0] < 90 ? 1.45 : q[0] < 130 ? 1.2 : 1), k = key(pedNet.x[q[1]], pedNet.z[q[1]]); let c = want.get(k); if (!c) want.set(k, c = { w: 0, ids: [] }); c.w += w; c.ids.push(q[1]); total += w; }
+    for (const q of near) { const w = busy(q[1]) * (q[0] < 55 ? 2.6 : q[0] < 100 ? 1.7 : 0.85), k = key(pedNet.x[q[1]], pedNet.z[q[1]]); let c = want.get(k); if (!c) want.set(k, c = { w: 0, ids: [] }); c.w += w; c.ids.push(q[1]); total += w; }
     scale = Math.min(1.1, T.n / Math.max(1, total)) * CR.k * Math.min(1, CR.looks.length / 12);
   }
   const seen = (x, z, d) => { if (d < 14) return true; camera.getWorldDirection(_d); const c = camera.position, dx = x - c.x, dz = z - c.z, l = Math.hypot(dx, dz) || 1; return (dx * _d.x + dz * _d.z) / l > 0.3; };
@@ -352,7 +352,7 @@
     // who is real: the nearest, no more than the card can take, one change a frame (and anyone about to be hit by your car at once)
     const reach = speed > 8 ? 34 : 26; let best = null, last = null;
     for (const p of CR.list) {
-      if (p.met) { if (CALM[p.state] && p.d > 9 && (p.d > reach + 9 || CR.full > T.full) && (!last || p.d > last.d)) last = p; }
+      if (p.met) { if (CALM[p.state] && p.d > 9 && (p.d > reach + 9 || CR.full >= T.full) && (!last || p.d > last.d)) last = p; }
       else if (!p.door && p.d < reach) { if (speed > 3 && p.d < 7) { p.state = p.state === "run" ? "run" : p.state; meet(p); } else if (!best || p.d < best.d) best = p; }
     }
     if (best && CR.full < T.full) meet(best); else if (best && last && last.d > best.d + 4) { part(last); meet(best); last = null; }

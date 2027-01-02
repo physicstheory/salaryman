@@ -31,7 +31,7 @@ const a = await ask(async () => {
       was.forEach((o, p) => { if (!now.has(p)) { const d = Math.hypot(o[0] - V.x, o[1] - V.z); if (walk && d < CROWD.T.R * 0.9 && !p.door && (d < 45 || (o[0] - V.x) / d > 0.45)) lost.push([Math.round(d), p.state]); } }); was = now;
     }
   };
-  run(60, false); out.evening = CROWD.report(); out.cap = CROWD.T.n; out.where = look(); ms.length = 0; run(700, true); out.after = look(); out.lost = lost; out.came = came; out.jump = jump.slice(0, 8); out.jumps = jump.length; out.met = met; out.apart = apart; out.real = CROWD.full; out.maxReal = CROWD.T.full;
+  run(60, false); out.evening = CROWD.report(); out.cap = CROWD.T.n; out.where = look(); ms.length = 0; run(700, true); out.after = look(); out.lost = lost; out.came = came; out.jump = jump.slice(0, 8); out.jumps = jump.length; out.met = met; out.apart = apart; out.real = CROWD.full; out.close = CROWD.list.filter(p => !p.met && !p.door && p.d < 5).length; out.maxReal = CROWD.T.full;
   ms.sort((p, q) => p - q); out.ms = +ms[ms.length >> 1].toFixed(2); out.p99 = +ms[Math.floor(ms.length * 0.99)].toFixed(1); out.met2 = CROWD.stats; out.bad = CROWD.bad || 0;
   hour(3); go(S[0] + 1400, S[1]); pedsTick(0.05); go(S[0] + 14, S[1] + 14); pedsTick(0.05); out.night = CROWD.list.length; hour(18);
   go(S[0] + 1400, S[1]); pedsTick(0.05); go(S[0] + 14, S[1] + 14); pedsTick(0.05); out.again = CROWD.list.length; CROWD.alarm(player.pos, 60); run(20, false); out.fled = CROWD.list.filter(p => p.state === "run" || p.state === "flee").length;
@@ -49,6 +49,7 @@ check(a.lost && !a.lost.length, "nobody vanishes where you could see them", a.lo
 check(a.came && !a.came.length, "nobody appears in front of you, but from a door", a.came);
 check(a.jumps === 0, "nobody jumps", [a.jumps, a.jump]);
 check(a.met > 0 && a.apart === 0 && a.real <= a.maxReal, "the nearest are the real figures, in the same place", [a.met, a.apart, a.real, a.maxReal]);
+check(a.close === 0, "nobody within five metres is a stand-in", a.close);
 check(a.fled > 0, "they run from trouble", a.fled);
 if (game) { fs.writeFileSync(path.join(DIR, "cmd.js"), "quit"); await wait(1500); game.kill(); }
 console.log(bad ? bad + " failed" : "crowd: all well"); process.exit(bad ? 1 : 0);

@@ -127,7 +127,7 @@
       const m = new THREE.MeshBasicMaterial({ map: tex, color: new THREE.Color(r, gg, b), transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false });
       const o = new THREE.InstancedMesh(new THREE.PlaneGeometry(s * 1.5, s), m, 420); o.count = 0; o.frustumCulled = false; o.renderOrder = 6; o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.name = "car-lamps"; root.add(o); return o;
     };
-    return { root: root, brake: mk(1, 0.07, 0.04, 0.34), side: mk(1, 0.5, 0.05, 0.3) };
+    return { root: root, brake: mk(1, 0.07, 0.04, 0.27), side: mk(1, 0.5, 0.05, 0.24) };
   }
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
   function put(o, car, across, along_, up) {
