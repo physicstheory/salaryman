@@ -42,11 +42,11 @@
   const inAlley = (x, z) => world.cities.some(c => (c.streetPlan || []).some(L => !(L.fw > 0) && L.runs.some(r => { const a = L.pt(r[0]), b = L.pt(r[1]), dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < L.hw + 1.1; })));
   function* plan() {
     const out = [], doors = shops.list.filter(s => s.door && !s.vend).map(s => s.door), seed = (a, b) => rnd(Math.round(a), Math.round(b), 9173);
-    // busy pavement: points of the footway network with a shop door within 45 m, those near a station first
-    const cell = new Map(), ck = (x, z) => Math.floor(x / 45) + "," + Math.floor(z / 45); doors.forEach(d => { const k = ck(d[0], d[1]); (cell.get(k) || cell.set(k, []).get(k)).push(d); });
-    const doorNear = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of cell.get(ck(x + i * 45, z + j * 45)) || []) if (Math.hypot(d[0] - x, d[1] - z) < r) return true; return false; };
+    // busy pavement: points of the footway network with a shop door within 80 m, those near a station first
+    const cell = new Map(), ck = (x, z) => Math.floor(x / 80) + "," + Math.floor(z / 80); doors.forEach(d => { const k = ck(d[0], d[1]); (cell.get(k) || cell.set(k, []).get(k)).push(d); });
+    const doorNear = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of cell.get(ck(x + i * 80, z + j * 80)) || []) if (Math.hypot(d[0] - x, d[1] - z) < r) return true; return false; };
     const st = commuteStations(), spots = []; let n = 0;
-    for (let i = 0; i < pedNet.x.length; i++) { if (i % 400 === 399) yield; const x = pedNet.x[i], z = pedNet.z[i]; if (pedNet.adj[i].length && doorNear(x, z, 45)) spots.push([(st.some(s => Math.hypot(s.x - x, s.z - z) < 170) ? 0 : 1) + seed(x * 3, z * 3), i]); }
+    for (let i = 0; i < pedNet.x.length; i++) { if (i % 400 === 399) yield; const x = pedNet.x[i], z = pedNet.z[i]; if (pedNet.adj[i].length && doorNear(x, z, 80)) spots.push([(st.some(s => Math.hypot(s.x - x, s.z - z) < 170) ? 0 : 1) + seed(x * 3, z * 3), i]); }
     spots.sort((a, b) => a[0] - b[0]);
     yield;
     for (const sp of spots) {
