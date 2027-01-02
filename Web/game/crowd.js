@@ -242,7 +242,10 @@
         // the busier the spot the likelier
         const ids = q[1].ids; let id = ids[(Math.random() * ids.length) | 0]; const other = ids[(Math.random() * ids.length) | 0]; if (busy(other) > busy(id) * (0.6 + Math.random())) id = other;
         const x = pedNet.x[id], z = pedNet.z[id], r = Math.hypot(x - at.x, z - at.z); let n = 0;
-        if (all ? r > 7 : r > T.R * 0.8 || (r > 22 && !seen(x, z, r))) n = party(id, null, d); else if (r > 9) { const D = doorAt(id); if (D) { n = party(id, D); CR.stats.doors++; } }
+        if (all ? r > 7 : r > T.R * 0.8 || (r > 22 && !seen(x, z, r))) {
+          const from = CR.list.length; n = party(id, null, d);
+          if (!all && r <= T.R * 0.8 && CR.list.slice(from).some(p => seen(p.x, p.z, Math.hypot(p.x - at.x, p.z - at.z)))) { CR.list.slice(from).forEach(gone); n = 0; }        // (a few steps along from there, and in view after all)
+        } else if (r > 9) { const D = doorAt(id); if (D) { n = party(id, D); CR.stats.doors++; } }
         d -= n; made += n;
       }
       if (made >= most) break;
