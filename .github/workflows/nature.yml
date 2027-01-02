@@ -1,0 +1,31 @@
+# The countryside's photoscanned ground, rock and plants (Tools/nature): downloads the CC0 sets named in Tools/nature/sets.json from
+# Poly Haven, packs them into Web/art/nature and Web/props/nature_*.glb, and commits them to the branch that asked. Publishes nothing.
+# Duncan approved one download, 2027-01-02.
+name: Nature textures (Poly Haven)
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/project-thread-ndcvs3"]
+    paths: ["Tools/nature/sets.json"]
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - run: pip install -q pillow numpy && npm i -g --silent @gltf-transform/cli@4
+      - run: python -u Tools/nature/fetch_nature.py
+      - name: Commit
+        run: |
+          git config user.name "Salary Man Nature"
+          git config user.email "nature@users.noreply.github.com"
+          git add Web/art/nature Web/props Tools/nature/report.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Nature: photoscans from Poly Haven"
+          for i in 1 2 3; do git pull -q --rebase origin "$GITHUB_REF_NAME" && git push -q origin HEAD:"$GITHUB_REF_NAME" && exit 0; sleep 8; done; exit 1
