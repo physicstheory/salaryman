@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>How people move</title>
+<style>html, body { margin: 0; height: 100%; background: #b9c2c9; overflow: hidden; font: 13px/1.4 system-ui, sans-serif; } #t { position: fixed; left: 12px; top: 10px; color: #222; background: #ffffffb0; padding: 4px 8px; border-radius: 6px; }</style>
+</head>
+<body>
+<div id="t">Loading</div>
+<!-- The game's own people code (read out of konto.html, with npc-look.js and motion.js on top), without the city.
+     ?motion=0 is how they moved before.   ?bodies=man_01,woman_03   ?seiko=seiko_player   ?nolook
+     In the console: stage([{ body, clip, seed, x, z, yaw, sp }...]) puts people out, step(seconds) moves on, view(px, py, pz, lx, ly, lz, fov) looks. -->
+<script src="../../Game/vendor/three.min.js"></script>
+<script src="../../Game/vendor/GLTFLoader.js"></script>
+<script src="../game/clay.js"></script>
+<script src="shigoto.js"></script>
+<script>
+const Q = new URLSearchParams(location.search), gfx = { tier: Q.get("q") || "high" }, scene = new THREE.Scene(), clock0 = 0;
+let clock = 0; const wanted = {}, story = {}, WALK_SPEED = 1.65, RUN_SPEED = 4.7, SEIKO_HEIGHT = 1.74, clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+const player = { pos: new THREE.Vector3(0, 0, 60), speed: 0, yaw: 0, jump: 0, obj: null }, wardrobe = {}, gameSet = {}, seikoSkin = {}, gun = {}, peds = { anims: null, poses: null, mats: [] };
+function peopleReal() { return true; } function setSeikoShirt() {} function seikoWear() {} function pedsTick() {}
+function pedRemove() {}
+// the functions as they are in the game
+const src = (() => { const x = new XMLHttpRequest(); x.open("GET", "../konto.html", false); x.send(); return x.responseText; })();
+const take = re => { const m = re.exec(src); if (!m) throw new Error("not in konto.html: " + re); return m[0]; };
+const fn = n => take(new RegExp("^function " + n + "\\([\\s\\S]*?\\n}", "m"));
+const code = ["vehicleRidePose", "addActionClips", "playSeikoClip", "updateSeikoClip", "fitSeiko", "storySeikoClips", "storyPeoplePoses", "cloneSkinned", "pedPoseClips", "pplLoad", "pplAdopt", "pplSource", "pplTarget", "pplRetarget", "pplPlayer", "pplFigure", "pedPlay", "charsLib"].map(fn)
+  .concat(take(/^const pplLib = .*$/m).replace("const", "var"), take(/^const PPL_MAP = [\s\S]*?\n};/m), take(/^const PPL_SKIP = .*$/m), take(/^const PPL_NEXT = [\s\S]*?\n};/m));
+code.push("function charLook(root, bones, hero, model) { const C = charsLib(); C.setQuality(gfx.tier); C.upgrade(root, { hero: !!hero, model }); return root; }", "function adoptSeiko(f) { player.glb = player.obj = f; scene.add(f); }");
+const el = document.createElement("script"); el.textContent = code.join("\n"); document.head.appendChild(el);
+</script>
+<script>if (!Q.has("nolook")) document.write('<script src="../game/npc-look.js"><\/script>'); document.write('<script src="../game/body.js"><\/script><script src="../game/motion.js"><\/script>');</script>
+<script>
+(async function () {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+  scene.background = new THREE.Color(0xb9c2c9).convertSRGBToLinear();
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.3); sun.position.set(3, 6, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -6, right: 6, top: 5, bottom: -5 }); scene.add(sun, new THREE.HemisphereLight(0xdfeaf5, 0x8a8378, 1.0));
+  const ft = new THREE.TextureLoader().load("../art/pbr/concrete_col.jpg"); ft.wrapS = ft.wrapT = THREE.RepeatWrapping; ft.repeat.set(30, 30);
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8d8f90, roughness: 0.9, map: ft })); floor.receiveShadow = true; scene.add(floor);
+  const camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 200), loader = new THREE.GLTFLoader(), get = u => new Promise((ok, no) => loader.load(u, ok, undefined, no));
+  const old = await get("../seiko.glb"), inner = new THREE.Group(); inner.add(old.scene); const mixer = new THREE.AnimationMixer(old.scene); player.clips = {}; old.animations.forEach(c => { player.clips[c.name.replace(/[^A-Za-z]/g, "").toLowerCase()] = mixer.clipAction(c); }); addActionClips(old.scene, mixer, player.clips); player.mixer = mixer;
+  if (window.seikoFace) inner.rotation.y = Math.PI;
+  peds.tpl = cloneSkinned(old.scene); peds.anims = old.animations; peds.poses = pedPoseClips(peds.tpl);
+  pplLib.real = pplLib.realistic = true; if (window.MOTION && MOTION.on) await MOTION.load("../people/real/");
+  const ix = await (await fetch("../people/real/index.json")).json(), only = (Q.get("bodies") || "man_01,salaryman_02,woman_03,officelady_02").split(","), t0 = performance.now(); let adopt = 0;
+  for (const e of ix.people.filter(p => only.includes(p.name) || only[0] === "all")) { const g = await get("../people/real/" + e.file), a = performance.now(); pplAdopt(e, g); adopt += performance.now() - a; }
+  if (Q.has("seiko")) { const g = await get("../people/real/" + (Q.get("seiko") || "seiko_player") + ".glb"); pplPlayer(g); player.obj.visible = false; }
+  window.figs = [];
+  window.stage = list => {
+    figs.forEach(f => scene.remove(f.holder)); window.figs = figs = [];
+    list.forEach((o, i) => { const e = pplLib.ready.concat(pplLib.cast || []).find(p => p.name === o.body) || pplLib.ready[i % pplLib.ready.length], f = pplFigure(e, o.h || 1, Object.assign({ seed: o.seed === undefined ? i * 7919 + 3 : o.seed, keep: true }, o.look === false ? { look: false } : {})); Object.assign(f, { x: o.x || 0, z: o.z || 0, yaw: o.yaw || 0, sp: o.sp || 0 }); f.holder.position.set(f.x, 0, f.z); f.holder.rotation.y = f.yaw; scene.add(f.holder); pedPlay(f, o.clip || "idle", 0, o.sp ? o.sp / WALK_SPEED : undefined); f.mixer.update(0); figs.push(f); });
+    return figs.length;
+  };
+  window.step = (secs, hz) => { const dt = 1 / (hz || 60); for (let t = 0; t < secs - 1e-6; t += dt) { clock += dt; figs.forEach(f => { f.x += Math.sin(f.yaw) * f.sp * dt; f.z += Math.cos(f.yaw) * f.sp * dt; f.holder.position.set(f.x, 0, f.z); f.mixer.update(dt); }); if (player.hq && player.obj.visible) { player.pos.x += Math.sin(player.yaw) * player.speed * dt; player.pos.z += Math.cos(player.yaw) * player.speed * dt; player.obj.position.copy(player.pos); player.obj.rotation.y = player.yaw; updateSeikoClip(dt); } } };
+  window.view = (px, py, pz, lx, ly, lz, fov) => { camera.position.set(px, py, pz); camera.fov = fov || 28; camera.lookAt(lx, ly, lz); camera.updateProjectionMatrix(); scene.updateMatrixWorld(true); renderer.render(scene, camera); };
+  window.bone = (root, n) => { let b; root.traverse(o => { if (o.isBone && o.name === "Bip01_" + n) b = b || o; }); return b.getWorldPosition(new THREE.Vector3()).toArray(); };
+  document.getElementById("t").remove(); await new Promise(r => setTimeout(r, 500));
+  stage(only.map((b, i) => ({ body: b, x: i * 0.9 - (only.length - 1) * 0.45 }))); view(0, 1.3, 7, 0, 0.95, 0); window.__adopt = adopt; window.__done = true;
+})().catch(e => { document.body.append(String(e)); window.__done = "error " + e.stack; });
+</script>
+</body>
+</html>

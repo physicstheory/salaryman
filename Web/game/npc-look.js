@@ -222,7 +222,7 @@
     for (let i = 0; i < n; i++) {
       a.fromBufferAttribute(pa, i); m.fromBufferAttribute(na, i);
       t1.set(Math.abs(m.x) < 0.7 ? 1 : 0, Math.abs(m.x) < 0.7 ? 0 : 1, 0).cross(m).normalize(); t2.crossVectors(m, t1);
-      b.copy(a).addScaledVector(t1, H); c.copy(a).addScaledVector(t2, H); f(mine(a)); f(mine(b)); f(mine(c)); theirs(a); theirs(b); theirs(c); b.sub(a); c.sub(a); b.cross(c).normalize();
+      b.copy(a).addScaledVector(t1, H); c.copy(a).addScaledVector(t2, H); f(mine(a), i); f(mine(b), i); f(mine(c), i); theirs(a); theirs(b); theirs(c); b.sub(a); c.sub(a); b.cross(c).normalize();
       if (!(b.lengthSq() > 0.5)) b.copy(m);
       a.toArray(P, i * 3); b.toArray(N, i * 3);
     }
@@ -238,16 +238,32 @@
     const F = faceParams(k * 31 + (e.name.charCodeAt(e.name.length - 1) % 7)), f = sculptor(R, F, fat, old);
     const out = { key, f, geos: R.M.heads.map(h => deform(h.geometry, f)) }; all.set(key, out); NL.stats.faces++; return out;
   }
+  // flesh on the bones: how thick the trunk, arms and legs are for a build, against the scan they come from (which is a broad, gym-going one)
+  const FLESH = { m: { "-1": [0.93, 0.93, 0.86, 0.87], 0: [0.97, 0.98, 0.93, 0.93], 1: [1, 1, 1.07, 1.06], 9: [0.925, 0.92, 0.86, 0.875] }, f: { "-1": [0.96, 0.95, 0.9, 0.93], 0: [1, 1, 0.97, 1], 1: [1.01, 1.02, 1.12, 1.07] } };
   function buildGeo(e, b) {
-    const R = rig(e), g = R.M.body.geometry; if (!b) return g;
+    const R = rig(e), g = R.M.body.geometry, K = FLESH[e.female ? "f" : "m"][b] || [1, 1, 1, 1];
     const all = e.npcBuilds || (e.npcBuilds = {}); if (all[b]) return all[b];
-    const hip = R.P.Pelvis.y, belly = lerp(hip, R.P.Spine1.y, 0.55), top = R.P.Spine2.y;
-    return (all[b] = deform(g, p => {
-      if (p.y < hip - 0.28 || p.y > top + 0.1 || Math.abs(p.x) > 0.245) return p;
+    const P = R.P, hip = P.Pelvis.y, belly = lerp(hip, P.Spine1.y, 0.55), top = P.Spine2.y, fat = b > 0 && b < 9, slim = b === -1 || b === 9, back = (P.Pelvis.z + P.Spine2.z) / 2;
+    // how much of each point belongs to each limb, from the weights that move it
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight, n = si.count, names = R.M.body.skeleton.bones.map(q => q.name.replace(/^Bip01_/, "")), own = new Float32Array(n * 5), LIMB = { L_UpperArm: 1, L_Forearm: 1, R_UpperArm: 2, R_Forearm: 2, L_Thigh: 3, L_Calf: 3, R_Thigh: 4, R_Calf: 4, Pelvis: 5, Spine: 5, Spine1: 5, Spine2: 5, L_Clavicle: 5, R_Clavicle: 5 };
+    const at = (a, i, k) => k === 0 ? a.getX(i) : k === 1 ? a.getY(i) : k === 2 ? a.getZ(i) : a.getW(i), scale = sw.normalized === false && sw.array instanceof Uint8Array ? 1 / 255 : sw.array instanceof Uint16Array ? 1 / 65535 : 1;
+    for (let i = 0; i < n; i++) for (let k = 0; k < 4; k++) { const l = LIMB[names[at(si, i, k)]]; if (l) own[i * 5 + l - 1] += at(sw, i, k) * scale; }
+    const lines = [["L_UpperArm", "L_Forearm", "L_Hand"], ["R_UpperArm", "R_Forearm", "R_Hand"], ["L_Thigh", "L_Calf", "L_Foot"], ["R_Thigh", "R_Calf", "R_Foot"]].map(l => l.map(q => P[q])), ab = new V3(), ap = new V3(), near = new V3(), best = new V3();
+    return (all[b] = deform(g, (p, i) => {
+      for (let l = 0; l < 4; l++) {
+        const w = own[i * 5 + l], k = K[l < 2 ? 2 : 3]; if (w < 0.02 || k === 1) continue; const L = lines[l]; let bd = 1e9;
+        for (let s = 0; s < 2; s++) { ab.subVectors(L[s + 1], L[s]); const t = clamp(ap.subVectors(p, L[s]).dot(ab) / ab.lengthSq(), 0, 1); near.copy(L[s]).addScaledVector(ab, t); const d = near.distanceToSquared(p); if (d < bd) { bd = d; best.copy(near); } }
+        // not at the cuff or the shoe, and little at the top of the leg, where the two meet
+        const end = l < 2 ? 1 : sst(L[2].y + 0.02, L[2].y + 0.16, p.y) * (1 - 0.6 * sst(L[0].y - 0.2, L[0].y, p.y)); p.sub(best).multiplyScalar(1 + (k - 1) * w * end).add(best);
+      }
+      const t = own[i * 5 + 4]; if (t > 0.02 && (K[0] !== 1 || K[1] !== 1)) { const y = sst(hip - 0.1, hip + 0.08, p.y) * (1 - 0.7 * sst(P.Neck.y - 0.1, P.Neck.y, p.y)) * t; p.x *= 1 + (K[0] - 1) * y; p.z = back + (p.z - back) * (1 + (K[1] - 1) * y); }
+      if ((!fat && !slim) || p.y < hip - 0.28 || p.y > top + 0.1 || Math.abs(p.x) > 0.245) return p;
       const arm = 1 - sst(0.19, 0.235, Math.abs(p.x)) * sst(hip + 0.06, hip + 0.16, p.y), v = Math.exp(-0.5 * ((p.y - belly) / 0.13) ** 2) * sst(hip - 0.28, hip - 0.06, p.y) * arm, front = p.z < 0 ? 1.35 : 0.8;
-      p.x *= 1 + (b > 0 ? 0.14 : -0.05) * v; p.z *= 1 + (b > 0 ? 0.2 * front : -0.06) * v; return p;
+      p.x *= 1 + (fat ? 0.14 : -0.04) * v; p.z *= 1 + (fat ? 0.2 * front : -0.05) * v; return p;
     }));
   }
+  // Seiko's figure (body.js): the same hand, slimmer, on the body he is wearing
+  NL.slim = function (root) { const e = { root, female: false }, m = rig(e).M.body; m.geometry = buildGeo(e, 9); };
 
   // ================================================================ one person's materials: the cast's own, with their colours in
   const masks = { mean: null, tex: {}, px: {} };
@@ -624,9 +640,9 @@ float npcPattern( float id, vec2 p ) {
     const grip = mid ? w(arm[2]).lerp(w(mid), 0.95) : w(arm[2]); grip.addScaledVector(side, -0.022);
     const local = arm[2].matrixWorld.clone().invert().multiply(new THREE.Matrix4().compose(grip, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, -side.x * -0.10)), new V3(1, 1, 1)));
     const tracks = all.map((b, i) => [b.name + ".quaternion", b.quaternion.clone()]); all.forEach((b, i) => b.quaternion.copy(keep[i])); if (par) par.add(root); root.updateMatrixWorld(true);
-    const names = new Set(tracks.map(t => t[0])), clips = {};
-    Object.keys(HELD).forEach(k => { const c = e.clips && e.clips[k]; if (!c) return; clips[k] = new THREE.AnimationClip(c.name + "_brolly", c.duration, c.tracks.filter(t => !names.has(t.name)).concat(tracks.map(t => new THREE.QuaternionKeyframeTrack(t[0], [0, c.duration], [t[1].x, t[1].y, t[1].z, t[1].w, t[1].x, t[1].y, t[1].z, t[1].w])))); });
-    return (e.npcHold = { local, clips, tracks });
+    // any clip with that arm laid over it (each person has their own walk and way of standing: motion.js)
+    const names = new Set(tracks.map(t => t[0])), held = new Map(), hold = c => { if (held.has(c)) return held.get(c); const n = new THREE.AnimationClip(c.name + "_brolly", c.duration, c.tracks.filter(t => !names.has(t.name)).concat(tracks.map(t => new THREE.QuaternionKeyframeTrack(t[0], [0, c.duration], [t[1].x, t[1].y, t[1].z, t[1].w, t[1].x, t[1].y, t[1].z, t[1].w])))); n.naturalSpeed = c.naturalSpeed; n.kind = c.kind; held.set(c, n); return n; };
+    return (e.npcHold = { local, hold, tracks });
   }
   window.NPC_LOOK_HOLD = e => holdOf(e).tracks;             // (for the viewer)
   // put it up, or down
@@ -636,10 +652,10 @@ float npcPattern( float id, vec2 p ) {
     if (b) {
       const m = L.brollyMesh || (L.brollyMesh = new THREE.Mesh(brollyGeo(b.kind === "clear"), brollyMat(b))); m.geometry = brollyGeo(b.kind === "clear"); m.material = brollyMat(b);
       H.local.decompose(m.position, m.quaternion, m.scale); m.castShadow = tier() !== "low"; m.userData.shared = true; p.hand.add(m);
-      L.own = L.own || {}; L.heldActs = L.heldActs || {}; Object.keys(H.clips).forEach(k => { L.own[k] = p.acts[k]; p.acts[k] = L.heldActs[k] || (L.heldActs[k] = p.mixer.clipAction(H.clips[k])); }); NL.stats.brollies++;
+      L.own = {}; Object.keys(HELD).forEach(k => { const a = p.acts[k]; if (!a) return; L.own[k] = a; p.acts[k] = p.mixer.clipAction(H.hold(a.getClip())); }); NL.stats.brollies++;
     } else { if (L.brollyMesh && L.brollyMesh.parent) L.brollyMesh.parent.remove(L.brollyMesh); Object.keys(L.own || {}).forEach(k => { p.acts[k] = L.own[k]; }); }
     L.up = b || null;
-    if (was && H.clips[was] && p.cur) { const t = p.cur.time; p.clip = ""; pedPlay(p, was, 0.35, sp); p.cur.time = t; }
+    if (was && HELD[was] && p.cur) { const t = p.cur.time; p.clip = ""; pedPlay(p, was, 0.35, sp); p.cur.time = t; }
   };
 
   // ================================================================ dressing a figure

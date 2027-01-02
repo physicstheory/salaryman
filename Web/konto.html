@@ -42025,8 +42025,13 @@ function pplAdopt(e, gltf) {
   e.clips = {};
   const src = pplSource();
   const tgt = pplTarget(root, bones);
-  peds.anims.forEach(c => { e.clips[c.name.replace(/[^A-Za-z]/g, "").toLowerCase()] = pplRetarget(src, tgt, c); });
-  Object.keys(peds.poses || {}).forEach(k => { e.clips[k] = pplRetarget(src, tgt, peds.poses[k]); });
+  // (motion capture for the walk, the run and standing, and every pose on a living body: game/motion.js)
+  const moving = window.MOTION && MOTION.on && pplLib.real && MOTION.clipsFor(e, peds.poses || {}, c => pplRetarget(src, tgt, c, true), bones);
+  if (moving) e.clips = moving;
+  else {
+    peds.anims.forEach(c => { e.clips[c.name.replace(/[^A-Za-z]/g, "").toLowerCase()] = pplRetarget(src, tgt, c); });
+    Object.keys(peds.poses || {}).forEach(k => { e.clips[k] = pplRetarget(src, tgt, peds.poses[k]); });
+  }
   // someone who is one person in the story (the boss of SOTI) is cast by name only, never met at random on the street
   if (e.story) { (pplLib.cast = pplLib.cast || []).push(e); return; }
   pplLib.ready.push(e);
@@ -42073,7 +42078,7 @@ function pplTarget(root, bones) {
   const pw = new THREE.Vector3(), pq = new THREE.Quaternion(), ps = new THREE.Vector3(); pel.parent.matrixWorld.decompose(pw, pq, ps);
   return { root: root, bones: bones, order: order, bindQ: bindQ, bindL: bindL, align: align, ancQ: ancQ, pelvis: pel, pelRest: pel.position.clone(), pelParentQinv: pq.clone().invert(), pelParentS: ps.x || 1, hipRatio: ph / Math.max(0.05, sh) };
 }
-function pplRetarget(src, tgt, clip) {
+function pplRetarget(src, tgt, clip, neck) {
   const mixer = src.mixer;
   mixer.stopAllAction();
   Object.keys(src.bones).forEach(n => { src.bones[n].quaternion.copy(src.rest[n].q); src.bones[n].position.copy(src.rest[n].p); });
@@ -42092,6 +42097,11 @@ function pplRetarget(src, tgt, clip) {
       if (sn && src.bones[sn]) {
         src.bones[sn].getWorldQuaternion(sq);
         w = sq.clone().multiply(tmp.copy(src.bindQ[sn]).invert()).multiply(tgt.align.get(b));
+        const local = pw.clone().invert().multiply(w);
+        (vals.get(b.name) || vals.set(b.name, []).get(b.name)).push(local.x, local.y, local.z, local.w);
+      } else if (neck && b.name === "Bip01_Neck" && src.bones.Neck) {         // how far the neck turns from rest, without lining the two necks up
+        src.bones.Neck.getWorldQuaternion(sq);
+        w = sq.clone().multiply(tmp.copy(src.bindQ.Neck).invert()).multiply(tgt.bindQ.get(b));
         const local = pw.clone().invert().multiply(w);
         (vals.get(b.name) || vals.set(b.name, []).get(b.name)).push(local.x, local.y, local.z, local.w);
       } else w = pw.clone().multiply(tgt.bindL.get(b));
@@ -42127,11 +42137,15 @@ function pplPlayer(gltf) {
   // his original moves are kept the first time, so a change of clothes retargets from them and not from the last body
   if (!player.srcClips) { player.srcClips = {}; Object.keys(player.clips).forEach(k => { const a = player.clips[k]; player.srcClips[k] = { clip: a.getClip(), loop: a.loop, clamp: a.clampWhenFinished }; }); }
   const src = pplSource(), tgt = pplTarget(root, bones), clips = {};
-  Object.keys(player.srcClips).forEach(k => { const a = player.srcClips[k]; clips[k] = { clip: pplRetarget(src, tgt, a.clip), loop: a.loop, clamp: a.clamp }; });
+  const old = {}; Object.keys(player.srcClips).forEach(k => { old[k] = player.srcClips[k].clip; });
+  const moving = window.MOTION && MOTION.on && pplLib.real && MOTION.clipsFor(e, old, c => pplRetarget(src, tgt, c, true), bones, "seiko");
+  if (moving) Object.keys(moving).forEach(k => { const a = player.srcClips[k] || { loop: THREE.LoopRepeat, clamp: false }; clips[k] = { clip: moving[k], loop: a.loop, clamp: a.clamp }; });
+  else Object.keys(player.srcClips).forEach(k => { const a = player.srcClips[k]; clips[k] = { clip: pplRetarget(src, tgt, a.clip), loop: a.loop, clamp: a.clamp }; });
   const fitted = fitSeiko(root), mixer = new THREE.AnimationMixer(scene), acts = {};
   Object.keys(clips).forEach(k => { const a = mixer.clipAction(clips[k].clip); a.loop = clips[k].loop; a.clampWhenFinished = clips[k].clamp; acts[k] = a; });
   if (player.mixer && player.mixer !== mixer) player.mixer.stopAllAction();
   player.mixer = mixer; player.clips = acts; player.action = null; player.clipName = ""; player.hq = true;
+  if (moving) MOTION.seiko(mixer);
   seikoSkin.base = null;
   adoptSeiko(fitted);
   gun.bones = undefined;
@@ -46929,6 +46943,8 @@ radioLoadMusic();
 <script>if (window.KONTO_DESKTOP) { var ah = document.getElementById('addhint'); if (ah) ah.innerHTML = '<br><b>F8</b> add your own cars and road textures, or drop the files on this window<br><b>F9</b> get the latest version of the game'; }</script>
 
 <script src="game/npc-look.js"></script>
+<script src="game/body.js"></script>
+<script src="game/motion.js"></script>
 <script src="game/engine-hook.js"></script>
 <script src="game/persist-hook.js"></script>
 <script src="game/standing-hook.js"></script>
