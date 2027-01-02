@@ -1328,6 +1328,8 @@
 <!-- the house designer: every house gets a household and a purpose, and is built to fit them (game/houses.js) -->
 <script src="game/houses.js"></script>
 <script src="game/living-traffic.js"></script>
+<!-- the expressways: their width, interchange, barriers and direction signs (game/highways.js) -->
+<script src="game/highways.js"></script>
 <!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
 <script src="game/foliage.js"></script>
 <script>window.SHOP_LIFE_ON = !/[?&]shoplife=0\b/.test(location.search);          // built shopfronts (game/shop-life.js)</script>
@@ -3994,7 +3996,7 @@ function makeWorld(seed, report) {
   planSki(world);
   planAirports(world);
   planCountry(world);
-  planAirportRoute(world);
+  HIGHWAYS.planAirport(world);        // the road out to it, and the interchange with the coastal expressway: settled before a building is placed
   planDestinations(world);
   return world;
 }
@@ -4126,6 +4128,8 @@ function planLinks(world) {
     prof[0] = start[1]; prof[n - 1] = goal[1] + 0.02;
     for (let pass = 0; pass < 4; pass++) {
       for (let i = 1; i < n; i++) { const gm = LINK.maxGrade * Math.hypot(res[i][0] - res[i - 1][0], res[i][1] - res[i - 1][1]); prof[i] = clamp(prof[i], prof[i - 1] - gm, prof[i - 1] + gm); }
+      // (the last of it, as far as the expressway's own bed goes, is level with the expressway: it ran down into the bank and came up again)
+      if (bi >= 0) for (let i = n - 2; i > 0 && Math.hypot(res[i][0] - res[n - 1][0], res[i][1] - res[n - 1][1]) < 26; i--) prof[i] = goal[1] + 0.02;
       for (let i = n - 2; i >= 0; i--) { const gm = LINK.maxGrade * Math.hypot(res[i][0] - res[i + 1][0], res[i][1] - res[i + 1][1]); prof[i] = clamp(prof[i], prof[i + 1] - gm, prof[i + 1] + gm); }
       // (both ends are fixed; when the grade limit cannot bring them together the difference is spread along the road, not left as a step at the end)
       { const d0 = start[1] - prof[0], d1 = goal[1] + 0.02 - prof[n - 1]; for (let i = 0; i < n; i++) { const t = n > 1 ? i / (n - 1) : 0; prof[i] += d0 * (1 - t) + d1 * t; } }
@@ -4356,12 +4360,14 @@ function buildLinkRoads(root) {
   if (!world.links || !world.links.length) return;
   const road = { pos: [], nrm: [], uv: [] }, verge = { pos: [], nrm: [], uv: [] }, paint = { pos: [] };
   const quad = (B, a, b, c, d, u0, u1, v0, v1) => { const q = [[a, u0, v0], [b, u1, v0], [c, u1, v1], [d, u0, v1]]; [0, 1, 2, 0, 2, 3].forEach(i => { B.pos.push(q[i][0][0], q[i][0][1], q[i][0][2]); if (B.nrm) B.nrm.push(0, 1, 0); if (B.uv) B.uv.push(q[i][1], q[i][2]); }); };
+  // (in a town's made ground the sheet of paving lies over the earth, and the road lies on that)
+  const inTown = (x, z) => world.cities.some(c => c.footprint && c.footprint(x, z) > 0.14);
   world.links.forEach(L => {
     const P = resamplePath(L.road.pts, false, 4), n = P.length, hw = L.road.halfWidth, along = [0];
     for (let i = 1; i < n; i++) along.push(along[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][2] - P[i - 1][2]));
     const dir = i => { const a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[2] - a[2], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
     // the surface follows the ground it was cut into, a hand's breadth above it; over water it is the deck the profile gives
-    const E = (i, t, up) => { const d = dir(i), x = P[i][0] - d[1] * t, z = P[i][2] + d[0] * t, g = world.sampleHeight(x, z); return [x, (g < 0.8 ? P[i][1] : Math.max(g + 0.07, Math.min(P[i][1], g + 0.07))) + (up || 0), z]; };
+    const E = (i, t, up) => { const d = dir(i), x = P[i][0] - d[1] * t, z = P[i][2] + d[0] * t, g0 = world.sampleHeight(x, z), g = g0 > 0.8 && inTown(x, z) ? Math.max(g0, world.overlayY(x, z) || g0) : g0; return [x, (g < 0.8 ? P[i][1] : g + 0.07) + (up || 0), z]; };
     for (let i = 1; i < n; i++) {
       const v0 = along[i - 1], v1 = along[i];
       quad(road, E(i - 1, -hw), E(i - 1, hw), E(i, hw), E(i, -hw), 0, hw * 2, v0, v1);
@@ -4405,7 +4411,7 @@ function buildLinkRoads(root) {
 // and pays dearly to cross open water (which is where the bridges come from).
 // It is routed through a via point at every town, so it passes them all, then
 // smoothed, given a gradient-limited profile, and cut into the ground.
-const HWY = { hw: 10, name: "Konto Coastal Expressway", maxGrade: 0.042, step: 12, ringReach: 40 };
+const HWY = { hw: 16.5, name: "Konto Coastal Expressway", maxGrade: 0.042, step: 12, ringReach: 40 };
 
 function planHighway(world) {
   const GX = GRID_X, GZ = GRID_Z, n = GX * GZ, H = world.height;
@@ -4646,6 +4652,8 @@ function planHighway(world) {
     const f = (d - cum[seg]) / Math.max(1e-6, cum[seg + 1] - cum[seg]);
     res.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
   }
+  // no bend tighter than a road this wide can take (it turned in to Shiokawa and out again on sixteen metres)
+  { const q = HIGHWAYS.ease(res, 130, step); res.length = 0; q.forEach(v => res.push(v)); total = 0; for (let i = 0; i < res.length; i++) { const b = res[(i + 1) % res.length]; total += Math.hypot(b[0] - res[i][0], b[1] - res[i][1]); } }
   // which sample each town belongs to
   const hwTowns = townAt.map(t => {
     const c = cells[t.idx], px = (c % GX) * CELL, pz = ((c / GX) | 0) * CELL;
@@ -4692,7 +4700,7 @@ function planHighway(world) {
   for (let i = 0; i < M; i++) prof[i] = Math.max(prof[i], lowD[i] ? 2.2 : 1.6);
 
   // ---- cut the road bed into the ground --------------------------------
-  const bedR = HWY.hw + 2, edgeR = HWY.hw + 46;
+  const bedR = HWY.hw + 12, edgeR = HWY.hw + 56;      // (level to the edge of the shoulder and a little over: the ground is a grid of nineteen metres)
   const bestD = new Float32Array(n).fill(1e9), bestP = new Float32Array(n), bestB = new Uint8Array(n);
   for (let s = 0; s < M; s++) {
     const px = res[s][0], pz = res[s][1];
@@ -5775,8 +5783,8 @@ function planCity(world, F, seed, report, progressBase) {
       pts.push([w[0], Math.max(g, 1) + 13, w[1]]);
     }
     const road = { name: "Konto Metropolitan Expressway", cls: "expressway",
-                   halfWidth: 10.5, loop: true, elevated: true, pts: avoidPalace(pts, true, 40, (x, z) => Math.max(world.sampleHeight(x, z), 1) + 13) };
-    L.roads.push(road); claimPath(road.pts, road.halfWidth + 1.5, true);
+                   halfWidth: 14.5, loop: true, elevated: true, pts: avoidPalace(pts, true, 40, (x, z) => Math.max(world.sampleHeight(x, z), 1) + 13) };
+    L.roads.push(road); claimPath(road.pts, 12, true);          // (what stands in the last few metres is cut back by clearRoadCorridors, so the plan of the city is as it was)
     // The ramps. A viaduct with no way onto it is scenery: ten slip roads, alternately on and off, run alongside it on the outside of
     // the ring, level with the deck for a merge, then down at about seven in a hundred to the street, with a stretch of road at the foot.
     // Their heights are set once the expressway's own are (see the viaducts in buildCity). One that would land in the sea, on the
@@ -6887,8 +6895,10 @@ function paintCity(world, city, size) {
   city.rails.forEach(line => { if (!line.elevated) strokePath(line, C.ballast, line.halfWidth * 2); });
   city.roads.forEach(road => {
     if (road.elevated) return;
-    strokePath(road, C.footway, road.halfWidth * 2 + 9);
-    strokePath(road, C.asphalt, road.halfWidth * 2);
+    // (a country road has a surface of its own, laid on the earth: outside the town's made ground this sheet hung over it, with a smear of grey where the road was)
+    let runs = [road];
+    if (road.link) { runs = []; let r = null; road.pts.forEach(q => { if (city.footprint(q[0], q[2]) > 0.14) { if (!r) runs.push(r = { pts: [] }); r.pts.push(q); } else r = null; }); runs = runs.filter(r => r.pts.length > 1); }
+    for (const r of runs) { strokePath(r, C.footway, road.halfWidth * 2 + 9); strokePath(r, C.asphalt, road.halfWidth * 2); }
   });
 
   // The scramble crossing: four crossings and two diagonals, and the wide
@@ -7860,7 +7870,7 @@ function highwaySurface(asphalt) {
   if(asphalt){roadMarkings(m);const marks=m.onBeforeCompile;m.onBeforeCompile=(sh,r)=>{marks(sh,r);sh.vertexShader=sh.vertexShader.replace('vRoadUV = uv; vRoadAux = aRoad;',`vRoadUV = uv; vRoadAux = aRoad;
 #ifdef USE_INSTANCING
   float halfW=length(instanceMatrix[0].xyz)*.5;
-  vRoadUV=vec2((position.x+.5)*halfW*2.0,(position.z+.5)*length(instanceMatrix[2].xyz));vRoadAux=vec2(halfW,1.0);
+  vRoadUV=vec2((position.x+.5)*halfW*2.0,(position.z+.5)*length(instanceMatrix[2].xyz));vRoadAux=vec2(halfW,halfW>13.9?2.0:halfW<5.2?6.0:1.0);
 #endif`);};}
   else if(window.SalaryRealism)SalaryRealism.facade(m,'deck',{cell:[4,4]});return m;
 }
@@ -8121,7 +8131,8 @@ function roadCorridors(w) {
   // and the expressway, which runs past the edge of more than one town
   if (w.highway) { const P = w.highway.pts; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[2] - a[2]) / 3)); for (let k = 0; k < n; k++) { const t = k / n, y = a[1] + (b[1] - a[1]) * t, x = a[0] + (b[0] - a[0]) * t, z = a[2] + (b[2] - a[2]) * t; add(x, z, w.highway.hw + 2, w.highway.bridge[i] ? y : null, w.highway); } } }
   // and the airport expressway, which is planned with the map and built with the airport
-  if (w.airRoute) { const P = w.airRoute.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let k = 0; k <= n; k++) add(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w.airRoute.hw + 1.5, null, w.airRoute); } }
+  if (w.airRoute) { const P = w.airRoute.pts; for (let i = 1; i < P.length; i++) { const a = P[i - 1], b = P[i], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 3)); for (let k = 0; k <= n; k++) add(a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n, w.airRoute.hw + 1.5, null, w.airRoute); }
+    w.airRoute.ramps.forEach(R => { for (let i = 1; i < R.pts.length; i++) { const a = R.pts[i - 1], b = R.pts[i]; for (let k = 0; k <= 2; k++) add(a[0] + (b[0] - a[0]) * k / 2, a[2] + (b[2] - a[2]) * k / 2, R.halfWidth + 1.5, null, R); } }); }
   return { cell: cell, grid: grid, maxR: maxR };
 }
 // Cut one building back until it is clear of every road. Returns how many cuts it took, or -1 when there is nothing left worth keeping.
@@ -10632,6 +10643,7 @@ function buildScene(w) {
           const hw = path.halfWidth + 0.3;
           world.bridges.push({ ax: a[0], az: a[2], ux: ux, uz: uz, len: len, hw: hw, ya: a[1] + 0.04, yb: b[1] + 0.04,
                                x0: Math.min(a[0], b[0]) - hw, x1: Math.max(a[0], b[0]) + hw, z0: Math.min(a[2], b[2]) - hw, z1: Math.max(a[2], b[2]) + hw, elevated: true });
+          if (HIGHWAYS.isWide(path.halfWidth)) { boxes.push({ c: mid, size: [0.9, len * 1.02], yaw: ya, pitch: pitch, y: deckY, h: 0.34, deck: true, style: "deck" }); boxes.push({ c: mid, size: [0.3, len * 1.02], yaw: ya, pitch: pitch, y: deckY, h: 0.95, deck: true, style: "deck" }); }
           // the parapets, a metre of concrete either side (none on a ramp's side where it runs beside the expressway, nor on the
           // expressway's where a ramp leaves it)
           if (high) [-1, 1].forEach(sd => {
@@ -10646,7 +10658,7 @@ function buildScene(w) {
         since = 0;
         const groundY = world.sampleHeight(mid[0], mid[1]);
         // a pier is a column: solid from the street up to the underside of the deck, and nothing above it
-        boxes.push({ c: mid, size: [path.halfWidth * 0.55, path.halfWidth * 0.55], yaw: ya, y: groundY, h: Math.max(2, deckY - 1.4 - groundY), deck: true, style: "deck", pier: true, pierOn: path, pierSeg: s2 });
+        boxes.push({ c: mid, size: ramp ? [path.halfWidth * 0.55, path.halfWidth * 0.55] : [5.8, 5.8], yaw: ya, y: groundY, h: Math.max(2, deckY - 1.4 - groundY), deck: true, style: "deck", pier: true, pierOn: path, pierSeg: s2 });
       }
     });
 
@@ -10826,6 +10838,7 @@ function buildScene(w) {
   buildShopLivery(root);
   buildMallSigns(root);
   buildAirports(root);
+  HIGHWAYS.lay(w);
   buildSafeSigns(root);
   findHome(w);
   placeHospitals(w);
@@ -12250,11 +12263,19 @@ function buildStreetLights(root, w) {
     }
   };
   w.cities.forEach(city => city.roads.forEach(road => {
-    if (!road.pts || road.pts.length < 2 || road.elevated || road.dead) return;
+    if (!road.pts || road.pts.length < 2 || road.elevated || road.dead || road.airport) return;
     const hw = road.halfWidth || 8, big = hw >= 12;
     walk(road.pts, big ? 34 : 28, hw + 1.6, big, false);
   }));
-  if (w.highway && w.highway.pts) walk(w.highway.pts, 55, (w.highway.hw || 10) + 2.4, true, false);
+  if (w.highway && w.highway.pts) walk(w.highway.pts, 55, w.highway.hw + 1.7, true, true);
+  if (HIGHWAYS.air) walk(HIGHWAYS.air.pts, 55, HIGHWAYS.air.hw + 1.7, true, true);
+  // on the bridges and viaducts there is no verge: two heads back to back on one post in the median
+  HIGHWAYS.lamps.forEach(q => [1, -1].forEach(sd => {
+    const c = cellFor(q[0], q[2]), K = LAMP_KIND[1], dx = q[3] * sd, dz = q[4] * sd, R = POOL_R * 1.15, qx = q[0] + dx * K.z, qz = q[2] + dz * K.z;
+    c.at[1].push([q[0], q[1], q[2], Math.atan2(dx, dz)]); c.miny = Math.min(c.miny, q[1]); c.maxy = Math.max(c.maxy, q[1] + K.H); lampLook.list.push([qx, q[1] + K.H - 0.10, qz]);
+    [[-1, -1, 0, 0], [1, 1, 1, 1], [1, -1, 1, 0], [-1, -1, 0, 0], [-1, 1, 0, 1], [1, 1, 1, 1]].forEach(v => { c.pool.pos.push(qx + v[0] * R, q[1] - 0.25, qz + v[1] * R); c.pool.col.push(0.62, 0.50, 0.28); c.pool.uv.push(v[2], v[3]); });
+    c.n++; c.minx = Math.min(c.minx, q[0]); c.maxx = Math.max(c.maxx, q[0]); c.minz = Math.min(c.minz, q[2]); c.maxz = Math.max(c.maxz, q[2]);
+  }));
 
   // static meshes, one set a square
   if (!lampLook.head) {
@@ -13526,7 +13547,7 @@ function vegBuild(root) {
   });
   if (world.highway) {
     const P = world.highway.pts;
-    for (let i = 0; i < P.length; i++) vegDisc(P[i][0], P[i][2], world.highway.hw + 7);
+    for (let i = 0; i < P.length; i++) vegDisc(P[i][0], P[i][2], world.highway.hw + 8);
   }
   // the villages' fields, stream and gardens are farmland, not forest
   world.cities.forEach(city => { const V = city.village; if (!V) return; V.paddies.forEach(p => vegDisc(p.x, p.z, Math.max(p.w, p.d) * 0.62)); V.stream.forEach(q => vegDisc(q[0], q[1], 7)); V.gardens.forEach(gd => vegDisc(gd.x, gd.z, 8)); });
@@ -14511,6 +14532,7 @@ function tick(dt) {
   }
   if (drive.car) {
     updateTolls(dt);
+    HIGHWAYS.tick();
     updateDrive(dt);
     updateTraffic(dt, drive.car.pos);
     pedsTick(dt);
@@ -15804,6 +15826,8 @@ function planStreets(w, city, boxes) {
   const shopGrid = new Map();
   w.cities.forEach(cc => { if (cc === city) return; cc.plots.forEach(p => { if (!p.shopRef) return; const r = Math.hypot(p.size[0], p.size[1]) * 0.5; for (let gx = Math.floor((p.centre[0] - r) / BC); gx <= Math.floor((p.centre[0] + r) / BC); gx++) for (let gz = Math.floor((p.centre[1] - r) / BC); gz <= Math.floor((p.centre[1] + r) / BC); gz++) { const k = gx + "," + gz; if (!shopGrid.has(k)) shopGrid.set(k, []); shopGrid.get(k).push(p); } }); });
   const foreignShop = (x, z, m) => { for (const p of shopGrid.get(Math.floor(x / BC) + "," + Math.floor(z / BC)) || []) { const l = toRectLocal(x, z, p.centre[0], p.centre[1], p.yaw); if (Math.abs(l[0]) < p.size[0] * 0.5 + m && Math.abs(l[1]) < p.size[1] * 0.5 + m) return true; } return false; };
+  // (and the same for this town's own, where a block built to one ward's grid reaches over a street of the next)
+  const ownShops = city.plots.filter(p => p.shopRef), ownShop = (x, z, m) => ownShops.some(p => { if (Math.abs(p.centre[0] - x) > 60 || Math.abs(p.centre[1] - z) > 60) return false; const l = toRectLocal(x, z, p.centre[0], p.centre[1], p.yaw); return Math.abs(l[0]) < p.size[0] * 0.5 + m && Math.abs(l[1]) < p.size[1] * 0.5 + m; });
   const onConcourse = (x, z, m) => (city._concourses || []).some(bx => { const l = toRectLocal(x, z, bx.c[0], bx.c[1], bx.yaw); return Math.abs(l[0]) < bx.size[0] * 0.5 + m && Math.abs(l[1]) < bx.size[1] * 0.5 + m; });
   const plotGrid = new Map();
   city.plots.forEach(p => { const r = Math.hypot(p.size[0], p.size[1]) * 0.5; for (let gx = Math.floor((p.centre[0] - r) / BC); gx <= Math.floor((p.centre[0] + r) / BC); gx++) for (let gz = Math.floor((p.centre[1] - r) / BC); gz <= Math.floor((p.centre[1] + r) / BC); gz++) { const k = gx + "," + gz; if (!plotGrid.has(k)) plotGrid.set(k, []); plotGrid.get(k).push(p); } });
@@ -15830,7 +15854,7 @@ function planStreets(w, city, boxes) {
         const bounds = [-reach, reach]; wins.forEach(wn => { if (wn[0] > -reach && wn[0] < reach) bounds.push(wn[0]); if (wn[1] > -reach && wn[1] < reach) bounds.push(wn[1]); });
         bounds.sort((p, q) => p - q);
         const pt = t => axis === 0 ? fromRectLocal(k * wd.sx, t, wd.centre[0], wd.centre[1], wd.yaw) : fromRectLocal(t, k * wd.sz, wd.centre[0], wd.centre[1], wd.yaw);
-        const live = (x, z) => { if (!paved(x, z)) { why.paved++; return false; } if (w.sampleHeight(x, z) <= 0.3) { why.low++; return false; } if (city.footprint(x, z) <= 0.22) { why.fp++; return false; } if (!inPoly(poly, x, z)) { why.poly++; return false; } if (nearArt(x, z)) { why.art++; return false; } if (insideBuilding(x, z, hw * 0.8)) { why.built = (why.built || 0) + 1; return false; } if (inMoat(x, z)) { why.palace = (why.palace || 0) + 1; return false; } if (onConcourse(x, z, hw) || foreignShop(x, z, hw)) { why.station = (why.station || 0) + 1; return false; } why.ok++; return true; };
+        const live = (x, z) => { if (!paved(x, z)) { why.paved++; return false; } if (w.sampleHeight(x, z) <= 0.3) { why.low++; return false; } if (city.footprint(x, z) <= 0.22) { why.fp++; return false; } if (!inPoly(poly, x, z)) { why.poly++; return false; } if (nearArt(x, z)) { why.art++; return false; } if (ownShop(x, z, hw * 0.6)) return false; if (insideBuilding(x, z, hw * 0.8)) { why.built = (why.built || 0) + 1; return false; } if (inMoat(x, z)) { why.palace = (why.palace || 0) + 1; return false; } if (onConcourse(x, z, hw) || foreignShop(x, z, hw)) { why.station = (why.station || 0) + 1; return false; } why.ok++; return true; };
         const runs = []; let cur = null;
         for (let bi = 0; bi + 1 < bounds.length; bi++) {
           const ta = bounds[bi], tb = bounds[bi + 1]; if (tb - ta < 0.05) continue;
@@ -16002,6 +16026,7 @@ function conformRibbon(pts, loop, t0, t1, ground, lift, opts) {
 // 0.3 m out, the edge line 0.55 m in from the kerb, as many 3.25 m lanes as fit between and the space shared equally). Traffic drives on
 // these centres, so a car is always between its two lines and never on one.
 function roadLaneCentres(hw) {
+  if (HIGHWAYS.isWide(hw)) return HIGHWAYS.X(hw).centres;
   const edgeX = hw - 0.55, n = Math.max(1, Math.floor((edgeX - 0.3) / 3.25 + 0.2)), lw = (edgeX - 0.3) / n, out = [];
   for (let k = 0; k < n; k++) out.push(0.3 + (k + 0.5) * lw);
   return out;
@@ -16021,13 +16046,24 @@ function roadMarkings(m) {
         "#include <map_fragment>",
         "  if (vRoadAux.y > 0.5) {",
         "    float hw = vRoadAux.x, x = vRoadUV.x - hw, ax = abs(x), v = vRoadUV.y;",
-        "    float soft = 0.012 + 0.6 * fwidth(x);",
-        "    float line = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - 0.2));",              // the double yellow centre line
-        "    float edgeX = hw - 0.55;",
-        "    float edge = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - edgeX));",
-        "    float n = max(1.0, floor((edgeX - 0.3) / 3.25 + 0.2));",                                  // lanes each way
-        "    float lw = (edgeX - 0.3) / n, k = floor((ax - 0.3) / lw + 0.5), dl = abs(ax - 0.3 - k * lw);",
-        "    float lane = (k >= 1.0 && k <= n - 1.0) ? (1.0 - smoothstep(0.065 - soft, 0.065 + soft, dl)) * step(fract(v / 10.0 + x * 0.0), 0.5) : 0.0;",
+        "    float soft = 0.012 + 0.6 * fwidth(x), line = 0.0, edge, lane;",
+        "    if (vRoadAux.y > 5.5) {",                                                                   // a slip road: an edge line down each side
+        "      edge = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - hw + 0.75)); lane = 0.0;",
+        "    } else if (vRoadAux.y > 1.5) {",                                                            // an expressway (HIGHWAYS.X): all white, eight metres on and twelve off
+        "      float a = " + HIGHWAYS.XGLSL.a + ", b = " + HIGHWAYS.XGLSL.b + ", lw = (b - a) / 3.0, f = floor(vRoadAux.y - 1.5);",
+        "      bool slip = x > 0.0 ? (f == 1.0 || f == 3.0) : (f == 2.0 || f == 3.0);",                 // beside a way off the shoulder is a lane, and its line is broken
+        "      float ow = slip ? 0.16 : 0.1, k = floor((ax - a) / lw + 0.5), dl = abs(ax - a - k * lw);",
+        "      edge = max(1.0 - smoothstep(0.1 - soft, 0.1 + soft, abs(ax - a)), (1.0 - smoothstep(ow - soft, ow + soft, abs(ax - b))) * (slip ? step(fract(v / 6.0), 0.5) : 1.0));",
+        "      if (slip) edge = max(edge, 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - hw + 0.45)));",
+        "      lane = (k >= 1.0 && k <= 2.0) ? (1.0 - smoothstep(0.075 - soft, 0.075 + soft, dl)) * step(fract(v / 20.0), 0.4) : 0.0;",
+        "    } else {",
+        "      line = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - 0.2));",              // the double yellow centre line
+        "      float edgeX = hw - 0.55;",
+        "      edge = 1.0 - smoothstep(0.075 - soft, 0.075 + soft, abs(ax - edgeX));",
+        "      float n = max(1.0, floor((edgeX - 0.3) / 3.25 + 0.2));",                                  // lanes each way
+        "      float lw = (edgeX - 0.3) / n, k = floor((ax - 0.3) / lw + 0.5), dl = abs(ax - 0.3 - k * lw);",
+        "      lane = (k >= 1.0 && k <= n - 1.0) ? (1.0 - smoothstep(0.065 - soft, 0.065 + soft, dl)) * step(fract(v / 10.0 + x * 0.0), 0.5) : 0.0;",
+        "    }",
         "    float wear = 0.78 + 0.22 * texture2D(map, vUv * 3.7).g;",
         "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.80, 0.50, 0.03) * wear, line * 0.92);",
         "    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.78, 0.76) * wear, max(edge, lane) * 0.92);",
@@ -16036,7 +16072,7 @@ function roadMarkings(m) {
       .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.55, rmPaint);");
   };
   const key = m.customProgramCacheKey ? m.customProgramCacheKey() : "";
-  m.customProgramCacheKey = () => key + "-jpmarks";
+  m.customProgramCacheKey = () => key + "-jpmarks2";
   if (m.extensions) m.extensions.derivatives = true;
 }
 // The marks that are not lines: 止まれ and its stop line where a minor street meets a junction, the painted speed limit on the arterials, and
@@ -22548,7 +22584,7 @@ function drawBrandMark(ctx, brand, r) {
 const routeNet = { nodes: null, adj: null, grid: null };
 function routeBuild() {
   if (routeNet.nodes) return;
-  const nodes = [], adj = [], cell = 28, grid = new Map();
+  const nodes = [], adj = [], cell = 28, grid = new Map(), air = new Set();
   const key = (i, j) => i + "," + j;
   const add = (x, z) => {
     const id = nodes.length; nodes.push([x, z]); adj.push([]);
@@ -22561,7 +22597,7 @@ function routeBuild() {
   };
   world.cities.forEach(city => {
     city.roads.forEach(road => {
-      if (road.cls === "expressway" || road.elevated || !road.pts) return;
+      if ((road.cls === "expressway" && !road.airport) || road.elevated || !road.pts) return;
       let prev = -1, first = nodes.length;
       for (let i = 0; i < road.pts.length; i++) {
         const q = road.pts[i];
@@ -22572,6 +22608,8 @@ function routeBuild() {
         prev = id;
       }
       if (road.loop && road.pts.length > 2) link(prev, first);
+      // the airport road passes over others without touching them: it is joined at its ends and by its slip roads
+      if (road.airport) for (let id = first + 8; id < nodes.length - 8; id++) air.add(id);
     });
   });
   // the local streets, as laid: so a route can run down the street a shop is on and not stop at the nearest avenue
@@ -22606,12 +22644,13 @@ function routeBuild() {
     });
   }
   // where two roads pass within a few metres of each other they meet
+  const slip = new Set(); HIGHWAYS.ramps.forEach(R => R.pts.slice(0, 3).concat(R.pts.slice(-3)).forEach(p => { const l = grid.get(key(Math.floor(p[0] / cell), Math.floor(p[2] / cell))); (l || []).forEach(id => { if (!air.has(id) && Math.hypot(nodes[id][0] - p[0], nodes[id][1] - p[2]) < 0.5) slip.add(id); }); }));
   for (let a = 0; a < nodes.length; a++) {
     const ci = Math.floor(nodes[a][0] / cell), cj = Math.floor(nodes[a][1] / cell);
     for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
       const l = grid.get(key(ci + di, cj + dj)); if (!l) continue;
       for (const b of l) {
-        if (b <= a) continue;
+        if (b <= a || ((air.has(a) || air.has(b)) && !slip.has(a) && !slip.has(b))) continue;
         if (Math.hypot(nodes[a][0] - nodes[b][0], nodes[a][1] - nodes[b][1]) < 14 && !adj[a].some(e => e[0] === b)) link(a, b);
       }
     }
@@ -25906,164 +25945,19 @@ function appWallet(g, W, H) {
 }
 
 // ---- the coastal expressway, and its tolls
-// world.highway is the line (see planHighway); this is the road. A carriageway
-// ribbon with the lanes painted on it, a median barrier, guard rails, bridge
-// piers where it leaves the ground, and lamps down the middle.
-let hwyTex = null;
-function highwayTexture() {
-  if (hwyTex) return hwyTex;
-  const cv = document.createElement("canvas"); cv.width = 256; cv.height = 256;
-  const g = cv.getContext("2d");
-  g.fillStyle = "#3b3e43"; g.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2600; i++) {
-    const v = 52 + ((i * 7919) % 26);
-    g.fillStyle = "rgba(" + v + "," + v + "," + (v + 3) + ",0.55)";
-    g.fillRect((i * 97) % 256, (i * 61) % 256, 2, 2);
-  }
-  const m = 256 / 20;                 // pixels per metre across the road
-  const X = metre => metre * m;
-  // the median strip is concrete
-  g.fillStyle = "#8d9094"; g.fillRect(X(9), 0, X(2), 256);
-  g.fillStyle = "#e8e8e2";
-  const line = (at, w) => g.fillRect(X(at) - w * m / 2, 0, w * m, 256);
-  line(2.5, 0.2); line(17.5, 0.2); line(9.05, 0.18); line(10.95, 0.18);
-  // lane dividers: 8 m of paint and 12 m of gap
-  [5.75, 14.25].forEach(at => g.fillRect(X(at) - 0.1 * m, 0, 0.2 * m, 8 * m));
-  hwyTex = new THREE.CanvasTexture(cv);
-  hwyTex.wrapS = hwyTex.wrapT = THREE.RepeatWrapping;
-  hwyTex.encoding = THREE.sRGBEncoding;
-  hwyTex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
-  return hwyTex;
-}
-
+// world.highway is the line (see planHighway).
 const hwyMeshes = { group: null };
-function buildHighwayMesh(root) {
-  const hw = world.highway;
-  if (!hw) return;
-  const P = hw.pts, M = P.length, HW = hw.hw;
-  const grp = new THREE.Group(); grp.name = "expressway";
-  hwyMeshes.group = grp;
-  const tanAt = i => {
-    const a = P[(i - 1 + M) % M], b = P[(i + 1) % M];
-    const dx = b[0] - a[0], dz = b[2] - a[2], L = Math.hypot(dx, dz) || 1;
-    return [dx / L, dz / L];
-  };
-  // chunk the ribbon so the far parts can be culled
-  const CH = 90, dist = [0];
-  for (let i = 1; i <= M; i++) dist.push(dist[i - 1] + Math.hypot(P[i % M][0] - P[i - 1][0], P[i % M][2] - P[i - 1][2]));
-  const matRoad = new THREE.MeshLambertMaterial({ map: highwayTexture() });
-  const matConc = surfaceDetail(pbrMat("concrete", 0xa8aaa8, { side: THREE.DoubleSide }), "concrete", 4, 1);
-  const matRail = surfaceDetail(pbrMat("metal", 0xc6c9c9, { side: THREE.DoubleSide }), "concrete", 2.5, 0.5);
-  for (let c0 = 0; c0 < M; c0 += CH) {
-    const c1 = Math.min(M, c0 + CH);
-    const road = { p: [], uv: [], ix: [] }, conc = { p: [], uv: [], ix: [] }, rail = { p: [], uv: [], ix: [] };
-    // a strip between two lateral offsets (and heights), over the chunk
-    const strip = (B, offA, yA, offB, yB, vScale, skip) => {
-      const base = B.p.length / 3;
-      for (let i = c0; i <= c1; i++) {
-        const q = P[i % M], t = tanAt(i % M), nx = -t[1], nz = t[0];
-        B.p.push(q[0] + nx * offA, q[1] + yA, q[2] + nz * offA, q[0] + nx * offB, q[1] + yB, q[2] + nz * offB);
-        const v = dist[i] / (vScale || 20);
-        B.uv.push(0, v, 1, v);
-      }
-      for (let i = 0; i < c1 - c0; i++) {
-        if (skip && skip(c0 + i)) continue;
-        const a = base + i * 2;
-        B.ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-      }
-    };
-    // a gap in the barriers wherever a country road comes in, so it is a junction and not a wall
-    const J = hw.junctions || [], gapAt = (i, sd, r) => J.some(j => (sd === 0 || j.side === sd) && Math.min(Math.abs(i - j.i), M - Math.abs(i - j.i)) <= r);
-    strip(road, -HW, 0.05, HW, 0.05, 20);
-    // median: a low concrete barrier
-    const midGap = i => gapAt(i, 0, 2);
-    strip(conc, -1.0, 0.9, 1.0, 0.9, 0, midGap);
-    strip(conc, -1.0, 0.05, -1.0, 0.9, 0, midGap); strip(conc, 1.0, 0.05, 1.0, 0.9, 0, midGap);
-    // guard rails on both edges: a wall from below the road up to knee height
-    [-1, 1].forEach(sd => { const g = i => gapAt(i, sd, 1); strip(rail, sd * (HW - 0.2), -0.5, sd * (HW - 0.2), 0.85, 0, g); strip(rail, sd * (HW - 0.2), 0.85, sd * (HW + 0.05), 0.85, 0, g); });
-    // bridges: a deck slab under the road, down both sides and across the bottom
-    const bridged = [];
-    for (let i = c0; i <= c1; i++) bridged.push(hw.bridge[i % M]);
-    if (bridged.some(Boolean)) {
-      const sub = (B, offA, yA, offB, yB) => {
-        const base = B.p.length / 3; let n = 0;
-        for (let i = c0; i <= c1; i++) {
-          const q = P[i % M], t = tanAt(i % M), nx = -t[1], nz = t[0];
-          B.p.push(q[0] + nx * offA, q[1] + yA, q[2] + nz * offA, q[0] + nx * offB, q[1] + yB, q[2] + nz * offB);
-          B.uv.push(0, 0, 1, 0); n++;
-        }
-        for (let i = 0; i < c1 - c0; i++) {
-          if (!(bridged[i] && bridged[i + 1])) continue;
-          const a = base + i * 2;
-          B.ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
-        }
-      };
-      sub(conc, -HW, -1.5, HW, -1.5);
-      sub(conc, -HW, -1.5, -HW, 0.05); sub(conc, HW, -1.5, HW, 0.05);
-    }
-    [[road, matRoad, true], [conc, matConc, false], [rail, matRail, false]].forEach(([B, mat, recv]) => {
-      if (!B.ix.length) return;
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute("position", new THREE.Float32BufferAttribute(B.p, 3));
-      geo.setAttribute("uv", new THREE.Float32BufferAttribute(B.uv, 2));
-      geo.setIndex(B.ix);
-      geo.computeVertexNormals();
-      const m = new THREE.Mesh(geo, mat);
-      m.receiveShadow = recv; m.castShadow = false;
-      grp.add(m);
-    });
-  }
-  // piers under every bridge, two to a stand, and lamps down the median
-  const piers = [], lamps = [];
-  for (let i = 0; i < M; i += 3) {
-    if (!hw.bridge[i]) continue;
-    const q = P[i], t = tanAt(i), nx = -t[1], nz = t[0];
-    const ground = world.sampleHeight(q[0], q[2]);
-    const top = q[1] - 1.5, h = top - ground;
-    if (h < 1.2) continue;
-    [-1, 1].forEach(sd => piers.push({ x: q[0] + nx * sd * 4.2, z: q[2] + nz * sd * 4.2, y: ground, h: h, yaw: Math.atan2(t[0], t[1]) }));
-  }
-  for (let i = 4; i < M; i += 7) {
-    const q = P[i], t = tanAt(i);
-    lamps.push({ x: q[0], y: q[1], z: q[2], nx: -t[1], nz: t[0], yaw: Math.atan2(t[0], t[1]) });
-  }
-  const dummy = new THREE.Object3D();
-  if (piers.length) {
-    const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMat("plastic", 0xb4b6b3), piers.length);
-    piers.forEach((p, k) => {
-      dummy.position.set(p.x, p.y + p.h / 2, p.z); dummy.rotation.set(0, p.yaw, 0); dummy.scale.set(2.2, p.h, 2.6); dummy.updateMatrix();
-      im.setMatrixAt(k, dummy.matrix);
-    });
-    im.frustumCulled = false; grp.add(im);
-  }
-  if (lamps.length) {
-    const pole = new THREE.InstancedMesh(new THREE.BoxGeometry(0.3, 9, 0.3), pbrMat("metal", 0x5b6066), lamps.length);
-    const headMat = new THREE.MeshLambertMaterial({ color: 0xf0ece0, emissive: new THREE.Color(1, 0.82, 0.55), emissiveIntensity: 0 });
-    nightMats.push({ m: headMat, gain: 2.2 });
-    const heads = new THREE.InstancedMesh(new THREE.BoxGeometry(2.6, 0.25, 0.7), headMat, lamps.length * 2);
-    lamps.forEach((l, k) => {
-      dummy.position.set(l.x, l.y + 4.5, l.z); dummy.rotation.set(0, l.yaw, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-      pole.setMatrixAt(k, dummy.matrix);
-      [-1, 1].forEach((sd, j) => {
-        dummy.position.set(l.x + l.nx * sd * 1.9, l.y + 8.7, l.z + l.nz * sd * 1.9); dummy.rotation.set(0, l.yaw + Math.PI / 2, 0); dummy.updateMatrix();
-        heads.setMatrixAt(k * 2 + j, dummy.matrix);
-      });
-    });
-    pole.frustumCulled = false; heads.frustumCulled = false;
-    grp.add(pole); grp.add(heads);
-  }
-  root.add(grp);
-}
+function buildHighwayMesh(root) { HIGHWAYS.build(root); }      // game/highways.js: the surface, barriers, bridges and signs
 
 // ---- the toll plazas
 // Six of them, on the straight dry stretches nearest the big towns. Each is a
-// gantry across the whole carriageway, four lanes through it: the two inner
-// ones are ETC (no stopping, if the NH Tolls card is switched on), the two
-// outer ones are cash booths. A car that is not entitled to the fast lane is
+// gantry across the whole carriageway, three lanes each way through it: the two
+// inner ones are ETC (no stopping, if the NH Tolls card is switched on), the
+// outer one is a cash booth. A car that is not entitled to the fast lane is
 // slowed and stopped by the barrier either way.
 const TOLL_PRICES = [500, 300, 400, 200, 300, 400];
 const tolls = { list: [], root: null };
-const TOLL_LANES = [{ x: -5.875, kind: "cash" }, { x: -2.625, kind: "etc" }, { x: 2.625, kind: "etc" }, { x: 5.875, kind: "cash" }];
+const TOLL_LANES = [-1, 1].reduce((l, sd) => l.concat(HIGHWAYS.X(HWY.hw).centres.map((c, k) => ({ x: sd * c, kind: k === 2 ? "cash" : "etc" }))), []).sort((a, b) => a.x - b.x);      // three each way: the two fast ones ETC
 function tollSign(w, h, bg, fg, l1, l2) {
   const cv = document.createElement("canvas"); cv.width = 512; cv.height = Math.round(512 * h / w);
   const g = cv.getContext("2d");
@@ -26071,7 +25965,7 @@ function tollSign(w, h, bg, fg, l1, l2) {
   g.strokeStyle = fg; g.lineWidth = 7; g.strokeRect(8, 8, cv.width - 16, cv.height - 16);
   g.fillStyle = fg; g.textAlign = "center"; g.textBaseline = "middle";
   g.font = "800 " + Math.round(cv.height * (l2 ? 0.40 : 0.55)) + "px " + JP; g.fillText(l1, cv.width / 2, cv.height * (l2 ? 0.34 : 0.52));
-  if (l2) { g.font = "700 " + Math.round(cv.height * 0.30) + "px " + UI; g.fillText(l2, cv.width / 2, cv.height * 0.72); }
+  if (l2) { g.font = "700 " + Math.round(cv.height * 0.30) + "px " + UI; g.fillText(l2, cv.width / 2, cv.height * 0.72, cv.width - 48); }
   const tex = new THREE.CanvasTexture(cv); tex.encoding = THREE.sRGBEncoding; tex.anisotropy = 4;
   return new THREE.MeshBasicMaterial({ map: tex });
 }
@@ -26099,6 +25993,8 @@ function buildTolls(root) {
   // slide each to the nearest straight, dry, level run
   const flat = i => {
     for (let k = -14; k <= 14; k++) { if (hw.bridge[(i + k + M) % M]) return 1e9; }
+    if (hw.jct !== undefined && cdist(hw.jct, i) < 60) return 1e9;
+    if ((hw.junctions || []).some(j => cdist(j.i, i) < 10)) return 1e6;
     const a = P[(i - 14 + M) % M], b = P[i], c = P[(i + 14) % M];
     const t1 = Math.atan2(b[0] - a[0], b[2] - a[2]), t2 = Math.atan2(c[0] - b[0], c[2] - b[2]);
     let dt = Math.abs(t2 - t1); if (dt > Math.PI) dt = Math.PI * 2 - dt;
@@ -26128,28 +26024,29 @@ function buildTolls(root) {
     if (!near) world.cities.forEach(ct => { if (!ct.centre) return; const d = Math.hypot(ct.centre[0] - q[0], ct.centre[1] - q[2]); if (d < nd) { nd = d; near = ct.name; } });
     const name = (near || "Coast") + " Toll";
     // posts and the beam
-    [-11, 11].forEach(x => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.6, 0.9), dark); m.position.set(x, 3.8, 0); m.castShadow = true; gr.add(m); });
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(23, 1.0, 1.1), dark); beam.position.set(0, 7.1, 0); beam.castShadow = true; gr.add(beam);
+    [-17.6, 17.6].forEach(x => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 7.6, 0.9), dark); m.position.set(x, 3.8, 0); m.castShadow = true; gr.add(m); });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(36.1, 1.0, 1.1), dark); beam.position.set(0, 7.1, 0); beam.castShadow = true; gr.add(beam);
     // signs, facing both ways
     const cash = tollSign(3.0, 1.6, "#1b4f9c", "#ffffff", "一般", "CASH ¥" + price);
     const mid = tollSign(5.0, 1.8, "#0b5a3a", "#ffffff", "料金所", name.toUpperCase() + " ¥" + price);
     const panel = (x, w, h, mat, y) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.2), [dark, dark, dark, dark, mat, mat]); m.position.set(x, y, 0); gr.add(m); };
     TOLL_LANES.forEach(l => panel(l.x, 3.0, 1.6, l.kind === "etc" ? etcSign : cash, 5.7));
-    panel(0, 3.6, 1.8, mid, 5.7);
+    panel(0, 5.0, 1.8, mid, 8.6);
     // islands, with a booth on the two between the lanes and the outside
-    const isle = x => { const m = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.3, 16), white); m.position.set(x, 0.2, 0); m.receiveShadow = true; gr.add(m); };
-    [-7.7, -4.25, 4.25, 7.7].forEach(x => {
+    const isle = x => { const m = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.3, 18), white); m.position.set(x, 0.2, 0); m.receiveShadow = true; gr.add(m); };
+    const TX = HIGHWAYS.X(hw.hw), cuts = [TX.in + TX.lw, TX.in + TX.lw * 2, TX.out + 0.25];      // on the lane lines, and outside the last lane
+    cuts.map(x => -x).concat(cuts).forEach(x => {
       isle(x);
-      const booth = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.5, 3.2), glass); booth.position.set(x, 1.55, 0.5); booth.castShadow = true; gr.add(booth);
-      const bp = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.25, 3.8), roof); bp.position.set(x, 2.95, 0.5); gr.add(bp);
+      const booth = new THREE.Mesh(new THREE.BoxGeometry(0.78, 2.5, 3.2), glass); booth.position.set(x, 1.55, 0.5); booth.castShadow = true; gr.add(booth);
+      const bp = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.25, 3.8), roof); bp.position.set(x, 2.95, 0.5); gr.add(bp);
     });
     // each lane: a barrier arm that lifts, and a light
     const lanes = TOLL_LANES.map(l => {
       const dir = l.x < 0 ? -1 : 1;
       // the arm pivots at the island on the outside of an ETC lane, and at the inside island of a cash lane
-      const px = l.kind === "etc" ? dir * 1.2 : dir * 4.85;
+      const px = l.x - dir * (TX.lw / 2 - 0.45);
       const pivot = new THREE.Group(); pivot.position.set(px, 1.05, -0.8);
-      const len = 3.0;
+      const len = 2.6;
       const arm = new THREE.Mesh(new THREE.BoxGeometry(len, 0.16, 0.16), stripe); arm.position.set(dir * len / 2, 0, 0); pivot.add(arm);
       gr.add(pivot);
       const sigMat = new THREE.MeshBasicMaterial({ color: 0xff2a22 });
@@ -26161,12 +26058,16 @@ function buildTolls(root) {
   });
 }
 function tollLaneOf(t, lat) {
-  if (Math.abs(lat) > 11.5) return null;
-  return t.lanes[lat < -4.25 ? 0 : lat < 0 ? 1 : lat < 4.25 ? 2 : 3];
+  if (Math.abs(lat) > HWY.hw) return null;
+  return t.lanes.reduce((b, l) => Math.abs(l.x - lat) < Math.abs(b.x - lat) ? l : b);
 }
 function updateTolls(dt) {
   const c = drive.car;
   tolls.list.forEach(t => {
+    // everybody else has a card: the bar goes up for them as they come
+    if (LIVING.ready && camera && Math.hypot(camera.position.x - t.x, camera.position.z - t.z) < 400) LIVING.around(t.x, t.z, 30).forEach(i => {
+      const o = traffic.cars[i]; if (!o || !o.live || !o.at || Math.abs(o.at.y - t.y) > 5) return; const rx = o.at.x - t.x, rz = o.at.z - t.z, l = tollLaneOf(t, rx * t.dir[1] - rz * t.dir[0]); if (l && Math.abs(rx * t.dir[0] + rz * t.dir[1]) < 26) l.open = Math.max(l.open, 0.8);
+    });
     t.lanes.forEach(l => {
       l.open = Math.max(0, l.open - dt);
       const target = l.open > 0 ? 1.35 : 0;
@@ -38561,6 +38462,7 @@ function updateDrive(dt) {
 // seconds and is shoved down its lane a little. Parked cars do not move.
 const _pc = [], _oc = [];
 function driveCollisions(c, kind, dt) {
+  { const hit = HIGHWAYS.hold(c, kind.W * 0.5); if (hit > 2.2) { drive.shake = Math.max(drive.shake || 0, clamp(hit / 12, 0.15, 1)); carDamage(c, HIGHWAYS.n[0], HIGHWAYS.n[1], hit * 0.5); if (!(c.crashCool > 0)) { playCrash(hit); c.crashCool = 0.6; } } }
   if (c.crashCool > 0) c.crashCool -= dt;
   const R1 = carCircles(c.pos.x, c.pos.z, c.yaw, kind, _pc);
   const fx = Math.sin(c.yaw), fz = Math.cos(c.yaw);
@@ -41002,104 +40904,8 @@ function airportExtras(ap, G, ctx) {
     const dpT = wp(T.ox, ap.tzDoor), shopT = { brand: "airport", airport: true, ap: ap, term: T.n, name: ap.name + (terms.length > 1 ? " · Terminal " + T.n : ""), city: "Tōkonto", at: wp(T.ox, ctx.tz), door: [dpT[0], dpT[1]], yaw: ap.yaw * Math.PI / 180, groundY: ap.y, size: [ctx.tl_, ctx.tw_], built: true };
     ap.shops.push(shopT); shops.list.push(shopT); if (T.n === 1) ap.shop = shopT;
   });
-  if (big) buildAirportHighway(ap, G);
 }
-// ---- the expressway from the capital ------------------------------------------------------------------------------------------------------------
-// Where it goes is settled with the map, before a building is placed. (It used to be routed when everything was already standing, over the
-// ground alone, and ran straight through the houses of Tomari and two shopping centres on the edge of the capital.) The search keeps off
-// every plot of every town, the airfields and the farms; whatever little it still has to touch where it joins the avenue is cut back by
-// clearRoadCorridors, the way it is for any other road.
-function planAirportRoute(world) {
-  world.airRoute = null;
-  const ap = (world.airports || []).find(a => a.big), city = world.cities[0]; if (!ap || !city) return;
-  const hw = 12 + 2.6, start = fromRectLocal(0, ap.sz - 100 + 130, ap.cx, ap.cz, ap.yaw), inner = fromRectLocal(0, ap.sz - 100 - 70, ap.cx, ap.cz, ap.yaw);
-  let goal = null, gd = 1e12; city.roads.forEach(r => { if (r.elevated || r.halfWidth < 9 || !r.pts) return; r.pts.forEach(p => { const d = Math.hypot(p[0] - start[0], p[2] - start[1]); if (d < gd) { gd = d; goal = [p[0], p[2]]; } }); });
-  if (!goal) return;
-  const C = 35, nx = Math.ceil(WORLD_X / C), nz = Math.ceil(WORLD_Z / C), N = nx * nz, hc = new Float32Array(N), shut = new Uint8Array(N), key = (i, j) => j * nx + i;
-  for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) hc[key(i, j)] = world.sampleHeight(i * C + C / 2, j * C + C / 2);
-  const block = (x, z, w, d, yaw, v) => { const R = Math.hypot(w, d) / 2; for (let j = Math.max(0, Math.floor((z - R) / C)); j <= Math.min(nz - 1, Math.floor((z + R) / C)); j++) for (let i = Math.max(0, Math.floor((x - R) / C)); i <= Math.min(nx - 1, Math.floor((x + R) / C)); i++) { const l = toRectLocal(i * C + C / 2, j * C + C / 2, x, z, yaw); if (Math.abs(l[0]) < w / 2 && Math.abs(l[1]) < d / 2) shut[key(i, j)] = Math.max(shut[key(i, j)], v); } };
-  const pad = (hw + 12) * 2;
-  world.cities.forEach(c => (c.plots || []).forEach(p => block(p.centre[0], p.centre[1], p.size[0] + pad, p.size[1] + pad, p.yaw, 1)));
-  (world._roadKeepOut || []).forEach(k => { if (k.r) block(k.x, k.z, k.r * 2 + pad, k.r * 2 + pad, 0, 1); });
-  (world.airports || []).forEach(A => { const z0 = -A.sz - 60, z1 = A.sz - 60, q = fromRectLocal(0, (z0 + z1) / 2, A.cx, A.cz, A.yaw); block(q[0], q[1], A.sx + 120, z1 - z0, A.yaw, 2); });      // never across an airfield
-  const s0 = [Math.floor(start[0] / C), Math.floor(start[1] / C)], g0 = key(Math.floor(goal[0] / C), Math.floor(goal[1] / C)), gx = Math.floor(goal[0] / C), gz = Math.floor(goal[1] / C);
-  const gs = new Float32Array(N).fill(1e9), from = new Int32Array(N).fill(-1), hp = [];
-  const push = it => { hp.push(it); let i = hp.length - 1; while (i > 0) { const q = (i - 1) >> 1; if (hp[q][0] <= hp[i][0]) break; const t = hp[q]; hp[q] = hp[i]; hp[i] = t; i = q; } };
-  const pop = () => { const top = hp[0], last = hp.pop(); if (hp.length) { hp[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < hp.length && hp[l][0] < hp[m][0]) m = l; if (r < hp.length && hp[r][0] < hp[m][0]) m = r; if (m === i) break; const t = hp[m]; hp[m] = hp[i]; hp[i] = t; i = m; } } return top; };
-  gs[key(s0[0], s0[1])] = 0; push([0, s0[0], s0[1], 0]);
-  let found = false;
-  while (hp.length) {
-    const [, ci, cj, g1] = pop(), k0 = key(ci, cj); if (k0 === g0) { found = true; break; } if (g1 > gs[k0]) continue;
-    for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) {
-      if (!di && !dj) continue; const ni = ci + di, nj = cj + dj; if (ni < 1 || nj < 1 || ni >= nx - 1 || nj >= nz - 1) continue;
-      const k = key(ni, nj); if (shut[k] === 2) continue;
-      const d = Math.hypot(di, dj) * C, h1 = hc[k], slope = Math.abs(h1 - hc[k0]) / d;
-      const g = Math.fround(gs[k0] + d * (1 + slope * 55 + (h1 < 0.6 ? 7 : 0) + (h1 > 90 ? 6 : 0) + (shut[k] ? 120 : 0)));       // (as it is stored: compared unrounded, one cell could be taken up for ever)
-      if (g < gs[k]) { gs[k] = g; from[k] = k0; push([g + Math.hypot(ni - gx, nj - gz) * C, ni, nj, g]); }
-    }
-  }
-  if (!found) { console.warn("[Konto] no route for the airport expressway"); return; }
-  let cell = g0; const route = []; while (cell >= 0) { route.push([(cell % nx) * C + C / 2, Math.floor(cell / nx) * C + C / 2]); cell = from[cell]; }
-  route.reverse(); route[0] = [start[0], start[1]]; route.unshift([inner[0], inner[1]]); route.push(goal);
-  let pts = route.filter((q, i) => i < 2 || i > route.length - 3 || i % 2 === 0);      // (the grid's zig-zag, before the corners are rounded)
-  for (let it = 0; it < 3; it++) { const o = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const a = pts[i], b = pts[i + 1]; o.push([a[0] * 0.75 + b[0] * 0.25, a[1] * 0.75 + b[1] * 0.25], [a[0] * 0.25 + b[0] * 0.75, a[1] * 0.25 + b[1] * 0.75]); } o.push(pts[pts.length - 1]); pts = o; }
-  const res = [pts[0]]; for (let i = 1; i < pts.length; i++) { const a = res[res.length - 1], d = Math.hypot(pts[i][0] - a[0], pts[i][1] - a[1]); if (d >= 14 || i === pts.length - 1) res.push(pts[i]); }
-  world.airRoute = { ap: ap, pts: res, hw: hw };
-}
-function buildAirportHighway(ap, G) {
-  const hw = 12;
-  const sh = 2.6;
-  const route = world.airRoute; if (!route || route.ap !== ap) return;
-  const city = world.cities[0], res = route.pts;
-  const n = res.length, hh = res.map(p => world.sampleHeight(p[0], p[1])), dk = new Array(n);
-  for (let i = 0; i < n; i++) { let m = -1e9; for (let k = -3; k <= 3; k++) m = Math.max(m, hh[clamp(i + k, 0, n - 1)]); dk[i] = Math.max(m + 0.3, 3.4); }
-  // where it crosses a road or a railway it goes over it, with a long ramp either side, instead of through its traffic
-  const CR = world._corridors;
-  if (CR) for (let i = 8; i < n - 14; i++) {
-    const x = res[i][0], z = res[i][1], gx = Math.floor(x / CR.cell), gz = Math.floor(z / CR.cell); let cross = false;
-    for (let j = gz - 1; j <= gz + 1 && !cross; j++) for (let k = gx - 1; k <= gx + 1 && !cross; k++) { const l = CR.grid.get(k + "," + j); if (!l) continue; for (const e of l) if (e[3] === null && e[4] !== route && Math.hypot(e[0] - x, e[1] - z) < e[2] + hw + sh + 2) { cross = true; break; } }
-    if (cross) for (let q = Math.max(0, i - 8); q <= Math.min(n - 1, i + 8); q++) dk[q] = Math.max(dk[q], hh[q] + 6.8 * (1 - Math.abs(q - i) / 9));
-  }
-  const blur = (a, r) => a.map((_, i) => { let s = 0, c = 0; for (let k = -r; k <= r; k++) { s += a[clamp(i + k, 0, n - 1)]; c++; } return s / c; });
-  let d2 = dk; for (let it = 0; it < 5; it++) d2 = blur(d2, 4); for (let i = 0; i < n; i++) d2[i] = Math.max(d2[i], hh[i] + 0.3, 3.4); d2 = blur(d2, 2); for (let i = 0; i < n; i++) d2[i] = Math.max(d2[i], hh[i] + 0.15); d2[0] = ap.y + 0.1;
-  const road = { pos: [], nrm: [], uv: [] }, paint = { pos: [] }, bar = { pos: [], nrm: [], uv: [] }, along = [0];
-  for (let i = 1; i < n; i++) along.push(along[i - 1] + Math.hypot(res[i][0] - res[i - 1][0], res[i][1] - res[i - 1][1]));
-  const dir = i => { const a = res[Math.max(0, i - 1)], b = res[Math.min(n - 1, i + 1)], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz) || 1; return [dx / l, dz / l]; };
-  const E = (i, t, up) => { const d = dir(i), x = res[i][0] - d[1] * t, z = res[i][1] + d[0] * t; return [x, d2[i] + (up || 0), z]; };
-  const strip = (buf, a, b, c, d, u0, u1, v0, v1) => { const q = [[a, u0, v0], [b, u1, v0], [c, u1, v1], [d, u0, v1]]; [0, 1, 2, 0, 2, 3].forEach(i => { buf.pos.push(q[i][0][0], q[i][0][1], q[i][0][2]); if (buf.nrm) buf.nrm.push(0, 1, 0); if (buf.uv) buf.uv.push(q[i][1], q[i][2]); }); };
-  const wall = (buf, a, b, c, d) => { [0, 1, 2, 0, 2, 3].forEach(i => { const q = [a, b, c, d][i]; buf.pos.push(q[0], q[1], q[2]); buf.nrm.push(0, 1, 0); buf.uv.push(0, 0); }); };
-  for (let i = 1; i < n; i++) {
-    const v0 = along[i - 1], v1 = along[i];
-    strip(road, E(i - 1, -hw - sh), E(i - 1, hw + sh), E(i, hw + sh), E(i, -hw - sh), 0, hw * 2 + sh * 2, v0, v1);
-    for (const sg of [-1, 1]) { strip(paint, E(i - 1, sg * (hw - 0.2) - 0.14, 0.03), E(i - 1, sg * (hw - 0.2) + 0.14, 0.03), E(i, sg * (hw - 0.2) + 0.14, 0.03), E(i, sg * (hw - 0.2) - 0.14, 0.03)); strip(paint, E(i - 1, sg * 0.18 - 0.07, 0.03), E(i - 1, sg * 0.18 + 0.07, 0.03), E(i, sg * 0.18 + 0.07, 0.03), E(i, sg * 0.18 - 0.07, 0.03)); }
-    if (i % 3 === 0) for (const sg of [-1, 1]) strip(paint, E(i - 1, sg * hw * 0.5 - 0.1, 0.03), E(i - 1, sg * hw * 0.5 + 0.1, 0.03), E(i, sg * hw * 0.5 + 0.1, 0.03), E(i, sg * hw * 0.5 - 0.1, 0.03));
-    for (const sg of [-1, 1]) { const o = sg * (hw + sh), t = (u, up) => E(i, o + sg * u, up), t0 = (u, up) => E(i - 1, o + sg * u, up); wall(bar, t0(0, 0), t0(0, 0.95), t(0, 0.95), t(0, 0)); wall(bar, t0(0.4, 0.95), t0(0, 0.95), t(0, 0.95), t(0.4, 0.95)); wall(bar, t0(0.4, 0), t0(0.4, 0.95), t(0.4, 0.95), t(0.4, 0)); }
-  }
-  const mat = destAsphalt(), barMat = pbrMat("asphalt", 0xb9b7b0, { side: THREE.DoubleSide }), whiteMat = new THREE.MeshBasicMaterial({ color: 0xeeeee6, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const emit = (data, widths, m) => bucketQuads(data, widths).forEach(bk => { const g = new THREE.BufferGeometry(); Object.keys(widths).forEach(nm => g.setAttribute(nm === "pos" ? "position" : nm === "nrm" ? "normal" : "uv", new THREE.Float32BufferAttribute(bk.d[nm], widths[nm]))); if (!widths.nrm) g.computeVertexNormals(); const o = new THREE.Mesh(g, m); o.frustumCulled = false; o.receiveShadow = true; scene.add(o); streamAdd(o, bk, STREAM.road * 1.4); });
-  emit(road, { pos: 3, nrm: 3, uv: 2 }, mat); emit(paint, { pos: 3 }, whiteMat); emit(bar, { pos: 3, nrm: 3, uv: 2 }, barMat);
-  // piers wherever it stands well above the ground, lamps, and two overhead signs
-  const piers = []; const pierClear = i => { if (!CR) return true; const x = res[i][0], z = res[i][1], gx = Math.floor(x / CR.cell), gz = Math.floor(z / CR.cell); for (let j = gz - 1; j <= gz + 1; j++) for (let k = gx - 1; k <= gx + 1; k++) for (const e of CR.grid.get(k + "," + j) || []) if (e[4] !== route && e[3] === null && Math.hypot(e[0] - x, e[1] - z) < e[2] + 7) return false; return true; };
-  for (let i = 0; i < n; i += 2) if (d2[i] - hh[i] > 3.2 && pierClear(i)) piers.push(i);
-  if (piers.length) { const im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), pbrMat("plastic", 0x9a9a94), piers.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(); piers.forEach((i, k) => { const d = dir(i); e.set(0, Math.atan2(d[0], d[1]), 0); q.setFromEuler(e); const top = d2[i] - 0.9, bot = Math.min(hh[i], 0) - 3, ht = top - bot; m4.compose(new THREE.Vector3(res[i][0], bot + ht / 2, res[i][1]), q, new THREE.Vector3(hw * 1.1, ht, 3.2)); im.setMatrixAt(k, m4); }); im.frustumCulled = false; scene.add(im); }
-  const lamps = []; for (let i = 3; i < n; i += 4) for (const sg of [-1, 1]) lamps.push([i, sg]);
-  const lp = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.16, 9, 6), pbrMat("paint", 0x555b62), lamps.length), lh = new THREE.InstancedMesh(new THREE.BoxGeometry(2.2, 0.22, 0.6), new THREE.MeshBasicMaterial({ color: 0xfff1c0 }), lamps.length), m5 = new THREE.Matrix4();
-  lamps.forEach(([i, sg], k) => { const p = E(i, sg * (hw + sh + 0.3)); m5.makeTranslation(p[0], p[1] + 4.5, p[2]); lp.setMatrixAt(k, m5); m5.makeTranslation(p[0] - sg * 0.2, p[1] + 9, p[2]); lh.setMatrixAt(k, m5); });
-  lp.frustumCulled = lh.frustumCulled = false; scene.add(lp); scene.add(lh);
-  [Math.floor(n * 0.08), Math.floor(n * 0.5), n - 12].forEach((i, k) => { const p = E(i, 0), d = dir(i), ang = Math.atan2(d[0], d[1]); const g = new THREE.Group(); g.position.set(p[0], p[1], p[2]); g.rotation.y = ang; scene.add(g); for (const sx of [-1, 1]) { const post = new THREE.Mesh(new THREE.BoxGeometry(0.5, 7.4, 0.5), pbrMat("metal", 0x555b62)); post.position.set(sx * (hw + sh + 0.6), 3.7, 0); g.add(post); } const beam = new THREE.Mesh(new THREE.BoxGeometry((hw + sh) * 2 + 1.4, 0.5, 0.5), pbrMat("plastic", 0x555b62)); beam.position.y = 7.2; g.add(beam); const sg = destSign(k === 0 ? "TŌKONTO INTERNATIONAL AIRPORT  ✈  空港" : k === 1 ? "✈  TKO  空港  ·  Airport Expressway" : "✈  TŌKONTO  ·  Airport  ✈", 14, 3, "#14527a", "#ffffff", "'Konto Sans','Segoe UI',sans-serif"); sg.position.set(0, 5.4, 0.3); g.add(sg); const sg2 = sg.clone(); sg2.rotation.y = Math.PI; sg2.position.z = -0.3; g.add(sg2); });
-  if (veg.mask) for (let i = 1; i < n; i++) vegSeg([res[i - 1][0], res[i - 1][1]], [res[i][0], res[i][1]], hw + sh + 6);
-  // the deck is a surface you stand on: cars, people and the camera's ground follow it, not the soil under it
-  for (let i = 1; i < n; i++) {
-    const A = res[i - 1], B = res[i], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 0.5) continue;
-    const bw = hw + sh;
-    world.bridges.push({ ax: A[0], az: A[1], ux: (B[0] - A[0]) / len, uz: (B[1] - A[1]) / len, len: len, hw: bw, ya: d2[i - 1] + 0.02, yb: d2[i] + 0.02, x0: Math.min(A[0], B[0]) - bw, x1: Math.max(A[0], B[0]) + bw, z0: Math.min(A[1], B[1]) - bw, z1: Math.max(A[1], B[1]) + bw });
-  }
-  // and on the map
-  city.roads.push({ pts: res.map((p, i) => [p[0], d2[i], p[1]]), halfWidth: hw + sh, elevated: false, loop: false, name: "Airport Expressway" });
-  LIVING.addRoad(res.map((p, i) => [p[0], d2[i] + 0.05, p[1]]), 24, [3.1, 9.0], "airport");       // four lanes, and traffic in all of them
-  ap.highway = { n: n, len: along[n - 1], hw: hw, pts: res, deck: d2 };
-  console.log("[Konto] airport expressway: " + Math.round(along[n - 1] / 100) / 10 + " km");
-}
+// (The expressway from the capital is game/highways.js: HIGHWAYS.planAirport with the map, HIGHWAYS.lay and HIGHWAYS.build with the world.)
 // ---- the gate: ram it ---------------------------------------------------------------------------------------------------------------------------
 function updateAirportGates(dt) {
   const aps = (world && world.airports) || []; if (!aps.length || !drive.car) return;

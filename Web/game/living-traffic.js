@@ -43,13 +43,13 @@
   LT.ringLanes = function (w) {
     const H = w.highway; if (!H || !H.pts || H.pts.length < 10) return [];
     const src = H.pts.map(p => [p[0], p[1] + 0.09, p[2]]), rev = src.slice().reverse(), out = [];
-    [2.65, 5.9].forEach((off, k) => { [src, rev].forEach((s, dir) => out.push(laneAlong(s, off, true, 24, { kind: "ring", key: "ring", dir: dir, k: k }))); });
+    HIGHWAYS.X(H.hw).centres.forEach((off, k) => { [src, rev].forEach((s, dir) => out.push(laneAlong(s, off, true, 24, { kind: "ring", key: "ring", dir: dir, k: k }))); });
     return out;
   };
   // and neither did the airport's, which is built after the lanes are
-  LT.addRoad = function (pts, speed, offs, key) {
+  LT.addRoad = function (pts, speed, offs, key, oneway) {
     const rev = pts.slice().reverse();
-    offs.forEach((off, k) => { [pts, rev].forEach((s, dir) => { traffic.lanes.push(laneAlong(s, off, false, speed, { kind: "express", key: key, dir: dir, k: k })); traffic.byLane.push([]); }); });
+    offs.forEach((off, k) => { (oneway ? [pts] : [pts, rev]).forEach((s, dir) => { traffic.lanes.push(laneAlong(s, off, false, speed, { kind: "express", key: key, dir: dir, k: k })); traffic.byLane.push([]); }); });
   };
 
   // ---- a place on a lane ------------------------------------------------------------------------------------------------------------------------
@@ -95,7 +95,7 @@
   function urbanAt(x, z) { const c = typeof cityAt === "function" ? cityAt(x, z) : null; return c && c.footprint ? clamp01(c.footprint(x, z)) : 0; }
   // how many cars a metre of this lane should carry: nose to tail in the middle of Tōkonto, one now and then between the rice fields
   function density(l) {
-    if (l.kind === "ring") return 1 / 130; if (l.kind === "express") return 1 / 120;
+    if (l.kind === "ring") return 1 / 150; if (l.kind === "express") return 1 / 130;
     let u = 0; const n = 9, q = {}; for (let i = 0; i < n; i++) { at(l, l.length * (i + 0.5) / n, q); u += Math.pow(urbanAt(q.x, q.z), 0.55); }
     return (0.10 + 0.90 * u / n) / (l.elevated ? 48 : l.wide ? 40 : 46);
   }
@@ -116,29 +116,31 @@
     const free = (l, s) => l.loop || (s > 2 && s < l.length - 2);
     // a turn has to come in before the place where the lane's own turns leave it: a car that came in past there was carried back to it in one step
     const enter = (l, s) => l.loop || (s > 2 && s < l.length - LEAD - 2);
+    // a road joins a wide carriageway by its nearest lane, not by cutting across all three
+    const wideOf = o => o.kind === "ring" || o.kind === "express" ? o.key + ":" + o.dir : null;
     const has = new Set();
     for (let li = 0; li < N; li++) {
       const l = traffic.lanes[li]; if (l.loop) continue;
       // where it ends: into whatever passes there
       const E = at(l, l.length), out = Math.min(LEAD, l.length * 0.25);
-      let n = 0;
+      let n = 0; const into1 = new Set(), from1 = new Set();
       for (const R of [34, 60]) { if (n) break; for (const c of passing(E.x, E.y, E.z, R, li)) {
-        const o = traffic.lanes[c.li]; if (sameRoad(l, o) && o.dir !== l.dir) continue;
+        const o = traffic.lanes[c.li]; if (sameRoad(l, o) && o.dir !== l.dir || into1.has(wideOf(o))) continue;
         for (const [x0, x1] of [[out, LEAD], [out, LEAD * 2], [Math.min(3, out), LEAD]]) {
           const sF = l.length - x0, sT = c.s + x1; if (!enter(o, sT)) continue;
           const pts = curve(at(l, sF), at(o, sT)); if (!pts) continue;
-          l.ends.push({ s: sF, c: connect(pts, li, sF, c.li, norm(o, sT)), w: o.dens * o.speed }); has.add(li + ">" + c.li); o.fed++; n++; break;
+          l.ends.push({ s: sF, c: connect(pts, li, sF, c.li, norm(o, sT)), w: o.dens * o.speed }); has.add(li + ">" + c.li); if (wideOf(o)) into1.add(wideOf(o)); o.fed++; n++; break;
         }
         if (n >= 4) break;
       } }
       // where it starts: out of whatever passes there
       const S = at(l, 0); let f = 0;
       for (const c of passing(S.x, S.y, S.z, 34, li)) {
-        const o = traffic.lanes[c.li]; if ((sameRoad(l, o) && o.dir !== l.dir) || has.has(c.li + ">" + li)) continue;
+        const o = traffic.lanes[c.li]; if ((sameRoad(l, o) && o.dir !== l.dir) || has.has(c.li + ">" + li) || from1.has(wideOf(o))) continue;
         for (const [x0, x1] of [[LEAD, out], [LEAD * 2, out], [LEAD, Math.min(3, out)]]) {
           const sF = c.s - x0; if (!free(o, sF) || (!o.loop && o.length - sF < LEAD + 4)) continue;
           const pts = curve(at(o, sF), at(l, x1)); if (!pts) continue;
-          o.exits.push({ s: norm(o, sF), c: connect(pts, c.li, norm(o, sF), li, x1), li: li }); l.fed++; f++; break;
+          o.exits.push({ s: norm(o, sF), c: connect(pts, c.li, norm(o, sF), li, x1), li: li }); if (wideOf(o)) from1.add(wideOf(o)); l.fed++; f++; break;
         }
         if (f >= 4) break;
       }

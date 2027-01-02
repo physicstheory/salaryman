@@ -258,7 +258,7 @@
     camp(m) {
       const M = mats, F = frame(m), B = builder();
       // tents round a fire, tables, a wash house, a notice
-      const tents = [[-9, 3, 0.4, M.tentA], [-4, -8, 1.3, M.tentB], [7, -7, -0.8, M.tentC], [11, 2, 2.4, M.tentA], [3, 11, 3.6, M.tentB], [-10, -4, 0.9, M.tentC]];
+      const tents = [[-9, 3, 0.4, M.tentA], [-4, -8, 1.3, M.tentB], [7, -7, -0.8, M.tentC], [11, 2, 2.4, M.tentA], [3, 11, 3.6, M.tentB], [-10, -4, 0.9, M.tentC]].filter(t => { const q = F.W(t[0], t[1]), C = typeof roadCorridors === "function" && roadCorridors(world); if (!C) return true; const gx = Math.floor(q[0] / C.cell), gz = Math.floor(q[1] / C.cell); for (let j = gz - 1; j <= gz + 1; j++) for (let k = gx - 1; k <= gx + 1; k++) for (const e of C.grid.get(k + "," + j) || []) if (Math.hypot(e[0] - q[0], e[1] - q[1]) < e[2] + 3.2) return false; return true; });      // (none pitched on the track in)
       tents.forEach(t => { const d = F.dy(t[0], t[1]); B.dome(t[3], 1.9, t[0], d + 0.02, t[1], 0.72, 1.25, t[2]); B.box(M.rope, 4.2, 0.03, 5.4, t[0], d + 0.03, t[1], t[2]); B.box(M.rubber, 0.9, 1.0, 0.04, t[0] + Math.sin(t[2]) * 2.36, d + 0.5, t[1] + Math.cos(t[2]) * 2.36, t[2]); F.solid(t[0], t[1], 3.4, 4.4, 1.3); });
       for (let k = 0; k < 10; k++) { const a = k / 10 * 6.2832; B.ball(M.darkstone, 0.26 + (k % 3) * 0.05, Math.cos(a) * 1.05, 0.14, Math.sin(a) * 1.05, 0.7); }
       for (let k = 0; k < 4; k++) B.cyl(M.darkwood, 0.09, 0.11, 1.3, 0, 0.42, 0, 7, k * 0.785, 0.95, 0); B.cone(M.ember, 0.42, 0.9, 0, 0.5, 0, 7); B.ball(M.ember, 0.34, 0, 0.16, 0, 0.5);
