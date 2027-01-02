@@ -27,6 +27,8 @@ const fn = n => take(new RegExp("^function " + n + "\\([\\s\\S]*?\\n}", "m"));
 const code = ["vehicleRidePose", "addActionClips", "playSeikoClip", "updateSeikoClip", "fitSeiko", "storySeikoClips", "storyPeoplePoses", "cloneSkinned", "pedPoseClips", "pplLoad", "pplAdopt", "pplSource", "pplTarget", "pplRetarget", "pplPlayer", "pplFigure", "pedPlay", "charsLib"].map(fn)
   .concat(take(/^const pplLib = .*$/m).replace("const", "var"), take(/^const PPL_MAP = [\s\S]*?\n};/m), take(/^const PPL_SKIP = .*$/m), take(/^const PPL_NEXT = [\s\S]*?\n};/m));
 code.push("function charLook(root, bones, hero, model) { const C = charsLib(); C.setQuality(gfx.tier); C.upgrade(root, { hero: !!hero, model }); return root; }", "function adoptSeiko(f) { player.glb = player.obj = f; scene.add(f); }");
+// and the poses other modules add to them
+code.push("(function () { const was = storyPeoplePoses; storyPeoplePoses = function (make) { was(make);" + ["realism-hook", "shop-rooms", "talk", "standing-hook"].map(f => { const x = new XMLHttpRequest(); x.open("GET", "../game/" + f + ".js", false); x.send(); return [...x.responseText.matchAll(/^    make\("\w+", \{.*\}(, [\d.]+)?\);$/gm)].map(m => m[0]).join("\n"); }).join("\n") + "}; })();");
 const el = document.createElement("script"); el.textContent = code.join("\n"); document.head.appendChild(el);
 </script>
 <script>if (!Q.has("nolook")) document.write('<script src="../game/npc-look.js"><\/script>'); document.write('<script src="../game/body.js"><\/script><script src="../game/motion.js"><\/script>');</script>

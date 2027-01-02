@@ -69,9 +69,14 @@
     return new THREE.AnimationClip(name, dur, out);
   };
 
-  // Arms crossed, worked out by reach: both wrists are put where they go on the chest, elbows down, and the arms follow.
+  // Arms that have a place to be, worked out by reach: each wrist is put where it goes (metres across, up and forward of the middle of the
+  // shoulders), elbows down, and the arm follows. Arms crossed; and eating: one hand at the bowl, the other going from it to the mouth.
+  const REACH = {
+    folded: [{ t: 0, L: [[-0.10, -0.245, 0.185], [-0.1, 0.01, -0.035]], R: [[0.07, -0.215, 0.235], [0.1, 0.03, -0.03]] }],
+    dine: [0, 0.5, 0.64, 0.76, 0.92, 1].map((t, i) => i === 2 || i === 3 ? { t, L: [[0.13, -0.33, 0.30], [-0.07, 0, 0.07]], R: [[-0.12, -0.05, 0.25], [0.09, 0.03, 0.0]] } : { t, L: [[0.13, -0.34, 0.31], [-0.07, 0, 0.07]], R: [[-0.13, -0.28, 0.32], [0.06, -0.03, 0.08]] })
+  };
   const _w = b => b.getWorldPosition(new V3());
-  function crossed(clip, root, B) {
+  function reach(clip, root, B, poses) {
     const names = ["L_UpperArm", "L_Forearm", "L_Hand", "R_UpperArm", "R_Forearm", "R_Hand"], keep = new Map(), par = root.parent; if (par) par.remove(root);
     clip.tracks.forEach(t => { const n = t.name.split("."), b = B[n[0]]; if (!b) return; if (!keep.has(b)) keep.set(b, [b.quaternion.clone(), b.position.clone()]); if (n[1] === "quaternion") b.quaternion.fromArray(t.values, 0); else b.position.fromArray(t.values, 0); });
     root.updateMatrixWorld(true);
@@ -81,9 +86,10 @@
       const c = (a * a + D * D - b * b) / (2 * D), pole = new V3(Math.sign(S0.x - mid.x) * 0.45, -1, -0.1); pole.addScaledVector(d, -pole.dot(d)).normalize(); aim(U, F, S0.clone().addScaledVector(d, c).addScaledVector(pole, Math.sqrt(Math.max(0, a * a - c * c)))); aim(F, H, T);
       const fin = B["Bip01_" + s + "_Finger2"]; if (fin) aim(H, fin, _w(H).add(hand)); };
     const side = Math.sign(_w(B.Bip01_L_UpperArm).x - mid.x) || 1;
-    arm("L", new V3(-side * 0.10, -0.245, 0.185), new V3(-side * 0.1, 0.01, -0.035)); arm("R", new V3(side * 0.07, -0.215, 0.235), new V3(side * 0.1, 0.03, -0.03));
-    const got = new Map(names.map(n => ["Bip01_" + n + ".quaternion", B["Bip01_" + n].quaternion.toArray()])); keep.forEach((v, b) => { b.quaternion.copy(v[0]); b.position.copy(v[1]); }); if (par) par.add(root); root.updateMatrixWorld(true);
-    clip.tracks = clip.tracks.map(t => got.has(t.name) ? new THREE.QuaternionKeyframeTrack(t.name, [0], got.get(t.name)) : t); return clip;
+    const at = poses.map(q => { for (const k of ["L", "R"]) { const [w, h] = q[k]; arm(k, new V3(side * w[0], w[1], w[2]), new V3(side * h[0], h[1], h[2])); } return names.map(n => B["Bip01_" + n].quaternion.clone()); });
+    at.forEach((l, i) => { if (i) l.forEach((q, n) => { const o = at[i - 1][n]; if (o.dot(q) < 0) q.set(-q.x, -q.y, -q.z, -q.w); }); });
+    const got = new Map(names.map((n, i) => ["Bip01_" + n + ".quaternion", at.flatMap(l => l[i].toArray())])), times = poses.map(q => q.t * clip.duration); keep.forEach((v, b) => { b.quaternion.copy(v[0]); b.position.copy(v[1]); }); if (par) par.add(root); root.updateMatrixWorld(true);
+    clip.tracks = clip.tracks.map(t => got.has(t.name) ? new THREE.QuaternionKeyframeTrack(t.name, times, got.get(t.name)) : t); return clip;
   }
 
   // The clips of one body: retarget(clip) turns an old pose onto it. Bodies of a sex share a skeleton, so this is worked out once for each.
@@ -93,7 +99,7 @@
     const k = (key || "") + !!e.female; if (sets.has(k)) return Object.assign({}, sets.get(k));
     const S = M.clips[!!e.female], out = {}, rest = retarget(new THREE.AnimationClip("rest", 0.1, [])), atRest = { pelvis: bones.Bip01_Pelvis.quaternion.clone() };
     Object.keys(old).forEach(n => { if (n === "walk" || n === "run" || n === "idle") return; out[n] = M.living(n, retarget(old[n]), rest, e.female, atRest); });
-    if (out.folded && e.root) crossed(out.folded, e.root, bones);
+    if (e.root) for (const n in REACH) if (out[n]) { reach(out[n], e.root, bones, REACH[n]); if (n === "dine") out[n].kind = "sit"; }          // (not all in step)
     Object.keys(S).forEach(n => { if (n !== "sit" && !(key && n === "wave" && out.wave)) out[n] = S[n][0]; });
     out.walk = S.walk.find(c => /walk_neutral$/.test(c.name)) || S.walk[0]; out.run = S.run.find(c => /run_neutral$/.test(c.name)) || S.run[0];
     sets.set(k, out); return Object.assign({}, out);
@@ -191,7 +197,16 @@
 
   // ---------------------------------------------------------------- the game
   if (typeof pplLoad !== "function" || typeof pplFigure !== "function") return;
-  const loadOrig = pplLoad; window.pplLoad = function () { const a = arguments; M.load("people/real/").then(() => loadOrig.apply(this, a)); };
+  // His model can be in before the last of the page's scripts are, and the poses those add (shop-rooms.js: browsing, dining; talk.js: pointing,
+  // eating) used to be lost when it was. So: wait for them all, then make the poses again from a body at rest.
+  const whole = new Promise(r => { if (document.readyState !== "loading") r(); else document.addEventListener("DOMContentLoaded", () => r(), { once: true }); });
+  function posesAgain() {
+    try {
+      peds.poses = pedPoseClips(peds.tpl); const t = cloneSkinned(peds.tpl), c = {}; addActionClips(t, new THREE.AnimationMixer(t), c);
+      if (player.clips && player.mixer) Object.keys(c).forEach(n => { if (player.clips[n]) return; const a = player.mixer.clipAction(c[n].getClip()); a.loop = c[n].loop; a.clampWhenFinished = c[n].clampWhenFinished; player.clips[n] = a; });
+    } catch (e) { console.warn("[Motion] some poses are missing:", e); }
+  }
+  const loadOrig = pplLoad; window.pplLoad = function () { const a = arguments; Promise.all([M.load("people/real/"), whole]).then(() => { posesAgain(); loadOrig.apply(this, a); }); };
   const playOrig = pedPlay; window.pedPlay = function (f, name, secs, scale) { if (!f || !f.acts) return; return M.clips && f.acts.breathe ? M.play(f, name, secs, scale) : playOrig(f, name, secs, scale); };
   const figOrig = pplFigure; window.pplFigure = function (e, h, o) { const f = figOrig.apply(this, arguments); if (!f) return f;
     // (somebody in the story is one person: always built the same)
@@ -201,5 +216,5 @@
   const sPlay = playSeikoClip, sTick = updateSeikoClip, mine = () => M.clips && K.G && player.mixer === K.mixer && player.clips && player.clips.breathe;
   window.playSeikoClip = function (n, s) { return mine() ? M.seikoPlay(n, s) : sPlay(n, s); };
   window.updateSeikoClip = function (dt) { return mine() ? M.seikoTick(dt) : sTick(dt); };
-  window.shigoto = window.shigoto || {}; window.shigoto.motion = () => Object.assign({ clips: M.clips && Object.keys(M.clips.false).length, sets: sets.size }, M.stats);
+  M.report = () => Object.assign({ clips: M.clips && Object.keys(M.clips.false).length, sets: sets.size }, M.stats); setTimeout(() => { if (window.shigoto) window.shigoto.motion = M.report; }, 0);
 })();
