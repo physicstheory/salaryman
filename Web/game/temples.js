@@ -29,6 +29,7 @@
     if (M) return M; const lin = c => new THREE.Color(c).convertSRGBToLinear(), p = (k, c, o) => real(pbrMat(k, lin(c), o));
     M = { red: p("paint", 0xa8321c), wood: p("wood", 0x6b4a2e), dark: p("wood", 0x3a281b), grey: p("wood", 0x7d7365), plaster: p("concrete", 0xe9e3d4), tile: p("stone", 0x454a50), tileEnd: p("stone", 0x5a6066), copper: p("stone", 0x5e8a78), thatch: p("fabric", 0x6d5a3c), stone: p("stone", 0x787468), pale: p("stone", 0x9a9586), gravel: p("concrete", 0xc9c4b6),
       bronze: p("metal", 0x6d6a4a), gold: p("metal", 0xc79a3a), cloth: p("fabric", 0xb3261e), rope: p("fabric", 0xcdb98a), moss: scan("art/nature/moss_stone", 2.2), mossy: scan("art/terrain/rock_moss", 2.6), paper: null };
+    for (const m of [M.tile, M.copper, M.thatch]) m.side = THREE.DoubleSide;      // (from the steps you look up over the wall at the inside of the roof behind)
     const glow = pbrMat("paint", lin(0xe8dcc0)); glow.emissive = new THREE.Color(0xffb35c); glow.emissiveIntensity = 0.05; M.paper = real(glow);
     try { nightMats.push({ m: M.paper, gain: 1.5, floor: 0.05 }); } catch (e) { /* no night list */ }
     return M;
