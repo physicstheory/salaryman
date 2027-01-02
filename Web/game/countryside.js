@@ -227,8 +227,8 @@ vec3 landGround(vec3 tint, vec3 nv) {
   // ---- woods: leaf litter under the trees, and the crowns themselves where the hillside is too far off for a tree each
   float woods = fd.a * (1.0 - sandW);
   if (woods > 0.02) {
-    float crown = smoothstep(380.0, 1250.0, dist);
-    if (crown < 1.0) { G l = ground(9.0, p / 2.6, far); l.c *= vec3(0.42, 0.44, 0.31); g = mixG(g, l, woods * (1.0 - crown)); g.c = mix(g.c, g.c * vec3(0.66, 0.74, 0.6), woods * far); }
+    float crown = smoothstep(140.0, 560.0, dist), under = smoothstep(18.0, 110.0, dist);   // (from the next hillside the gaps between the trees are full of smaller ones)
+    if (crown < 1.0) { G l = ground(9.0, p / 2.6, far); l.c *= vec3(0.42, 0.44, 0.31); l.c = mix(l.c, vec3(0.030, 0.058, 0.014) * (0.6 + 0.9 * l.h), 0.22 + 0.25 * mid + 0.45 * under);   /* moss and seedlings, then the whole undergrowth */ g = mixG(g, l, woods * (1.0 - crown)); g.c = mix(g.c, g.c * vec3(0.66, 0.74, 0.6), woods * far); }
     if (crown > 0.0) { vec2 cu = (p + no.xz * 14.0) / 64.0; G l; vec4 a = texture(tCol, vec3(cu, 13.0)), m = texture(tNor, vec3(cu, 13.0)); l.c = lin(a.rgb) * (0.85 + 0.55 * big + 0.3 * (mid - 0.5)); l.h = a.a; l.n = (m.rg * 255.0 - 128.0) / 127.0 * 1.3; l.r = 0.92;
       l.c = mix(l.c, l.c * vec3(1.25, 1.12, 0.85), smoothstep(0.55, 0.8, mid)); float w = crown * smoothstep(0.18, 0.55, woods + (a.a - 0.5) * 0.35); g.c = mix(g.c, l.c, w); g.n = mix(g.n, l.n, w); g.r = mix(g.r, l.r, w); }
   }
@@ -245,15 +245,14 @@ vec3 landGround(vec3 tint, vec3 nv) {
   rockW *= 1.0 - sandW;
   if (rockW > 0.01) {
     G m = ground(3.0, p / 52.0, far); m.c = mix(m.c, vec3(lum(m.c)) * vec3(1.04, 1.0, 0.92), 0.55 + 0.2 * high);
-    #ifndef LAND_LEAN
       float broad = texture(tCol, vec3(mat2(0.8, 0.6, -0.6, 0.8) * p / 640.0, 3.0)).a * 0.6 + texture(tCol, vec3(vec2(p.x * 0.7 - p.y * 0.7, h * 1.3) / 290.0, 3.0)).a * 0.4;
-    #else
-      float broad = 0.5;
-    #endif
     #ifndef LAND_LEAN
       { G f = ground(14.0, p / 5.0, far); float k = 1.0 - smoothstep(40.0, 260.0, dist); m.c *= mix(1.0, lum(f.c) / 0.155, 0.6 * k); m.n += f.n * 0.55 * k; }
     #endif
     float face = smoothstep(0.30, 0.46, slope + (m.h - 0.5) * 0.16 + vSplat.w * 0.12);
+    #ifdef LAND_LEAN
+      face *= 1.0 - 0.9 * smoothstep(120.0, 500.0, dist);      // (fewer pixels to draw the beds with: from far off they came out as stripes)
+    #endif
     if (face > 0.01) {
       // from the side: the two upright planes, so a cliff has its beds lying level and not smeared down it
       vec2 w = pow(abs(no.xz), vec2(3.0)); w /= max(w.x + w.y, 1e-4); G a = ground(2.0, vec2(p.y, h) / 17.0, far), b = ground(2.0, vec2(p.x, h) / 17.0 + 0.4, far), c;
@@ -297,7 +296,7 @@ vec3 landGround(vec3 tint, vec3 nv) {
       sh.vertexShader = HEAD + sh.vertexShader.replace("#include <common>", "#include <common>\nattribute vec4 splat;\nvarying vec3 vTW, vTN;\nvarying vec4 vSplat;\nvarying float vTDist;")
         .replace("#include <begin_vertex>", "#include <begin_vertex>\n  vTW = position; vTN = normal; vSplat = splat;").replace("#include <project_vertex>", "#include <project_vertex>\n  vTDist = -mvPosition.z;");
       sh.fragmentShader = HEAD + (lean ? "#define LAND_LEAN\n" : "") + sh.fragmentShader.replace("#include <common>", "#include <common>\n" + GROUND)
-        .replace("#include <color_fragment>", "#include <color_fragment>\n  if (landReady > 0.5) diffuseColor.rgb = landGround(diffuseColor.rgb, vTN);" + (high ? "" : "\n  if (landOn) diffuseColor.rgb *= clamp(0.45 + 0.75 * dot(landN, normalize(vec3(-0.46, 0.75, 0.45))) / max(0.35, dot(normalize(vTN), normalize(vec3(-0.46, 0.75, 0.45)))), 0.55, 1.35);"))
+        .replace("#include <color_fragment>", "#include <color_fragment>\n  if (landReady > 0.5) diffuseColor.rgb = landGround(diffuseColor.rgb, vTN);" + (high ? "" : "\n  if (landOn) diffuseColor.rgb *= 1.75 * clamp(0.45 + 0.75 * dot(landN, normalize(vec3(-0.46, 0.75, 0.45))) / max(0.35, dot(normalize(vTN), normalize(vec3(-0.46, 0.75, 0.45)))), 0.55, 1.35);"))
         .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\n  if (landOn) roughnessFactor = landRough;")
         .replace("#include <normal_fragment_maps>", "#include <normal_fragment_maps>\n  if (landOn) normal = normalize((viewMatrix * vec4(landN, 0.0)).xyz);")
         .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= SKYLIGHT;");
@@ -325,6 +324,7 @@ vec3 landGround(vec3 tint, vec3 nv) {
     for (let i = 0; i < N; i++) { const e = dist[i] * CELL; if (held[i] || e > 900 || from[i] < 0 || W.urban[i] > 0.02 || H[i] < 6) continue; const x = (i % GX) * CELL, z = ((i / GX) | 0) * CELL, cap = foot[from[i]] + 3 + e * (1.0 + (ridged(x / 240, z / 240, 6601, 3, 1.1) - 0.5) * 1.1); if (H[i] > cap) { H[i] = cap + Math.min((H[i] - cap) * 0.08, 14); n++; } }
     L.stats.settled = n;
   }
+  L.settle = settle;
   L.plan = function (W) {
     W.tracks = []; W.temples = []; if (!L.on) return;
     settle(W);
@@ -386,9 +386,9 @@ vec3 landGround(vec3 tint, vec3 nv) {
         nearest.forEach((b, k) => { if (H[k] < 2 || shut[k] || roadCell[k] || W.urban[k] > 0) return; H[k] = lerp(H[k], b[1], 0.8 * (1 - sst(CELL * 0.6, CELL * 1.4, b[0]))); }); }
       const t = Object.assign({ name: name, pts: P.map(q => [q[0], hAt(q[0], q[1]), q[1]]), hw: 1.7, len: 0 }, extra || {}); for (let i = 1; i < P.length; i++) t.len += Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]); W.tracks.push(t); return t;
     };
-    // where a track leaves a road: at the edge of its tarmac
+    // where a track leaves a road: at the edge of its tarmac, and never beside a rest area or a lookout, whose buildings it would run through
     const edge = (q, toX, toZ) => { const d = Math.hypot(toX - q[0], toZ - q[1]) || 1, o = q[3] + 0.2; return [q[0] + (toX - q[0]) / d * o, q[1] + (toZ - q[1]) / d * o]; };
-    const field = q => (W.airports || []).some(a => Math.hypot(a.cx - q[0], a.cz - q[1]) < Math.max(a.sx, a.sz) / 2 + 80), open = pts.filter(q => q[4] && !field(q)), climb = p => { let up = 0, l = 0; for (let i = 1; i < p.length; i++) { up += Math.abs(hAt(p[i][0], p[i][1]) - hAt(p[i - 1][0], p[i - 1][1])); l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); } return up / (l || 1); }, fits = path => path.every(p => dry(p[0], p[1]) || W.sampleUrban(p[0], p[1]) < 0.08);
+    const field = q => (W.airports || []).some(a => Math.hypot(a.cx - q[0], a.cz - q[1]) < Math.max(a.sx, a.sz) / 2 + 80), open = pts.filter(q => q[4] && !field(q) && !inKeep(q[0], q[1], 30)), climb = p => { let up = 0, l = 0; for (let i = 1; i < p.length; i++) { up += Math.abs(hAt(p[i][0], p[i][1]) - hAt(p[i - 1][0], p[i - 1][1])); l += Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]); } return up / (l || 1); }, fits = path => path.every(p => dry(p[0], p[1]) || W.sampleUrban(p[0], p[1]) < 0.08);
     W.temples = W.temples.filter(t => {
       const o = open.map(q => [q, Math.hypot(q[0] - t.gate[0], q[1] - t.gate[1])]).sort((a, b) => a[1] - b[1]);
       let tried = 0, last = null; for (const [q, d] of o) { if (d > 1900 || tried >= 9) break; if (last && Math.hypot(last[0] - q[0], last[1] - q[1]) < 150) continue; last = q; tried++; const p = route(t.gate[0], t.gate[1], q[0], q[1]); if (!p || p.length < 4 || (climb(p) > 0.21 && tried < 8)) continue; const k = p[Math.max(0, p.length - 3)]; t.track = lay(t.gate, p, edge(q, k[0], k[1]), "the track to " + t.name, { temple: t.id }); return true; }
@@ -432,15 +432,17 @@ vec3 pGround(vec2 p) { vec2 q = clamp(p / uWorld * (uGrid - 1.0), vec2(0.0), uGr
     return o; };
   const plume = () => { const st = blades({ n: 12, spread: 0.26, lean: 0.85, h: 1.15, w: 0.018, segs: 2, low: [0.36, 0.42, 0.18], top: [0.66, 0.68, 0.34] }), o = { P: [], C: [], T: [], I: [] }; let s = 17; const r = () => { s = (s * 16807) % 2147483647; return s / 2147483647; };   // susuki: pampas grass, silver plumes that bend with the wind
     for (let k = 0; k < 6; k++) { const a = r() * 6.283, x = Math.cos(a) * 0.1, z = Math.sin(a) * 0.1, h = 1.25 + r() * 0.55, l = 0.22 + r() * 0.3, X = x + Math.cos(a) * l, Z = z + Math.sin(a) * l, i = o.P.length / 3; o.P.push(x - 0.005, 0, z, x + 0.005, 0, z, X, h, Z); o.C.push(0.5, 0.5, 0.26, 0.5, 0.5, 0.26, 0.72, 0.64, 0.42); o.T.push(0, 0, 0.9); o.I.push(i, i + 1, i + 2);
-      for (let q = 0; q < 9; q++) { const f = a + (q % 3 - 1) * 0.42 + (r() - 0.5) * 0.3, j = o.P.length / 3, y = h - 0.02 - (q / 3 | 0) * 0.055, e = 0.11 + r() * 0.07; o.P.push(X - Math.cos(a) * (q / 3 | 0) * 0.03, y, Z - Math.sin(a) * (q / 3 | 0) * 0.03, X + Math.cos(f) * e * 0.55 - Math.sin(f) * 0.008, y + 0.022, Z + Math.sin(f) * e * 0.55 + Math.cos(f) * 0.008, X + Math.cos(f) * e, y - 0.03, Z + Math.sin(f) * e); o.C.push(0.62, 0.48, 0.28, 0.88, 0.74, 0.48, 0.98, 0.88, 0.64); o.T.push(0.95, 1, 1); o.I.push(j, j + 1, j + 2); } }
+      // the head: a brush of fine threads that starts up the stalk and nods over to one side, each a sliver two hands long
+      for (let q = 0; q < 15; q++) { const t = q / 14, f = a + (q % 2 ? 1 : -1) * (0.15 + 0.75 * r()) * (1 - t * 0.5), j = o.P.length / 3, b = 0.80 + 0.19 * t, bx = lerp(x, X, b), by = h * b, bz = lerp(z, Z, b), e = 0.24 - 0.07 * t + r() * 0.05, out = e * (0.30 + 0.34 * t), up = e * (0.86 - 0.62 * t * t), w = 0.0065, wx = -Math.sin(a) * w, wz = Math.cos(a) * w, g = 0.86 + r() * 0.22;
+        o.P.push(bx - wx, by - w, bz - wz, bx + wx, by + w, bz + wz, bx + Math.cos(f) * out, by + up, bz + Math.sin(f) * out); o.C.push(0.46 * g, 0.36 * g, 0.22 * g, 0.50 * g, 0.40 * g, 0.25 * g, 0.74 * g, 0.64 * g, 0.47 * g); o.T.push(0.92, 0.92, 1); o.I.push(j, j + 1, j + 2); } }
     return join([st, o]); };
   const KINDS = L.kinds = {
-    meadow: { sp: 0.34, P: 9, R: 25, grows: "any", make: () => blades({ n: 11, spread: 0.24, lean: 0.8, h: 0.44, w: 0.0095, segs: 2, low: [0.62, 0.72, 0.36], top: [1.25, 1.32, 0.72] }), rule: "k = open * (1.0 - 0.45 * woods); size = (0.62 + 0.75 * n1) * mix(1.0, 0.7, woods) * mix(1.0, 0.45, rut); k = max(k, rut * 0.5 * step(d, 0.42));" },
-    grass: { sp: 0.62, P: 24, R: 84, from: 18, grows: "any", make: () => blades({ n: 9, spread: 0.40, lean: 0.8, h: 0.48, w: 0.024, segs: 1, low: [0.66, 0.76, 0.38], top: [1.2, 1.26, 0.70] }), rule: "k = open * (1.0 - 0.45 * woods); size = (0.66 + 0.7 * n1) * mix(1.0, 0.7, woods);" },
+    meadow: { sp: 0.34, P: 9, R: 25, grows: "any", make: () => blades({ n: 11, spread: 0.24, lean: 0.8, h: 0.44, w: 0.0095, segs: 2, low: [0.62, 0.72, 0.36], top: [1.25, 1.32, 0.72] }), rule: "k = open * (1.0 - 0.15 * woods); size = (0.62 + 0.75 * n1) * mix(1.0, 0.85, woods) * mix(1.0, 0.45, rut); k = max(k, rut * 0.5 * step(d, 0.42));" },
+    grass: { sp: 0.62, P: 24, R: 84, from: 18, grows: "any", make: () => blades({ n: 9, spread: 0.40, lean: 0.8, h: 0.48, w: 0.024, segs: 1, low: [0.66, 0.76, 0.38], top: [1.2, 1.26, 0.70] }), rule: "k = open * (1.0 - 0.15 * woods); size = (0.66 + 0.7 * n1) * mix(1.0, 0.85, woods);" },
     tall: { sp: 1.5, P: 21, R: 84, grows: "open", make: plume, rule: "k = open * (1.0 - woods) * smoothstep(0.56, 0.72, n2 + verge * 0.10) * 0.8; size = 0.75 + 0.5 * n1; own = 1.0; tone = vec3(1.9);" },
     flowers: { sp: 0.6, P: 12, R: 32, grows: "open", make: flower, rule: "float patchy = pNoise(p * 0.055 + 31.0); k = open * (1.0 - woods * 0.8) * smoothstep(0.55, 0.74, patchy + verge * 0.13) * 0.55; size = 0.7 + 0.6 * r2; own = 1.0; float hue = fract(floor(pNoise(p * 0.021 + 7.0) * 9.0) * 0.37 + step(0.82, r3) * 0.4); petal = hue < 0.28 ? vec3(0.95, 0.42, 0.66) : hue < 0.52 ? vec3(0.96, 0.95, 0.90) : hue < 0.74 ? vec3(0.98, 0.80, 0.16) : vec3(0.52, 0.42, 0.90);" },
-    sasa: { sp: 0.8, P: 16, R: 48, grows: "wood", make: sasa, rule: "k = open * smoothstep(0.22, 0.5, woods) * smoothstep(0.34, 0.56, n2) * 0.9; size = 0.8 + 0.7 * n1; own = 1.0;" },
-    fern: { sp: 1.7, P: 10.2, R: 28, grows: "wood", model: "nature_fern", parts: /_a$/, rule: "k = open * smoothstep(0.18, 0.45, woods) * smoothstep(0.30, 0.55, pNoise(p * 0.07 + 90.0)); size = 0.9 + 0.9 * r2; own = 1.0; tone = vec3(1.9, 2.0, 1.2);" },
+    sasa: { sp: 0.8, P: 16, R: 48, grows: "wood", make: sasa, rule: "k = open * smoothstep(0.22, 0.5, woods) * smoothstep(0.26, 0.48, n2) * 0.95; size = 0.8 + 0.7 * n1; own = 1.0;" },
+    fern: { sp: 1.3, P: 10.4, R: 28, grows: "wood", model: "nature_fern", parts: /_a$/, rule: "k = open * smoothstep(0.18, 0.45, woods) * smoothstep(0.22, 0.48, pNoise(p * 0.07 + 90.0)); size = 0.9 + 0.9 * r2; own = 1.0; tone = vec3(1.9, 2.0, 1.2);" },
     herb: { sp: 2.6, P: 10.4, R: 22, grows: "open", model: "nature_shrub_a", parts: /_d$/, rule: "k = open * smoothstep(0.45, 0.68, pNoise(p * 0.06 + 50.0) + verge * 0.12) * 0.7; size = 1.0 + 0.8 * r2; own = 1.0; tone = vec3(1.5, 1.55, 1.2);" }
   };
   // how far out, by graphics tier; 0 leaves the plants to the older, sparser grass

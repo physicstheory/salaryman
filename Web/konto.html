@@ -4006,6 +4006,7 @@ function makeWorld(seed, report) {
   }
   report("laying the coastal expressway", 0.985);
   planHighway(world);
+  if (window.LAND && LAND.on) { try { LAND.settle(world); } catch (e) { console.warn("[Konto] land: cuttings left as they were:", e); } }     // the railway's and the expressway's cuttings, before a country road is laid along the top of one
   report("joining the towns to the expressway", 0.988);
   planLinks(world);
   planSki(world);
@@ -4365,7 +4366,7 @@ function planCountry(world) {
   ((world.ski && world.ski.resorts) || []).forEach(r => { const x = r.base[0] + r.dir[0] * 40, z = r.base[1] + r.dir[1] * 40; r.road = spur(x, z, r.baseY, r.name + " Ski Road", "ski", 5200); });
   sites.forEach(s => { const x = s.x + Math.sin(s.yaw) * 22, z = s.z + Math.cos(s.yaw) * 22; s.road = !!spur(x, z, s.h, s.name + " Road", "onsen", 4200); });
   const REACH = { lighthouse: 4200, windfarm: 4800, mast: 4200, rest: 900, farm: 2600, lookout: 2200, camp: 1600, shrine: 2600 };
-  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" || m.kind === "camp" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
+  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" ? 20 : m.kind === "camp" ? 25 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
   console.log("[Konto] the country: " + sites.length + " hot springs, " + marks.length + " landmarks, " + roads + " country roads to them (" + km.toFixed(1) + " km)");
 }
 
