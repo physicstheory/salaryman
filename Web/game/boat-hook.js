@@ -170,7 +170,7 @@
   function nameTex(txt) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
     const g = cv.getContext("2d"); g.clearRect(0, 0, 512, 96); g.fillStyle = "#16202c";
-    g.font = "800 64px " + (typeof UI === "string" ? UI : "sans-serif"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 256, 50);
+    g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, txt, 256, 50, 480, 64, "800 {}px " + (typeof UI === "string" ? UI : "sans-serif"));
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
   }
 
@@ -515,7 +515,7 @@
       for (let y = -0.6; y < DECK_Y; y += 0.3) K.add(cylM(0.016, 0.016, 0.44, 6), steel, sd * (PIER_HW + 0.05), y, s, Math.PI / 2);
     });
     // a sign at the shore end
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshStandardMaterial({ map: signTex(where), roughness: 0.6 }));
+    const sg = new THREE.Mesh(SignShape.geo(1.6, 0.5), new THREE.MeshStandardMaterial({ map: signTex(where), roughness: 0.6 }));
     sg.position.set(-PIER_HW - 0.06, g0 + 1.6, 0.8); sg.rotation.y = -Math.PI / 2; G.add(sg);
     K.add(boxM(0.1, 1.9, 0.1), timber, -PIER_HW - 0.1, g0 + 0.95, 0.2); K.add(boxM(0.1, 1.9, 0.1), timber, -PIER_HW - 0.1, g0 + 0.95, 1.4);
     K.build(G);
@@ -561,10 +561,10 @@
   }
   function signTex(where) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 160; const g = cv.getContext("2d");
-    g.fillStyle = "#14324f"; g.fillRect(0, 0, 512, 160); g.strokeStyle = "#f2efe6"; g.lineWidth = 6; g.strokeRect(8, 8, 496, 144);
+    g.fillStyle = "#14324f"; g.fillRect(0, 0, 512, 160); g.strokeStyle = "#f2efe6"; SignShape.border(g, 0, 0, 512, 160, 9, 6);
     g.fillStyle = "#f2efe6"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "800 54px " + (typeof UI === "string" ? UI : "sans-serif"); g.fillText("桟橋", 256, 58);
-    g.font = "700 30px " + (typeof UI === "string" ? UI : "sans-serif"); g.fillText((where || "PIER").toUpperCase() + "  ·  PIER", 256, 116);
+    SignShape.text(g, (where || "PIER").toUpperCase() + "  ·  PIER", 256, 116, 420, 30, "700 {}px " + (typeof UI === "string" ? UI : "sans-serif"));
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
   }
 

@@ -70,16 +70,19 @@ export class InteriorEngine {
       g.fillStyle=bg;g.fillRect(0,0,W,H);const wash=g.createLinearGradient(0,0,0,H);wash.addColorStop(0,'rgba(255,255,255,.10)');wash.addColorStop(1,'rgba(0,0,0,.08)');g.fillStyle=wash;g.fillRect(0,0,W,H);
       g.fillStyle=fg;g.globalAlpha=.65;g.fillRect(pad,H*.19,Math.max(3,W*.003),H*.62);g.globalAlpha=1;
       const family=fonts?.style?fonts.style('interior:'+text,{text,stable:true,prefer:['gothic','corporate'],avoid:['pixel','cute']}).family:"'Konto Sans','Yu Gothic',sans-serif";
-      let size=Math.round(H*.43);g.font=`600 ${size}px ${family}`;while(g.measureText(text).width>W-pad*4&&size>H*.2){size--;g.font=`600 ${size}px ${family}`;}
-      g.textAlign='center';g.textBaseline='middle';g.fillStyle=fg;g.fillText(text,W*.52,H*.52,W-pad*4);
+      // it shrinks until the ink itself fits, whatever the board
+      const room=W-pad*5,ink=()=>{const m=g.measureText(text);return Math.max(m.width,(m.actualBoundingBoxLeft||0)+(m.actualBoundingBoxRight||0));};
+      g.textAlign='center';g.textBaseline='middle';g.fillStyle=fg;let size=Math.round(H*.43);g.font=`600 ${size}px ${family}`;
+      for(let k=0;k<6&&ink()>room;k++){size=Math.max(1,Math.floor(size*Math.min(.98,room/ink())*10)/10);g.font=`600 ${size}px ${family}`;}
+      g.fillText(text,W*.51,H*.52);
       const map=new T.CanvasTexture(c);map.encoding=T.sRGBEncoding;map.anisotropy=4;
       mat=new T.MeshStandardMaterial({map,normalMap:this.texture('metal','normalMap'),roughnessMap:this.texture('metal','roughnessMap'),roughness:.65,metalness:.05,emissive:0xffffff,emissiveMap:map,emissiveIntensity:.12,fog:false});mat.userData.shDry=true;this.signs.set(key,mat);
     }
-    const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat);mesh.name='Architectural sign · '+text;
-    this.box(mesh,w+.035,h+.035,.045,0,0,-.028,'metal',0x77838a);
-    this.box(mesh,.012,h+.018,.012,-w/2-.008,0,.001,'metal',0xb8c2c6);
-    this.box(mesh,.012,h+.018,.012,w/2+.008,0,.001,'metal',0xb8c2c6);
-    const back=new T.Mesh(new T.PlaneGeometry(w,h),mat);back.position.z=-.054;back.rotation.y=Math.PI;mesh.add(back);
+    // round corners on the face and on the board behind it (Web/art/signshape.js); square only where the engine runs without the game
+    const SS=globalThis.SignShape,face=SS?SS.geo(w,h):new T.PlaneGeometry(w,h),mesh=new T.Mesh(face,mat);mesh.name='Architectural sign · '+text;
+    if(SS){const board=new T.Mesh(SS.geo(w+.035,h+.035,.045),this.material('metal',0x77838a));board.position.z=-.028;board.userData.shDry=true;mesh.add(board);}
+    else this.box(mesh,w+.035,h+.035,.045,0,0,-.028,'metal',0x77838a);
+    const back=new T.Mesh(face,mat);back.position.z=-.054;back.rotation.y=Math.PI;mesh.add(back);
     mesh.userData.shDry=true;return mesh;
   }
   shelf(root,width,kind='metal',accent=0x314b4b) {

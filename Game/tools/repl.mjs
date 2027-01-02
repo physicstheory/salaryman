@@ -21,6 +21,8 @@ const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable
 const ctx = await browser.newContext({ viewport: { width: +(process.env.VW || 960), height: +(process.env.VH || 540) }, deviceScaleFactor: +(process.env.DPR || 1) });
 // TIER=high|ultra boots at that graphics tier (switching later with applyTier skips what only boot builds, such as the reflection map)
 if (process.env.TIER) await ctx.addInitScript(t => { try { localStorage.setItem("konto.tier", t); localStorage.setItem("konto.tierPicked", "1"); } catch (e) {} }, process.env.TIER);
+// INIT=<file.js>: loaded before the game's own scripts (signs-audit.js watches what is painted from the first canvas on)
+if (process.env.INIT) await ctx.addInitScript({ path: path.resolve(process.env.INIT) });
 const page = await ctx.newPage();
 page.on("pageerror", e => console.log("[pageerror]", String(e).slice(0, 200)));
 page.on("console", m => { const t = m.text(); if (/shader|land|THREE|WebGLProgram|\[Clay\]|\[NextGen\]/i.test(t)) console.log("[console]", t.slice(0, 900)); });
