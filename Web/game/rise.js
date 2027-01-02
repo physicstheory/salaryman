@@ -91,12 +91,12 @@
     try {
       const B = ShopRooms.batch(), A = ShopRooms.ownAtlas(1024, 256), dark = f.home === "park";
       ShopRooms.scope(A, () => {
-        const uv = ShopRooms.print("rise|door|" + f.home, 512, 110, (x, w, h) => { x.fillStyle = dark ? "#23272b" : "#f4ece4"; x.fillRect(0, 0, w, h); x.fillStyle = dark ? "#e8dcc2" : "#7a4a44"; x.textAlign = "center"; x.font = "700 50px " + (typeof JP === "string" ? JP : "sans-serif"); x.fillText(H.jp, w / 2, 56, w - 30); x.font = "600 24px " + (typeof UI === "string" ? UI : "sans-serif"); x.fillText(H.en, w / 2, 94, w - 30); });
+        const uv = window.StationMall.signed(ShopRooms.print("rise|door|" + f.home, 512, 110, (x, w, h) => { x.fillStyle = dark ? "#23272b" : "#f4ece4"; x.fillRect(0, 0, w, h); x.fillStyle = dark ? "#e8dcc2" : "#7a4a44"; x.textAlign = "center"; SignShape.text(x, H.jp, w / 2, 56, w * 0.84, 50, "700 {}px " + (typeof JP === "string" ? JP : "sans-serif")); SignShape.text(x, H.en, w / 2, 91, w * 0.84, 23, "600 {}px " + (typeof UI === "string" ? UI : "sans-serif")); }));
         const k = dark ? "granite" : "limestone", c = dark ? 0x6a7076 : 0xf0e4da;
         B.box(k, 5.4, 0.14, 3.0, 0, 0.05, -0.5, { c }); B.box("darksteel", 5.8, 0.2, 2.8, 0, 3.15, -0.4); B.box("warmled", 5.0, 0.03, 2.0, 0, 3.04, -0.4);
         for (const s of [-1, 1]) { B.box(k, 0.5, 3.1, 0.5, s * 2.5, 1.55, 0.6, { c }); B.box(k, 1.2, 0.6, 0.6, s * 3.5, 0.3, 0.4, { c }); for (let i = 0; i < 4; i++) B.geo("leaf", new THREE.SphereGeometry(1, 10, 8), s * 3.5 + (i - 1.5) * 0.28, 0.82, 0.4, { sc: [0.24, 0.3, 0.24], c: 0x67874f }); }
         B.box(k, 5.0, 3.0, 0.2, 0, 1.5, -1.5, { c }); B.box("darksteel", 2.5, 2.6, 0.08, 0, 1.3, -1.38); for (const s of [-1, 1]) { B.box("warmled", 1.1, 2.4, 0.02, s * 0.6, 1.3, -1.33, { c: 0xffe3bd }); B.quad("glass", 1.1, 2.4, s * 0.6, 1.3, -1.3, null); B.box("chrome", 0.03, 0.9, 0.05, s * 0.1, 1.15, -1.28); }
-        B.quad("goods", 2.6, 0.56, 0, 2.86, 1.02, uv); B.box("darksteel", 2.7, 0.64, 0.03, 0, 2.86, 1.0); B.box("steel", 0.34, 0.6, 0.06, 1.85, 1.35, -1.36);
+        B.quad("goods", 2.6, 0.56, 0, 2.86, 1.02, uv); B.plate("darksteel", 2.7, 0.64, 0.03, 0, 2.86, 1.0); B.box("steel", 0.34, 0.6, 0.06, 1.85, 1.35, -1.36);
         B.build(g, "home entrance");
       });
     } catch (e) { fail(e, "entrance"); }

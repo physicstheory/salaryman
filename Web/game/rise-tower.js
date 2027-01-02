@@ -118,7 +118,7 @@
     for (const s of [-1, 1]) { DK.box(5.2, 0.7, 1.5, s * (pod * 0.66), 0.35, pod + 0.8); for (let i = 0; i < 6; i++) leaves(LF, s * (pod * 0.66) + (i - 2.5) * 0.85, 1.05, pod + 0.8, 0.62, rnd1); }
     const nameC = document.createElement("canvas"); nameC.width = 1024; nameC.height = 256; { const g = nameC.getContext("2d"); g.fillStyle = "#2b2823"; g.fillRect(0, 0, 1024, 256); g.fillStyle = "#e9cf9d"; g.textAlign = "center"; g.font = "600 128px " + (typeof JP === "string" ? JP : "serif"); g.fillText("天 上", 512, 138); g.font = "500 46px " + (typeof UI === "string" ? UI : "sans-serif"); g.fillText("TENJŌ  RESIDENCE", 512, 212); }
     const nt = new THREE.CanvasTexture(nameC); nt.encoding = THREE.sRGBEncoding; const nameM = new THREE.MeshStandardMaterial({ map: nt, emissive: new THREE.Color(1, 1, 1), emissiveMap: nt, emissiveIntensity: 0.5, roughness: 0.5 }); applyPbrKit(nameM, "metal", { detail: 0.3 }); nameM.map = nt;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 1.1), nameM); sign.position.set(0, 6.9, pod + 0.05); group.add(sign);
+    const sign = new THREE.Mesh(SignShape.geo(4.4, 1.1), nameM); sign.position.set(0, 6.9, pod + 0.05); group.add(sign);
     const leaf = pbrMat("leaf", 0x35532a, { side: THREE.DoubleSide, roughness: 0.85 });
     [[G, glass], [SL, stone], [BR, bronze], [DK, dark], [WM, warm], [LF, leaf]].forEach(([g, m], i) => group.add(g.mesh(m, i < 2)));
     grounds(plot, group, pod, stone);
