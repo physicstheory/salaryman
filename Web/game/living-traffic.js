@@ -188,13 +188,12 @@
   function fresh(ki) { const k = CAR_KINDS[ki]; return { kind: ki, lane: -1, s: 0, v: 0, half: k.L / 2, top: k.top, live: false, uv: [0, 0], colour: [1, 1, 1], pace: 0.86 + Math.random() * 0.2, t: 0, near: false, x: 0, z: 0 }; }
   function populate() {
     traffic.cars = []; traffic.byLane.forEach(l => { l.length = 0; }); LT.near = []; LT.far = []; LT.stats = { made: 0, lost: 0, turns: 0, uturns: 0 };
-    const scale = clamp(traffic.max / 130, 0.4, 1.25), small = [], any = [];
+    const small = [], any = [];
     CAR_KINDS.forEach((k, i) => { if (k.dispatch || k.exotic || !(k.share > 0)) return; any.push([i, k.share]); if (!k.wide) small.push([i, k.share]); });
     const sA = any.reduce((a, e) => a + e[1], 0), sS = small.reduce((a, e) => a + e[1], 0), wide = [];
     for (let li = 0; li < LT.main; li++) {
       const l = traffic.lanes[li]; if (l.wide && l.length > 400) wide.push(li);
-      const want = l.length * l.dens * scale, n = Math.floor(want + Math.random()); if (!n) continue;
-      const gap = l.length / n; for (let i = 0; i < n; i++) put(pick(l.wide ? any : small, Math.random() * (l.wide ? sA : sS)), li, gap * (i + 0.15 + Math.random() * 0.6));
+      for (const at of trafficSpawn(l)) put(pick(l.wide ? any : small, Math.random() * (l.wide ? sA : sS)), li, at);
     }
     // the exotics: one or two of each on the whole island, somewhere. You may go a long time without seeing one
     CAR_KINDS.forEach((k, i) => { if (!k.exotic || !wide.length) return; for (let n = 0; n < 2; n++) { const li = wide[(Math.random() * wide.length) | 0]; put(i, li, Math.random() * traffic.lanes[li].length * 0.9); } });
@@ -299,6 +298,21 @@
     return o;
   };
 
+  // The near cars by where they are, in squares of 32 m, so that each looks only at those around it. Sorted once a frame.
+  const squares = new Map(), found = [], SQ = 32;
+  LT.sort = function () {
+    if (squares.size > 4000) squares.clear(); else squares.forEach(l => { l.length = 0; });
+    for (const i of LT.near) { const c = traffic.cars[i]; if (!c.live || !c.at) continue; const k = Math.floor(c.at.x / SQ) * 4096 + Math.floor(c.at.z / SQ); let l = squares.get(k); if (!l) squares.set(k, l = []); l.push(i); }
+  };
+  LT.around = function (x, z, R) {
+    found.length = 0;
+    for (let i = Math.floor((x - R) / SQ); i <= Math.floor((x + R) / SQ); i++) for (let j = Math.floor((z - R) / SQ); j <= Math.floor((z + R) / SQ); j++) { const l = squares.get(i * 4096 + j); if (l) for (const q of l) found.push(q); }
+    return found;
+  };
+  // Out of sight nobody stops at a red light; the time it would have cost is taken off the speed instead. Without it cars would come into the
+  // streets round the player faster than they leave, and wherever he stood would jam.
+  function pace(lane) { if (lane.drag === undefined) lane.drag = 1 / (1 + (lane.xstops ? lane.xstops.length : 0) * 16 * lane.speed / Math.max(60, lane.length)); return lane.drag; }
+
   // ---- the far traffic -----------------------------------------------------------------------------------------------------------------------------------------------
   function advance(li) {
     const list = traffic.byLane[li]; if (!list.length) return;
@@ -306,7 +320,7 @@
     for (let k = list.length - 1; k >= 0; k--) {
       const idx = list[k]; if (idx === undefined) continue; const car = traffic.cars[idx]; if (car.near) continue;
       const dt = Math.min(2, LT.time - car.t); car.t = LT.time; if (dt <= 0) continue;
-      let want = Math.min(lane.speed, car.top) * (car.pace || 1); const e = car.exit;
+      let want = Math.min(lane.speed, car.top) * (car.pace || 1) * pace(lane); const e = car.exit;
       if (e && !e.replan && e.s - car.s < 30) want = Math.min(want, traffic.lanes[e.to].speed + Math.max(0, e.s - car.s) * 0.25);
       let to = car.s + want * dt;
       const wrap = k + 1 >= list.length && lane.loop && list.length > 1;
@@ -471,7 +485,15 @@
   LT.end = function (which) { (which || ["mid", "far"]).forEach(s => { (sets[s] || []).forEach((o, ki) => { if (!o) return; o.count = count[s][ki]; o.visible = o.count > 0; if (o.count) { o.instanceMatrix.updateRange.count = o.count * 16; o.instanceMatrix.needsUpdate = true; o.instanceColor.updateRange.count = o.count * 3; o.instanceColor.needsUpdate = true; } }); }); };
   LT.drawFar = function () {
     const c = camera.position;
-    for (const idx of LT.far) { const car = traffic.cars[idx], p = LT.whereFar(car); car.fx = p; LT.draw(car.kind, p.x, p.y, p.z, p.yaw, p.pitch, 0, car.colour, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z)); }
+    camera.getWorldDirection(_p); const vx = _p.x, vz = _p.z;
+    for (const idx of LT.far) {
+      const car = traffic.cars[idx], ex = car.x - c.x, ez = car.z - c.z, e2 = ex * ex + ez * ez, e = Math.sqrt(e2);
+      let p;
+      if (e > 420) {       // past there, where the lane is and which way it runs is all anyone can see
+        const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = car.fx || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; car.fx = p;
+        if (ex * vx + ez * vz < -0.35 * e) continue;       // well behind the camera
+      } else car.fx = p = LT.whereFar(car);
+      LT.draw(car.kind, p.x, p.y, p.z, p.yaw, p.pitch, 0, car.colour, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z)); }
   };
   // The bays. Which car stands in one never changes: it is worked out from the bay.
   const KERB = ["kei", "hatch", "sedan", "suv", "keivan", "onebox", "hatch", "sedan"], DECK = ["kei", "hatch", "sedan", "suv", "saloon", "sedan", "hatch", "onebox", "sports", "kei", "saloon", "suv"];

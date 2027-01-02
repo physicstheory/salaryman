@@ -18709,6 +18709,13 @@ function trafficPose(lane, car) {
   return p;
 }
 
+// Where the cars of one lane start the day, by how busy that road is: metres along it, spread out, with the odd gap. They are put out
+// once, over the whole island, when the world is made (LIVING.build), and never taken away again.
+function trafficSpawn(lane) {
+  const n = Math.floor(lane.length * lane.dens * clamp(traffic.max / 260, 0.35, 0.6) + Math.random()), gap = lane.length / Math.max(1, n), at = [];
+  for (let i = 0; i < n; i++) at.push(gap * (i + 0.15 + Math.random() * 0.6));
+  return at;
+}
 function buildTraffic(w, root) {
   traffic.lanes = [];
   traffic.cars = [];
@@ -18790,6 +18797,7 @@ function carCircles(x, z, yaw, kind, out) {
   return kind.W * 0.5;
 }
 const _cc1 = [], _cc2 = [];
+const _bend = {};
 function trafficAhead(car, idx, dt) {
   const kind = CAR_KINDS[car.kind], a = car.at, sy = Math.sin(car.yawNow), cy = Math.cos(car.yawNow);
   const look = 9 + car.v * 2.4 + kind.L * 0.5;
@@ -18824,8 +18832,8 @@ function trafficAhead(car, idx, dt) {
     for (let k = 0; k < 3; k++) see(_cc1[k][0], _cc1[k][1], R, 0, false);
   }
   if (!(car.ignore > 0)) {
-    for (let jj = 0; jj < LIVING.near.length; jj++) {
-      const j = LIVING.near[jj], o = traffic.cars[j];
+    for (const j of LIVING.around(a.x, a.z, look + 6)) {
+      const o = traffic.cars[j];
       if (j === idx || !o.live || !o.at || o.lane === car.lane) continue;
       if (Math.abs(o.at.x - a.x) > look + 6 || Math.abs(o.at.z - a.z) > look + 6) continue;
       if (Math.abs(o.at.y - a.y) > 2.6) continue;
@@ -18851,8 +18859,8 @@ function trafficAhead(car, idx, dt) {
   // curves: slow for the bend before you are in it
   const lane = traffic.lanes[car.lane];
   if (lane && !car.dispatch) {
-    const p2 = sampleLane(lane, car.s + 20 + car.v * 0.8);
-    let dy = Math.abs(p2.yaw - car.yawNow); while (dy > Math.PI) dy = Math.abs(dy - Math.PI * 2);
+    const p2 = LIVING.at(lane, car.s + 20 + car.v * 0.8, _bend);      // (only which way it runs: no need to ask how high the ground is)
+    let dy = Math.abs(Math.atan2(p2.hx, p2.hz) - car.yawNow); while (dy > Math.PI) dy = Math.abs(dy - Math.PI * 2);
     if (dy > 0.12) cap = Math.min(cap, Math.max(3.5, Math.sqrt(2.0 / (dy / 20))));
   }
   // jammed against something that is not going to move: after a while, edge on
@@ -18995,6 +19003,7 @@ function updateTraffic(dt, at) {
   }
 
   // Everything ahead of each car that is not in its own lane's queue.
+  LIVING.sort();
   for (const c of NEAR) {
     const car = traffic.cars[c];
     if (!car.live || !car.at) continue;
