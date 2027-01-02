@@ -43,6 +43,12 @@
     robbery:   { delta: -16, label: "Armed robbery",              icon: "robbery",   cooldown: 60, same: ["holdup", "robbed"] },
     escape:    { delta: -2,  label: "Ran from the police",        icon: "escape",    cooldown: 60 },
     harass:    { delta: -2,  label: "Harassed a stranger",        icon: "harass",    cooldown: 10 },
+    // stopping to talk (game/talk.js)
+    courtesy:   { delta: 0.5, label: "Showed some manners",       icon: "service",   cooldown: 12 },
+    disrespect: { delta: -2,  label: "Disrespected someone",      icon: "harass",    cooldown: 3, same: ["harass"] },
+    disturb:    { delta: -3,  label: "Caused a scene",            icon: "harass",    cooldown: 60 },
+    amends:     { delta: 1.5, label: "Said sorry, and meant it",  icon: "service",   cooldown: 20 },
+    share_food: { delta: 3,   label: "Shared your food",          icon: "service",   cooldown: 20 },
     broken_word: { delta: -3, label: "Broke your word",           icon: "broken" },
     keep_wallet: { delta: -8, label: "Kept a stranger's wallet",  icon: "keep" },
     help_directions: { delta: 3, label: "Showed someone the way", icon: "directions" },
@@ -152,36 +158,42 @@
   // Stop someone where they stand for a gesture, and put them back on their way after it.
   function hold(p, pose, secs, onEnd) {
     if (!p || p.state === "dead" || p.state === "down") return;
+    if (p._stop) p._stop();
     if (p.state !== "greet" && p.state !== "ask" && p.state !== "follow") p._prev = p.state;
     p.state = "greet"; p.t = 0; p._greetFor = secs; p._greetEnd = onEnd || null;
     if (p.icon) p.icon.visible = false;
     if (pose) pedPlay(p, pose, 0.3);
   }
   function release(p) {
+    if (p._room) { p._room(); return; }                                           // somebody in a shop or a station goes back to what they were doing
     const prev = p._prev || "wander"; p._prev = null;
     if (prev === "commute") { pedPlay(p, "walk", 0.3, p.sp / WALK_SPEED); p.state = "commute"; p.t = 0; }
     else if (prev === "walk" || prev === "idle") { pedSet(p, "walk"); }
     else { pedSet(p, "wander"); p.wh = p.yaw; }
   }
+  const away = p => { if (p._room) hold(p, "cower", 2.2); else pedSet(p, "flee", player.pos); };
   function face(p, x, z, dt) { let dy = Math.atan2(x - p.x, z - p.z) - p.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.yaw += dt == null ? dy : dy * Math.min(1, dt * 6); }
 
   // ---- on foot, free to roam? ------------------------------------------------------------------------------------------------------------------------
   function onFoot() {
     try {
       return player.placed && title.started && !paused && player.mode === "walk" && !drive.car && !drive.train && !flight.active && !chute.active
-        && !interior.active && !cut.active && !phone.open && !heist.stage && !service.active && !shops.inside && !(typeof gunArmed === "function" && gunArmed() && gun.aimIn);
+        && (!interior.active || !!(S.talk && S.talk.roomFree())) && !cut.active && !phone.open && !heist.stage && !service.active && !shops.inside && !(typeof gunArmed === "function" && gunArmed() && gun.aimIn);
     } catch (e) { return false; }
   }
+  // everyone he could speak to: the street's people, or the room's when he is indoors (talk.js knows who they are)
+  const folk = () => { try { if (interior.active) return S.talk ? S.talk.indoor() : []; } catch (e) { /* no rooms yet */ } return peds.list; };
   const dist = p => Math.hypot(p.x - player.pos.x, p.z - player.pos.z);
   const camFwd = () => ({ x: -Math.sin(yaw), z: -Math.cos(yaw) });
 
   // ---- regard: lock on to someone ----------------------------------------------------------------------------------------------------------------------
   function regardTarget() {
     const f = camFwd(); let best = null, bs = 1e9;
-    for (const p of peds.list) {
+    for (const p of folk()) {
       if (p.state === "dead" || p.state === "down" || p.state === "flee") continue;
+      if (interior.active && Math.abs(p.y - player.pos.y) > 1.6) continue;       // another floor
       const dx = p.x - player.pos.x, dz = p.z - player.pos.z, d = Math.hypot(dx, dz);
-      if (d > 11 || d < 0.4) continue;
+      if (d > (interior.active ? 6 : 11) || d < 0.4) continue;
       const cos = (dx * f.x + dz * f.z) / d; if (cos < 0.62) continue;
       const s = d * (1.6 - cos);
       if (s < bs) { bs = s; best = p; }
@@ -196,7 +208,7 @@
 #rgdmark .ch { width: 22px; height: 12px; margin: 0 auto 4px; border: solid #f3f1ec; border-width: 0 2.5px 2.5px 0; transform: rotate(45deg) translate(-3px,-3px); width: 10px; height: 10px; filter: drop-shadow(0 1px 2px #000); }
 #rgdmark .nm { color: #f3f1ec; font-size: 12px; font-weight: 600; text-shadow: 0 1px 3px #000; white-space: nowrap; }
 #rgdmark .dg { color: rgba(243,241,236,0.78); font-size: 11px; font-weight: 500; text-shadow: 0 1px 3px #000; white-space: nowrap; margin-top: 1px; }
-#rgdmark .tp { font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: rgba(243,241,236,0.7); text-shadow: 0 1px 2px #000; }
+#rgdmark .tp { font-size: 12px; color: rgba(243,241,236,0.7); text-shadow: 0 1px 2px #000; }
 #rgdmark .tp.hothead { color: #ff8a6a; } #rgdmark .tp.proud { color: #e7c37a; } #rgdmark .tp.meek { color: #a9c9e8; }
 #rgdkeys { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 33; pointer-events: none; display: none;
   gap: 18px; font: 600 13px/1 'Konto Sans', Arial, sans-serif; color: #f3f1ec; text-shadow: 0 1px 3px #000; }
@@ -214,8 +226,10 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
     return (S.ui = { mark: mark, keys: keysEl, help: hp, padKeys: null });
   }
   function drawRegard() {
-    const u = ui(), p = S.regard;
-    if (!p || !S.regardHeld) { u.mark.style.display = "none"; u.keys.style.display = "none"; return; }
+    const u = ui(), p = S.regard || (S.talk && S.talk.partner());
+    if (!p || !(S.regardHeld || (S.talk && S.talk.partner()))) {
+      const hint = S.talk && S.talk.hint();
+      if (hint) { u.mark.style.display = "none"; if (u.keys.innerHTML !== hint) u.keys.innerHTML = hint; u.keys.style.display = "flex"; return; } u.mark.style.display = "none"; u.keys.style.display = "none"; return; }
     camera.updateMatrixWorld();
     const v = new THREE.Vector3(p.x, p.y + 1.95 * (p.h || 1), p.z).project(camera);
     if (v.z > 1) { u.mark.style.display = "none"; } else {
@@ -227,7 +241,7 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       const tp = u.mark.querySelector(".tp"); tp.textContent = TEMPER_NAME[ps.temper]; tp.className = "tp " + ps.temper;
     }
     const gp = pad.index >= 0;
-    const html = gp ? "<span><b>B</b>Bow</span><span><b>RT</b>Antagonise</span>" : "<span><b>B</b>Bow</span><span><b>N</b>Antagonise</span>";
+    const html = S.talk ? S.talk.strip(p, gp) : gp ? "<span><b>B</b>Bow</span><span><b>RT</b>Antagonise</span>" : "<span><b>B</b>Bow</span><span><b>N</b>Antagonise</span>";
     if (u.keys.innerHTML !== html) u.keys.innerHTML = html;
     u.keys.style.display = "flex";
   }
@@ -235,7 +249,7 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
     const show = S.cardOn || (S.regardHeld && !S.regard);
     if (!show) { hud.card(null); return; }
     hud.card({ honor: honor.value, honorTier: honor.tier(), respect: respect.value, respectTier: respect.tier(), rank: respect.rank().base || respect.rankIndex() ? respect.rank().name : "",
-               ledger: honor.ledger, keys: pad.index >= 0 ? [["LT", "Regard"], ["B", "Bow"], ["RT", "Antagonise"]] : [["Z", "Regard"], ["B", "Bow"], ["N", "Antagonise"]] });
+               ledger: honor.ledger, keys: pad.index >= 0 ? [["LT", "Regard"], ["B", "Bow"], ["RT", "Disrespect"], ["A", "Talk"]] : [["Z", "Regard"], ["E", "Talk"], ["B", "Bow"], ["N", "Disrespect"]] });
   }
 
   // ---- greeting ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -260,23 +274,25 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       if (kind === "bow") seikoGesture("bow", 2.0); else seikoGesture("scoff", 1.7);
       return true;
     }
-    const ps = person(p);
+    const ps = person(p), lead = S.talk ? S.talk.lead(kind, p) : 0;             // what he says first, and how long it takes him
     // a very bad name makes even the proud nervous
     if (kind === "antagonize" && honor.value < -55 && Math.random() < 0.5) ps.temper = "meek";
     seikoGesture(kind === "bow" ? "bow" : "scoff", kind === "bow" ? 2.2 : 1.7);
     const res = respect.greet(kind, ps);
     if (res.harass) honor.deed("harass");
+    honor.deed(kind === "bow" ? (res.reply === "puzzled" || p._anger ? "" : "courtesy") : "disrespect");
     const r = res.reply;
     setTimeout(() => {
       if (!p || p.state === "dead" || p.state === "down") return;
+      if (S.talk && S.talk.react(kind, p, r)) return;
       if (r === "ignore") { sayLine(pick(["…", ""]), 1.2); return; }
-      if (r === "flee") { pedSet(p, "flee", player.pos); sayLine(pick(LINES.flee)); return; }
+      if (r === "flee") { away(p); sayLine(pick(LINES.flee)); return; }
       const pose = { deep: "deepbow", bow: "bow", nod: "nod", puzzled: "folded", flinch: "cower", offended: "folded", glare: "square", backsdown: "bow", squareup: "square" }[r];
-      hold(p, pose, r === "squareup" ? 3.2 : r === "flinch" ? 1.8 : 2.0, r === "flinch" && Math.random() < 0.5 ? (q => pedSet(q, "flee", player.pos)) : null);
+      hold(p, pose, r === "squareup" ? 3.2 : r === "flinch" ? 1.8 : 2.0, r === "flinch" && Math.random() < 0.5 ? away : null);
       p._faceSeiko = true;
       if (r === "squareup") { p._squared = (p._squared || 0) + 1; if (p._squared > 1) { vitals.stress = Math.min(1, vitals.stress + 0.1); sayLine("Back off!"); if (typeof rumble === "function") rumble(0.5, 0.3, 140); return; } }
       sayLine(pick(LINES[r] || [""]));
-    }, kind === "bow" ? 600 : 450);
+    }, (kind === "bow" ? 600 : 450) + lead);
     return true;
   }
 
@@ -479,8 +495,9 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
 
   // ---- every frame, after the people have moved ----------------------------------------------------------------------------------------------------------
   function peopleTick(dt) {
-    for (const p of peds.list) {
+    for (const p of folk()) {
       if (p.state === "greet") {
+        if (p._room) p.t += dt;                                                   // the street's own clock for its people does not run indoors
         if (p._faceSeiko) face(p, player.pos.x, player.pos.z, dt);
         if (p.t > p._greetFor) {
           p._faceSeiko = false;
@@ -515,7 +532,9 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       if (S.regardHeld && edge(PAD.B)) greet("bow");
       else if (S.regardHeld && rtEdge) greet("antagonize");
       else if (!S.regardHeld && edge(PAD.B) && S.bowedBy && now() - S.bowedBy.t < 4) greet("bow");
-      if (S.req && edge(PAD.A)) helpAct(false);
+      if (S.req && edge(PAD.A) && helpAct(false)) { was[PAD.A] = true; }
+      else if (S.talk && edge(PAD.A)) S.talk.say();
+      if (S.talk && edge(PAD.X)) S.talk.give();
       if (S.req && edge(PAD.X) && S.req.carrying) helpAct(true);
     }
     for (const i of [PAD.A, PAD.B, PAD.X]) was[i] = b(i);
@@ -528,10 +547,11 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       if (!peds.list) return;
       padTick();
       S.regardHeld = (S.keyRegard || S.padRegard) && onFoot();
-      if (S.regardHeld) { if (!S.regard || S.regard.state === "dead" || S.regard.state === "flee" || peds.list.indexOf(S.regard) < 0 || dist(S.regard) > 14) S.regard = regardTarget(); }
+      if (S.regardHeld) { if (!S.regard || S.regard.state === "dead" || S.regard.state === "flee" || folk().indexOf(S.regard) < 0 || dist(S.regard) > 14) S.regard = regardTarget(); }
       else S.regard = null;
+      if (S.talk) S.talk.tick(dt);
       peopleTick(dt); askTick(dt); bowersTick(); gestureTick(); rankTick();
-      drawRegard(); drawCard();
+      drawRegard(); document.body.classList.toggle("regarding", S.ui.keys.style.display === "flex"); drawCard();
     } catch (e) { if (!S.warned) { S.warned = true; console.warn("[Konto] standing tick:", e); } }
   };
 
@@ -543,7 +563,9 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
     if (e.repeat) return;
     if (e.code === "KeyB") { if (greet("bow")) e.preventDefault(); }
     else if (e.code === "KeyN") { if (greet("antagonize")) e.preventDefault(); }
-    else if (e.code === "KeyE" && S.req) { if (helpAct(false)) { e.preventDefault(); e.stopImmediatePropagation(); } }
+    else if (e.code === "KeyE" && S.req && helpAct(false)) { e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (e.code === "KeyE" && S.talk && S.talk.say()) { e.preventDefault(); e.stopImmediatePropagation(); }
+    else if (e.code === "KeyG" && S.talk && S.talk.give()) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === "KeyK" && S.req && S.req.carrying) { if (helpAct(true)) { e.preventDefault(); e.stopImmediatePropagation(); } }
   }, true);
   window.addEventListener("keyup", e => { if (e.code === "KeyZ") S.keyRegard = false; });
@@ -557,6 +579,9 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
   // a new game starts a new man
   const newGame = window.newGameBackup;
   if (typeof newGame === "function") window.newGameBackup = function () { const r = newGame.apply(this, arguments); honor.value = 10; honor.ledger.length = 0; respect.load({ rank: "outsider", earned: 0 }); return r; };
+
+  // what talk.js builds on
+  Object.assign(S, { person: person, who: who, hold: hold, release: release, away: away, face: face, onFoot: onFoot, dist: dist, folk: folk, gesture: seikoGesture, greet: greet, now: now });
 
   hud.mount();
   // on a train or in a car the people tick above does not run: make sure nothing is left hanging over the picture

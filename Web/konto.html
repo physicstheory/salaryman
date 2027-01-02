@@ -1107,7 +1107,7 @@
 <div id="hud">
   <div id="minimapwrap">
     <canvas id="minimap" width="680" height="400"></canvas>
-    <div id="radarbars"><i id="rbHealth"><b></b></i><i id="rbStress"><b></b><s></s></i></div>
+    <div id="radarbars"><i id="rbHealth"><b></b></i><i id="rbStress"><b></b><s></s></i><i id="rbFood" title="Food"><b></b></i></div>
     <em id="adrenTag">ADRENALINE</em>
   </div>
   <div id="notifs"></div>
@@ -9928,6 +9928,7 @@ function fillPause(name) {
       '<p class="pkicker">On you</p><p class="pbig">' + yenText(purse.yen) + '</p>' +
       '<p class="pkicker">Health</p>' + gbar(vitals.health, "#6cc487") +
       '<p class="pkicker">Stress</p>' + gbar(vitals.stress, "#f0b45a") +
+      (vitals.food === undefined ? "" : '<p class="pkicker">Food</p>' + gbar(vitals.food, "#7fb4e0")) +
       '<p class="pkicker">Wanted</p><p class="pbig">' + (wanted.stars ? "★".repeat(wanted.stars) : "Nobody is looking") + '</p>');
   } else if (name === "info") {
     const towns = world.cities.map(c => {
@@ -9942,11 +9943,11 @@ function fillPause(name) {
       kvRow("Equipment wheel", "Q · hold LB") + kvRow("Radio", "R tap · hold · D-pad left") + kvRow("Headlights", "L · D-pad right") + kvRow("Hail a taxi (on foot)", "H · D-pad right") + kvRow("Regard someone (on foot)", "hold Z · hold LT, hands empty") + kvRow("Bow / antagonise", "B / N · B / RT while regarding") + kvRow("Help a stranger", "E · A") + kvRow("Get in / out", "F · Y") + kvRow("Walk / fly", "G · D-pad down") + '</div>' +
       '<div><h3>Developed by Ink Games</h3><p>Powered by Shigoto Engine. Thank you to the artists and open-source contributors who helped build Konto.</p><button class="menu-btn" type="button" onclick="document.getElementById(\'assetcredits\').showModal()">Credits &amp; licenses</button></div>' +
       '<div><h3>The island</h3>' + towns + '</div>' +
-      '<div><h3>Good to know</h3><p>Food you buy can be eaten at once or kept: hold LB and pick it from the wheel.</p>' +
+      '<div><h3>Good to know</h3><p>Food you buy can be eaten at once or kept: hold LB (or Q) and pick it from the wheel, or press J to eat what you are carrying. Stay fed and your health slowly mends.</p>' +
       '<p>Toll gates on the highway take cash, or the NH Tolls card if you have activated it in Wallet: with the card you do not stop.</p>' +
       '<p>Parcels are left at the safehouse nearest you. Press Y at the pile to open them.</p></div>');
   } else if (name === "stats") {
-    set("pstats", [["Money", yenText(purse.yen)], ["Health", Math.round(vitals.health * 100) + "%"], ["Stress", Math.round(vitals.stress * 100) + "%"],
+    set("pstats", [["Money", yenText(purse.yen)], ["Health", Math.round(vitals.health * 100) + "%"], ["Stress", Math.round(vitals.stress * 100) + "%"], ["Food", Math.round((vitals.food === undefined ? 1 : vitals.food) * 100) + "%"],
       ["Awake for", hm(vitals.awake || 0)], ["Where", nav.place && nav.place.street ? nav.place.street : "Tōkonto"], ["Photographs taken", String(phone.gallery.length)],
       ["Criminal record", record.arrests ? record.offences + " offence" + (record.offences === 1 ? "" : "s") + (record.owed ? ", " + record.owed + " h service owed" : "") : "Clean"], ["Things bought", String(shops.basket.length)], ["Cars owned", String(garage.cars.length)], ["Driving", drive.car ? CAR_KINDS[drive.car.kind].name : "on foot"]]
       .map(r => '<div class="statrow"><span>' + r[0] + '</span><b>' + r[1] + '</b></div>').join(""));
@@ -43008,6 +43009,7 @@ function inCrowdTick(R, dt) {
   }
   const W = R.W || IN_W, D = R.D || IN_D, px = player.pos.x - R.ox, pz = player.pos.z - R.oz;
   for (const w of R.crowd) {
+    if (w.hold) { w.f.mixer.update(dt); continue; }   // talking to Seiko (talk.js)
     if (w.staff) { w.f.mixer.update(dt); continue; }
     if (w.sitT > 0) {                                       // sitting: until they get up and go somewhere else
       w.sitT -= dt; if (w.sitT <= 0) { if (w.seat) w.seat.taken = null; w.seat = null; w.going = null; w.wait = 1 + Math.random() * 2; pedPlay(w.f, "idle", 0.5); }
@@ -46975,7 +46977,11 @@ radioLoadMusic();
 <script src="game/station-city.js"></script>
 <script src="game/seamless-hook.js"></script>
 <script src="game/station-aaa.js"></script>
+<script src="game/talk-data.js"></script>
+<script src="game/talk.js"></script>
 <script src="game/phone-hand.js"></script>
+<script src="game/eat.js"></script>
+<script src="game/yatai.js"></script>
 <script src="game/title-board.js"></script>
 <script src="game/type-hook.js"></script>
 <script src="game/street-dress.js"></script>

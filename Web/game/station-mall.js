@@ -1159,6 +1159,7 @@
     if (!R.crowdOn) { crowdInit(R); if (!R.crowdOn) return; }
     const px = player.pos.x - R.ox, pz = player.pos.z - R.oz, py = R.curY || 0;
     for (const w of R.walkers) {
+      if (w.hold) { w.f.mixer.update(dt); continue; }   // talking to Seiko (talk.js)
       // far from you, on another floor, the animation runs at a lower rate
       const near = w.staff || (Math.abs((w.y || 0) - py) < 3 && Math.hypot((w.x || 0) - px, (w.z || 0) - pz) < 26);
       w.acc = (w.acc || 0) + dt; if (!near && w.acc < 0.1) continue;
