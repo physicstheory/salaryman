@@ -114,6 +114,8 @@
     };
     const sameRoad = (a, b) => a.road >= 0 ? a.road === b.road && a.city === b.city : a.key !== undefined && a.key === b.key;
     const free = (l, s) => l.loop || (s > 2 && s < l.length - 2);
+    // a turn has to come in before the place where the lane's own turns leave it: a car that came in past there was carried back to it in one step
+    const enter = (l, s) => l.loop || (s > 2 && s < l.length - LEAD - 2);
     const has = new Set();
     for (let li = 0; li < N; li++) {
       const l = traffic.lanes[li]; if (l.loop) continue;
@@ -123,7 +125,7 @@
       for (const R of [34, 60]) { if (n) break; for (const c of passing(E.x, E.y, E.z, R, li)) {
         const o = traffic.lanes[c.li]; if (sameRoad(l, o) && o.dir !== l.dir) continue;
         for (const [x0, x1] of [[out, LEAD], [out, LEAD * 2], [Math.min(3, out), LEAD]]) {
-          const sF = l.length - x0, sT = c.s + x1; if (!free(o, sT)) continue;
+          const sF = l.length - x0, sT = c.s + x1; if (!enter(o, sT)) continue;
           const pts = curve(at(l, sF), at(o, sT)); if (!pts) continue;
           l.ends.push({ s: sF, c: connect(pts, li, sF, c.li, norm(o, sT)), w: o.dens * o.speed }); has.add(li + ">" + c.li); o.fed++; n++; break;
         }
@@ -160,7 +162,7 @@
     // still nothing: whatever lane is nearest, by whatever curve reaches it
     for (let li = 0; li < N; li++) {
       const l = traffic.lanes[li]; if (l.loop || l.ends.length) continue; const E = at(l, l.length);
-      for (const c of passing(E.x, E.y, E.z, 90, li)) { const o = traffic.lanes[c.li]; for (const x0 of [8, 20, 35]) { const sF = l.length - Math.min(x0, l.length * 0.4); let pts = null, sT = 0; for (const x1 of [LEAD, 24, 40]) { sT = c.s + x1; if (free(o, sT) && (pts = curve(at(l, sF), at(o, sT), true))) break; } if (pts) { l.ends.push({ s: sF, c: connect(pts, li, sF, c.li, norm(o, sT)), w: 1 }); o.fed++; break; } } if (l.ends.length) break; }
+      for (const c of passing(E.x, E.y, E.z, 90, li)) { const o = traffic.lanes[c.li]; for (const x0 of [8, 20, 35]) { const sF = l.length - Math.min(x0, l.length * 0.4); let pts = null, sT = 0; for (const x1 of [LEAD, 24, 40]) { sT = c.s + x1; if (enter(o, sT) && (pts = curve(at(l, sF), at(o, sT), true))) break; } if (pts) { l.ends.push({ s: sF, c: connect(pts, li, sF, c.li, norm(o, sT)), w: 1 }); o.fed++; break; } } if (l.ends.length) break; }
     }
     // How many turn off. Each side road takes from the roads past it as much as it carries, so the town does not empty into the country
     // over an hour of play, nor the other way about.

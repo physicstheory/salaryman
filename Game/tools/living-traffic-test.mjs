@@ -62,13 +62,14 @@ const cars = await ask(() => {
    out.places.push({nm,near:near.length,far:LIVING.far.length,stopped:near.filter(c=>c.v<.3).length,ms:+(ms/(n-6)).toFixed(2),worst:+worst.toFixed(1),undrawn,jn:jumps.length,jumps:jumps.sort((a,b)=>b[0]-a[0]).slice(0,6)});
   }
   camera.position.copy(cam0);
-  out.live=[live0,traffic.cars.filter(c=>c.live).length];out.rep=LIVING.report();out.dead=LIVING.audit().slice(0,20);out.ms=Math.round(performance.now()-T0);
+  out.live=[live0,traffic.cars.filter(c=>c.live).length];out.rep=LIVING.report();out.dead=LIVING.audit().slice(0,20);out.late=traffic.lanes.map((l,i)=>[i,l.conn&&traffic.lanes[l.to],l.toS]).filter(([i,t,s])=>t&&!t.loop&&t.ends.length&&s>Math.min(...t.ends.map(e=>e.s))).map(([i,t,s])=>[i,Math.round(s),Math.round(t.length)]).slice(0,20);out.ms=Math.round(performance.now()-T0);
   return out;
 });
 if (cars.error) check(false, "the traffic runs", cars.error);
 else {
   check(cars.live[0] > 3000 && cars.live[0] === cars.live[1], cars.live[1] + " cars on the map, the same ones at the end as at the start", cars.live);
   check(cars.dead.length === 0, "every lane leads somewhere", cars.dead);
+  check(cars.late.length === 0, "every turn comes in before its new lane's own turns leave", cars.late);
   cars.places.forEach(p => { check(p.undrawn === 0 && !p.jumps.length, p.nm + ": " + p.near + " cars near, " + p.far + " beyond, none lost or moved (" + p.ms + " ms a frame)", p); });
 }
 
