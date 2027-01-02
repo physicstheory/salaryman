@@ -1,7 +1,8 @@
 // Yatai: street food stalls (2027-01-02). A wooden cart with a cloth roof, lanterns, a hot plate and someone cooking behind it.
 //
 // Three kinds (grilled skewers, octopus balls and potatoes, sweets) stand against the walls of the busier pavements, about sixty of them over
-// the island, always the same ones. Only the nearest few are in the scene. Walk up, press F (pad Y): pick something, eat it there or keep it.
+// the island, always the same ones. Only the nearest few are in the scene. Walk up, hold Z (L2): what it sells is listed bottom right, and goes straight into his hand.
+// F (pad Y) opens the same as a menu, which can also keep it for later.
 //
 // Where: along the footways people really use (pedNet), close to shops, where there is a wall behind and the cart's whole footprint is clear of
 // buildings, roads, shop doors, vending machines, street furniture and the line people walk.
@@ -130,16 +131,20 @@
     if (!o || !window.career || !career.menu) return shut(); cry(o, "vendor_hello"); const off = window.standing && standing.honor ? standing.honor.effects().priceMul : 1;
     career.menu({ head: o.kind.name, tag: o.kind.jp, body: "You have " + yenText(purse.yen) + ".", cancel() {}, opts: o.kind.sells.map(q => { const it = ITEM[q[0]], p = Math.round(q[1] * off / 10) * 10; return { label: it.name, note: it.note + " · " + yenText(p), dim: purse.yen < p, fn: () => buy(o, it, p) }; }) });
   };
-  function buy(o, it, p) {
+  Y.hello = o => cry(o, "vendor_hello");
+  Y.offers = o => { const off = window.standing && standing.honor ? standing.honor.effects().priceMul : 1; return o.kind.sells.map(q => ({ it: ITEM[q[0]], price: Math.round(q[1] * off / 10) * 10 })); };
+  Y.buy = (o, it, p, now) => buy(o, it, p, now);
+  function buy(o, it, p, straight) {
     const pay = now => { if (purse.yen < p) return; purse.yen -= p; Y.sold++; try { noteBuy("yatai", p); } catch (e) { /* no loyalty card */ } bagAdd(it.id, 1); cry(o, "vendor_thanks"); if (o.cook) { pedPlay(o.cook, "bow", 0.3); o.ct = 1.6; } if (!now || !consumeItem(it.id)) say(it.name + " in your bag. Press J to eat.", 3); };
+    if (straight !== undefined) { pay(straight); return; }
     career.menu({ head: it.name, tag: yenText(p), body: it.note + ".", cancel() {}, opts: [{ label: "Eat it now", fn: () => pay(true) }, { label: "Keep it for later", fn: () => pay(false) }] });
   }
-  const here = () => { if (!Y.live.length || interior.active || drive.car || drive.train || player.mode !== "walk" || cut.active || (S() && S().regardHeld)) return null; for (const o of Y.live) if (Math.hypot(o.front[0] - player.pos.x, o.front[1] - player.pos.z) < 1.5) return o; return null; };
+  const here = () => { if (!Y.live.length || interior.active || drive.car || drive.train || player.mode !== "walk" || cut.active) return null; for (const o of Y.live) if (Math.hypot(o.front[0] - player.pos.x, o.front[1] - player.pos.z) < 1.5) return o; return null; };
   const S = () => window.standing;
   Y.here = here;
   const use = window.useRide, pr = window.updatePrompt;
   window.useRide = function () { const o = here(); if (o) { Y.open(o); return; } return use.apply(this, arguments); };
-  window.updatePrompt = function () { const o = here(); if (o) { setPromptText(o.kind.name + ": buy something to eat"); return; } return pr.apply(this, arguments); };
+  window.updatePrompt = function () { const o = here(); if (o && window.ACTS && !document.body.classList.contains("touch")) { setPromptText(null); return; } if (o) { setPromptText(o.kind.name + ": buy something to eat"); return; } return pr.apply(this, arguments); };
 
   // ---- each frame --------------------------------------------------------------------------------------------------------------------------------------
   let gen = null, t = 0, forWorld = null;
