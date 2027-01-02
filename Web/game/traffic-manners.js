@@ -134,6 +134,13 @@
     if (o.count >= o.instanceMatrix.count) return; const a = car.at, y = car.yawNow === undefined ? a.yaw : car.yawNow, sy = Math.sin(y), cy = Math.cos(y);
     _p.set(a.x + sy * along_ + cy * across, a.y + up - Math.sin(a.pitch || 0) * along_, a.z + cy * along_ - sy * across); _e.set(a.pitch || 0, y, 0, "YXZ"); _q.setFromEuler(_e); _m.compose(_p, _q, _s); o.setMatrixAt(o.count++, _m);
   }
+  // where the back and the front of this kind of car really are at the height of its lamps (the models are not all as long as the catalogue says)
+  const ends = [];
+  function endsOf(ki, up, w) {
+    if (ends[ki]) return ends[ki]; const k = CAR_KINDS[ki], g = LT.shape(ki, "mid"), e = [-(k.L * 0.5 + 0.03), k.L * 0.5 + 0.02]; if (!g) return e;
+    const P = g.attributes.position; let lo = 1e9, hi = -1e9; for (let i = 0; i < P.count; i++) { if (Math.abs(P.getY(i) - up) > 0.22 || Math.abs(Math.abs(P.getX(i)) - w) > 0.24) continue; const z = P.getZ(i); if (z < lo) lo = z; if (z > hi) hi = z; }
+    if (lo < -0.5 && hi > 0.5) { e[0] = lo - 0.035; e[1] = hi + 0.035; } return (ends[ki] = e);
+  }
   M.lights = function (dt) {
     if (!M.on || !LT.root) return; if (!lamps || lamps.root !== LT.root || !lamps.brake.parent) lamps = make(LT.root);
     lamps.brake.count = lamps.side.count = 0; const c = camera.position, R2 = 130 * 130, blink = (LT.time * 1.45) % 1 < 0.55;
@@ -141,14 +148,14 @@
       const car = traffic.cars[i]; if (!car.live || !car.at) continue;
       const dv = (car.v - (car.v0 === undefined ? car.v : car.v0)) / Math.max(dt, 0.001); car.v0 = car.v; car.brk = Math.max(dv < -0.9 || car.v < 0.25 ? 0.35 : 0, (car.brk || 0) - dt);       // (held on for a moment, so it does not flicker)
       if ((car.at.x - c.x) ** 2 + (car.at.z - c.z) ** 2 > R2) continue;
-      const k = CAR_KINDS[car.kind], two = TWO_WHEELERS[k.body], up = Math.max(0.42, Math.min(0.95, k.H * 0.40)), back = -(k.L * 0.5 + 0.03), w = two ? 0 : k.W * 0.5 - 0.2;
+      const k = CAR_KINDS[car.kind], two = TWO_WHEELERS[k.body], up = Math.max(0.42, Math.min(0.95, k.H * 0.40)), w = two ? 0 : k.W * 0.5 - 0.2, E = endsOf(car.kind, up, w), back = E[0];
       if (car.brk > 0) { put(lamps.brake, car, w, back, up); if (!two) put(lamps.brake, car, -w, back, up); }
       if (!blink || two) continue;
       const lane = traffic.lanes[car.lane]; let sig = 0;
       if (car.halt && !car.halt.bus && car.halt.s - car.s < 14) sig = 2; else if (car.halt && car.halt.s - car.s < 22) sig = 1; else if (car.out > LT.time) sig = -1;
       else if (lane.conn) sig = lane.side; else if (car.sigT > LT.time) sig = car.sig;
       else if (car.exit && !car.exit.replan && car.exit.s - car.s < 32) { const t = traffic.lanes[car.exit.to]; sig = t.side || 0; }
-      if (sig) for (const d of sig === 2 ? [1, -1] : [sig]) { put(lamps.side, car, d * (w + 0.06), back, up); put(lamps.side, car, d * (w + 0.06), k.L * 0.5 + 0.02, up); }
+      if (sig) for (const d of sig === 2 ? [1, -1] : [sig]) { put(lamps.side, car, d * (w + 0.06), back, up); put(lamps.side, car, d * (w + 0.06), E[1], up); }
     }
     [lamps.brake, lamps.side].forEach(o => { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; });
   };

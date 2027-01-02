@@ -19,7 +19,7 @@
   const LT = window.LIVING = { ready: false, time: 0, near: [], far: [], stats: { made: 0, lost: 0, turns: 0, uturns: 0 } };
   const TAU = Math.PI * 2, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   const lean = () => typeof gfx === "object" && (gfx.tier === "low" || perf.potato);
-  const activeR = () => (lean() ? 260 : 340) * (traffic.lean ? 0.8 : 1);
+  const activeR = () => (lean() ? 220 : 290) * (traffic.lean ? 0.8 : 1);
   LT.viewR = () => lean() ? 1000 : 1500;
   LT.parkR = () => lean() ? 600 : 900;
 
@@ -126,8 +126,8 @@
   function density(l) {
     if (l.kind === "ring") return 1 / 150; if (l.kind === "express") return 1 / 130;
     let u = 0; const n = l.kind === "street" ? 3 : 9, q = {}; for (let i = 0; i < n; i++) { at(l, l.length * (i + 0.5) / n, q); u += Math.pow(urbanAt(q.x, q.z), 0.55); }
-    if (l.kind === "street") return (0.12 + 0.88 * u / n) / (l.hw >= 6 ? 46 : l.hw >= 4.4 ? 62 : 105);
-    return (0.10 + 0.90 * u / n * (l.elevated ? 1.25 : 1.9)) / (l.elevated ? 48 : l.wide ? 40 : 46);
+    if (l.kind === "street") return (0.12 + 0.88 * u / n) / (l.hw >= 6 ? 32 : l.hw >= 4.4 ? 42 : 75);
+    return (0.10 + 0.90 * u / n * (l.elevated ? 1.2 : 1.5)) / (l.elevated ? 48 : l.wide ? 40 : 46);
   }
   // At a crossroads with lights: left from the kerb lane into the kerb lane, right from the middle into the middle, giving way to what comes
   // the other way. Before, a car only ever turned where its road came to an end.
@@ -562,15 +562,17 @@
     const k = i * 3, A = o.instanceColor.array; A[k] = colour[0]; A[k + 1] = colour[1]; A[k + 2] = colour[2]; c[ki] = i + 1; if (LT.drawn && LT.drawn[set] !== undefined) LT.drawn[set]++; return true;
   };
   LT.end = function (which) { (which || ["mid", "far"]).forEach(s => { (sets[s] || []).forEach((o, ki) => { if (!o) return; o.count = count[s][ki]; o.visible = o.count > 0; if (o.count) { o.instanceMatrix.updateRange.count = o.count * 16; o.instanceMatrix.needsUpdate = true; o.instanceColor.updateRange.count = o.count * 3; o.instanceColor.needsUpdate = true; } }); }); };
+  let turnF = 0, lastT = 0;
   LT.drawFar = function () {
-    const c = camera.position;
+    const c = camera.position, step = Math.min(0.1, Math.max(0, LT.time - lastT)); lastT = LT.time; turnF++;
     camera.getWorldDirection(_p); const vx = _p.x, vz = _p.z;
     for (const idx of LT.far) {
       const car = traffic.cars[idx], ex = car.x - c.x, ez = car.z - c.z, e2 = ex * ex + ez * ez, e = Math.sqrt(e2);
-      let p;
+      let p = car.fx;
       if (e > 420) {       // past there, where the lane is and which way it runs is all anyone can see
-        const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = car.fx || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; car.fx = p;
-        if (ex * vx + ez * vz < -0.35 * e) continue;       // well behind the camera
+        if (ex * vx + ez * vz < -0.35 * e) { if (p) p.far = false; continue; }       // well behind the camera
+        if (p && p.far && (idx + turnF) & 3) { p.x += p.hx * car.v * step; p.z += p.hz * car.v * step; }       // straight on for three frames, looked up on the fourth
+        else { const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = p || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.hx = o.hx; p.hz = o.hz; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; car.fx = p; }
       } else car.fx = p = LT.whereFar(car);
       LT.draw(car.kind, p.x, p.y, p.z, p.yaw, p.pitch, 0, car.colour, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z)); }
   };

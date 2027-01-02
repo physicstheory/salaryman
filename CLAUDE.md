@@ -33,7 +33,7 @@ The look is `Web/art/ui.css` (loaded last, wins over `interface.css` and module 
 
 ## Roads and cars
 
-Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 4,000 to 6,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
+Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 7,000 to 12,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. City streets off the avenues have a lane each way too (`LIVING.streetLanes`, kind "street", off `?streetcars=0`), cars turn at junctions giving way to oncoming ones (`junctionTurns`), and `Web/game/traffic-manners.js` (window.MANNERS, off `?manners=0`) does lane changes, bus stops, taxis and vans at the kerb, steering round parked cars, brake lights and indicators. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
 
 ## Highways and direction signs
 
@@ -46,6 +46,10 @@ Every car on the island exists for good (`Web/game/living-traffic.js`, window.LI
 ## Stations
 
 `Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.
+
+## Crowds
+
+`Web/game/crowd.js` (window.CROWD, off `?crowd=0`) puts hundreds of people on the pavements round the player (`TIER`: 70 low, 220 medium, 460 high, 680 ultra). Each look is a real figure from `pplFigure` boiled down to about 2,500 and 800 triangles with its walk baked into a texture, so a look is one draw call; only the nearest 4 to 24 are real figures in `peds.list` (`p.crowd`, `p.met`), swapped in the same place and clothes. How busy a street is: `BUSY` by the building beside it, `HOURS` by the clock, stations, rain. Nobody may appear or go in sight, except through a door; `CROWD.adopt(p)` takes over somebody walking out of reach. A new clip or body needs nothing here: the figure is baked as `pplFigure` returns it. Everyone walks with `pedNetStep`. Console: `CROWD.report()`; before a photograph `CROWD.settle()`. Test: `node Game/tools/crowd-test.mjs`.
 
 ## How people look (faces, clothes, weather)
 

@@ -19094,6 +19094,7 @@ function toggleHeadlights() {
   say(drive.car.lights ? "Headlights on" : "Headlights off", 1.6);
 }
 
+let aheadTurn = 0;
 function updateTraffic(dt, at) {
   if (!traffic.ready) return;
   const counts = new Array(CAR_KINDS.length).fill(0);
@@ -19116,11 +19117,12 @@ function updateTraffic(dt, at) {
   }
 
   // Everything ahead of each car that is not in its own lane's queue.
-  LIVING.sort();
+  LIVING.sort(); aheadTurn++;
   for (const c of NEAR) {
     const car = traffic.cars[c];
     if (!car.live || !car.at) continue;
-    car.cap = car.dispatch ? Infinity : trafficAhead(car, c, dt);
+    if (car.dispatch) car.cap = Infinity;
+    else { const far = Math.abs(car.at.x - at.x) > 110 || Math.abs(car.at.z - at.z) > 110; if (!far || car.cap === undefined || (c + aheadTurn) % 3 === 0) car.cap = trafficAhead(car, c, far ? dt * 3 : dt); }        // (well away from you they look ahead every third frame)
     if (car.crash > 0) car.crash -= dt;
   }
 
@@ -20294,14 +20296,16 @@ function pedNetStep(p, dt) {
     }
     p.crossing = XX || null; p.waitX = null;
   }
-  const L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01;
+  let L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01; const fx = p.x, fz = p.z;
   p.nu += p.sp * (p.crossing ? 1.15 : 1) * dt / L;
-  if (p.nu >= 1) { p.nu = 0; p.crossing = null; p.prev = p.na; p.na = p.nb; p.nb = p.next ? p.next(p) : -1; if (p.nb < 0) { p.nb = p.na; p.arrived = true; return true; } }
+  if (p.nu >= 1) { p.nu = 0; p.crossing = null; p.prev = p.na; p.na = p.nb; p.nb = p.next ? p.next(p) : -1; if (p.nb < 0) { p.nb = p.na; p.arrived = true; return true; } L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01; }
   const ux = (X[p.nb] - X[p.na]) / L, uz = (Z[p.nb] - Z[p.na]) / L, lat = p.crossing ? p.lat * 1.6 : p.lat;
   const bx = X[p.na] + (X[p.nb] - X[p.na]) * p.nu, bz = Z[p.na] + (Z[p.nb] - Z[p.na]) * p.nu;
   p.x = bx - uz * lat; p.z = bz + ux * lat;
   // the line itself is on the pavement; a step to the side of it near a corner might not be
   if (!p.crossing && lat && xingRoadAt(p.x, p.z, 0)) { p.x = bx; p.z = bz; }
+  // round a corner their side of the pavement is suddenly somewhere else: they walk over to it
+  const gx = p.x - fx, gz = p.z - fz, gd = Math.hypot(gx, gz), gm = (p.sp * 1.55 + 0.1) * dt; if (gd > gm && gd < 4) { p.x = fx + gx * gm / gd; p.z = fz + gz * gm / gd; }
   const want = Math.atan2(ux, uz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 6);
   return true;
 }
@@ -42288,17 +42292,17 @@ function commuteTick(dt) {
   }
 }
 function pedsTick(dt) {
-  if (!peds.tpl || !player.placed || interior.active || flight.active || chute.active || !world.cities) { pedLockMark(null); return; }
+  if (!peds.tpl || !player.placed || interior.active || flight.active || chute.active || !world.cities) { pedLockMark(null); if (window.CROWD) CROWD.hide(); return; }
   const at = drive.car ? drive.car.pos : player.pos, fast = drive.car ? Math.abs(drive.car.speed || 0) : 0;
   // keep the street populated
-  const rush = rushNow(), want = Math.round(pedWanted() * (fast > 20 ? 0.5 : 1) * (rush.night ? 0.35 : 1));
+  const crowd = window.CROWD && CROWD.on, rush = rushNow(), want = Math.round(pedWanted() * (crowd && pedNet.ready && CROWD.looks.length > 3 ? 0.6 : 1) * (fast > 20 ? 0.5 : 1) * (rush.night ? 0.35 : 1));
   peds.spawnT -= dt;
   if (peds.spawnT <= 0 && peds.list.filter(p => p.state !== "dead" && !p.commuter).length < want) { peds.spawnT = 0.25; pedSpawn(); }
   if (!drive.car || fast < 20) commuteTick(dt);
   const tmp = {}, car = drive.car;
   for (let n = peds.list.length - 1; n >= 0; n--) {
     const p = peds.list[n], d = Math.hypot(p.x - at.x, p.z - at.z);
-    if (d > 130 || (p.state === "dead" && p.t > 60 && d > 40)) { pedRemove(p); continue; }
+    if (d > 130 || (p.state === "dead" && p.t > 60 && d > 40)) { if (crowd) CROWD.adopt(p); pedRemove(p); continue; }
     p.t += dt;
     if (p.state === "walk") {
       p.idleIn -= dt;
@@ -42358,6 +42362,7 @@ function pedsTick(dt) {
       if (p.briefcase && d < 45) pedCaseHang(p);
     }
   }
+  if (crowd) CROWD.tick(dt, at, fast);
   pedLockMark(gun.lock);
 }
 // ---- aiming at people: the soft lock --------------------------------------------------------------------------------------------------------
@@ -46745,6 +46750,7 @@ radioLoadMusic();
 <script>if (window.KONTO_DESKTOP) { var ah = document.getElementById('addhint'); if (ah) ah.innerHTML = '<br><b>F8</b> add your own cars and road textures, or drop the files on this window<br><b>F9</b> get the latest version of the game'; }</script>
 
 <script src="game/npc-look.js"></script>
+<script src="game/crowd.js"></script>
 <script src="game/engine-hook.js"></script>
 <script src="game/persist-hook.js"></script>
 <script src="game/standing-hook.js"></script>
