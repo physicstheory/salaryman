@@ -608,6 +608,8 @@ float npcPattern( float id, vec2 p ) {
     m.customProgramCacheKey = () => "npc-umbrella1" + (clear ? "c" : "o"); return (brollyMats[key] = m);
   }
   // the arm that holds one up: worked out once for a body (elbow in, fist in front of the shoulder), and laid over its walk, idle and run
+  // and over what people do while they talk (talk.js), so that in the rain it stays up through a bow or a nod; eating and phoning need the hand
+  const HELD = { walk: 1, idle: 1, run: 1, chatting: 1, nod: 1, bow: 1, deepbow: 1, folded: 1, square: 1 };
   function holdOf(e) {
     if (e.npcHold) return e.npcHold;
     const root = e.root, B = {}; root.traverse(o => { if (o.isBone) B[o.name.replace(/^Bip01_/, "")] = o; });
@@ -623,7 +625,7 @@ float npcPattern( float id, vec2 p ) {
     const local = arm[2].matrixWorld.clone().invert().multiply(new THREE.Matrix4().compose(grip, new THREE.Quaternion().setFromEuler(new THREE.Euler(0.08, 0, -side.x * -0.10)), new V3(1, 1, 1)));
     const tracks = all.map((b, i) => [b.name + ".quaternion", b.quaternion.clone()]); all.forEach((b, i) => b.quaternion.copy(keep[i])); if (par) par.add(root); root.updateMatrixWorld(true);
     const names = new Set(tracks.map(t => t[0])), clips = {};
-    ["walk", "idle", "run"].forEach(k => { const c = e.clips && e.clips[k]; if (!c) return; clips[k] = new THREE.AnimationClip(c.name + "_brolly", c.duration, c.tracks.filter(t => !names.has(t.name)).concat(tracks.map(t => new THREE.QuaternionKeyframeTrack(t[0], [0, c.duration], [t[1].x, t[1].y, t[1].z, t[1].w, t[1].x, t[1].y, t[1].z, t[1].w])))); });
+    Object.keys(HELD).forEach(k => { const c = e.clips && e.clips[k]; if (!c) return; clips[k] = new THREE.AnimationClip(c.name + "_brolly", c.duration, c.tracks.filter(t => !names.has(t.name)).concat(tracks.map(t => new THREE.QuaternionKeyframeTrack(t[0], [0, c.duration], [t[1].x, t[1].y, t[1].z, t[1].w, t[1].x, t[1].y, t[1].z, t[1].w])))); });
     return (e.npcHold = { local, clips, tracks });
   }
   window.NPC_LOOK_HOLD = e => holdOf(e).tracks;             // (for the viewer)
@@ -684,7 +686,7 @@ float npcPattern( float id, vec2 p ) {
     const glare = cl.temp > 22 && cl.sun > 0.5 && cl.hour > 9 && cl.hour < 16.5;
     for (const p of peds.list) {
       const L = p.look; if (!L || !L.e) continue;
-      const calm = !!CARRY[p.clip] && p.state !== "flee" && p.state !== "yk", want = !calm ? null : wet ? L.brolly : glare ? L.parasol : null;
+      const calm = !!(L.up ? HELD : CARRY)[p.clip] && p.state !== "flee" && p.state !== "yk", want = !calm ? null : wet ? L.brolly : glare ? L.parasol : null;
       if (!!want === !!L.up) { L.due = 0; continue; }
       if (!want && !calm) { NL.umbrella(p, null); continue; }        // hands up, a call, a fall: it is dropped at once
       if (!L.due) { L.due = clock + (p.t < 1 ? 0 : 0.5 + (L.seed % 97) / 97 * 7); if (p.t >= 1) continue; }
