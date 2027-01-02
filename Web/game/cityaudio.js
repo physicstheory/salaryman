@@ -462,6 +462,7 @@
     let people = 0;
     const at = player.pos;
     if (ok) for (const p of peds.list) { if (p.state === "dead") continue; const d = Math.hypot(p.x - at.x, p.z - at.z); if (d < 40) people += d < 12 ? 1.5 : 1; }
+    if (ok && window.CROWD) people += CROWD.count(at.x, at.z, 40);
     const night = typeof nightState === "object" && nightState.lit > 0.5;
     if (CRW.g) {
       const room = indoors() ? 0.12 : 1, car = inCar() ? 0.25 : 1;

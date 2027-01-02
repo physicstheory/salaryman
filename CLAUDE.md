@@ -33,7 +33,7 @@ The look is `Web/art/ui.css` (loaded last, wins over `interface.css` and module 
 
 ## Roads and cars
 
-Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 4,000 to 6,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
+Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 7,000 to 12,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. City streets off the avenues have a lane each way too (`LIVING.streetLanes`, kind "street", off `?streetcars=0`), cars turn at junctions giving way to oncoming ones (`junctionTurns`), and `Web/game/traffic-manners.js` (window.MANNERS, off `?manners=0`) does lane changes, bus stops, taxis and vans at the kerb, steering round parked cars, brake lights and indicators. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
 
 ## Highways and direction signs
 
@@ -72,6 +72,10 @@ Duncan, 2027-01-02: Seiko is a law-abiding citizen; no buying weapons, he can't 
 ## Airport
 
 `Web/game/airport-city.js` (window.AirportCity) builds the inside of Tōkonto Airport (three terminals: arrivals, departures, flight deck, platforms, gate concourses), `airport-grounds.js` the outside (folded crane-wing roofs, forecourt, ring road, avenue, car parks P1 to P4, tower, cargo depot) and `airport-line.js` the train from the city stations. Everything outside is laid out in the airport's own frame (`fromRectLocal(x, z, ap.cx, ap.cz, ap.yaw)`, x along the runway, z towards the city); other features should use `ap.tzDoor`, `ap.cargo` and `ap.schoolSite` rather than fixed numbers. Roads reach the traffic through `LIVING.addRoad`/`addLoop`, one way round the ring. Off: `?airportcity=0`. Test, in seconds: `node Game/tools/airport-grounds-test.cjs` and `airport-hall-test.cjs` (need `PLAYWRIGHT=<path>`); walking, flying and driving through it: `airport-journey-test.mjs`.
+
+## Crowds
+
+`Web/game/crowd.js` (window.CROWD, off `?crowd=0`) puts hundreds of people on the pavements round the player (`TIER`: 70 low, 220 medium, 460 high, 680 ultra). Each look is a real figure from `pplFigure` boiled down to about 2,500 and 800 triangles with its walk baked into a texture, so a look is one draw call; only the nearest 4 to 24 are real figures in `peds.list` (`p.crowd`, `p.met`), swapped in the same place and clothes. How busy a street is: `BUSY` by the building beside it, `HOURS` by the clock, stations, rain. Nobody may appear or go in sight, except through a door; `CROWD.adopt(p)` takes over somebody walking out of reach. A new clip or body needs nothing here: the figure is baked as `pplFigure` returns it. Everyone walks with `pedNetStep`. Console: `CROWD.report()`; before a photograph `CROWD.settle()`. Test: `node Game/tools/crowd-test.mjs`.
 
 ## How people look (faces, clothes, weather)
 

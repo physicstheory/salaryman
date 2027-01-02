@@ -38,6 +38,8 @@
     if (world.sampleLand(x, z) < 0.9 || furniture(x, z, 1.7) || walkLine(x, z, 1.0)) return false;
     const y = [-1, 1].map(s => world.footY(...at(s * W / 2, 0))); return Math.abs(y[0] - y[1]) < 0.12;
   }
+  // (an alley has no pavement of its own: a stall there would stand in the middle of the way through)
+  const inAlley = (x, z) => world.cities.some(c => (c.streetPlan || []).some(L => !(L.fw > 0) && L.runs.some(r => { const a = L.pt(r[0]), b = L.pt(r[1]), dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z) < L.hw + 1.1; })));
   function* plan() {
     const out = [], doors = shops.list.filter(s => s.door && !s.vend).map(s => s.door), seed = (a, b) => rnd(Math.round(a), Math.round(b), 9173);
     // busy pavement: points of the footway network with a shop door within 45 m, those near a station first
@@ -55,7 +57,7 @@
         const nx = -tz * s, nz = tx * s; let d = 1; while (d < 6 && !insideBuilding(px + nx * d, pz + nz * d, 0.05)) d += 0.2;
         if (d < 2.3 || d >= 6) continue;                                            // no wall, or no room between it and the people
         const x = px + nx * (d - 1.25), z = pz + nz * (d - 1.25), yaw = Math.atan2(-nx, -nz);
-        if (doorNear(x, z, 3.4) || vending.list.some(o => Math.hypot(o.at[0] - x, o.at[1] - z) < 2.2) || !good(x, z, yaw)) continue;
+        if (doorNear(x, z, 3.4) || vending.list.some(o => Math.hypot(o.at[0] - x, o.at[1] - z) < 2.2) || !good(x, z, yaw) || inAlley(x, z)) continue;
         out.push({ x: x, z: z, yaw: yaw, y: world.footY(x, z), kind: KINDS[out.length % KINDS.length] }); break;
       }
     }

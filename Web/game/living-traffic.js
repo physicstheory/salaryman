@@ -19,7 +19,7 @@
   const LT = window.LIVING = { ready: false, time: 0, near: [], far: [], stats: { made: 0, lost: 0, turns: 0, uturns: 0 } };
   const TAU = Math.PI * 2, wrapA = a => Math.atan2(Math.sin(a), Math.cos(a));
   const lean = () => typeof gfx === "object" && (gfx.tier === "low" || perf.potato);
-  const activeR = () => (lean() ? 260 : 340) * (traffic.lean ? 0.8 : 1);
+  const activeR = () => (lean() ? 220 : 290) * (traffic.lean ? 0.8 : 1);
   LT.viewR = () => lean() ? 1000 : 1500;
   LT.parkR = () => lean() ? 600 : 900;
 
@@ -44,6 +44,34 @@
     const H = w.highway; if (!H || !H.pts || H.pts.length < 10) return [];
     const src = H.pts.map(p => [p[0], p[1] + 0.09, p[2]]), rev = src.slice().reverse(), out = [];
     HIGHWAYS.X(H.hw).centres.forEach((off, k) => { [src, rev].forEach((s, dir) => out.push(laneAlong(s, off, true, 24, { kind: "ring", key: "ring", dir: dir, k: k }))); });
+    return out;
+  };
+  // The side streets: 170 km of them in the capital, nine to sixteen metres wide, painted and signalled, and not one car on any. Every
+  // street with a footway gets a lane each way; the lanes too narrow for a footway are left to people and bicycles.
+  LT.streetLanes = function (w) {
+    if (/[?&]streetcars=0\b/.test(location.search)) return [];
+    const out = [];
+    w.cities.forEach((c, ci) => {
+      const b = c.bounds, paved = (x, z) => !!b && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1;
+      const roadY = (x, z) => { if (!paved(x, z)) return w.surfaceY(x, z); const o = w.overlayY ? w.overlayY(x, z) : null; return Math.max(w.sampleHeight(x, z) + CITY_LIFT, o === null || o === undefined ? -1e9 : o); };
+      (c.streetPlan || []).forEach((L, li) => {
+        if (!(L.fw > 0) || L.hw < 3) return;
+        const off = L.hw >= 6 ? Math.min(L.hw * 0.42, 3.1) : L.hw * 0.48;
+        L.runs.forEach((run, ri) => {
+          const a = L.pt(run[0]), q = L.pt(run[1]), len = Math.hypot(q[0] - a[0], q[1] - a[1]); if (len < 45) return;
+          const ux = (q[0] - a[0]) / len, uz = (q[1] - a[1]) / len, n = Math.max(3, Math.ceil(len / 6)), P = [];
+          // what stands in the carriageway ends the street there, for both directions alike
+          const shut = (x, z) => [-off - 1, -off, 0, off, off + 1].some(o => insideBuilding(x + uz * o, z - ux * o, 0.5));
+          const put = () => {
+            if (P.length >= 8) [0, 1].forEach(dir => { out.push(laneAlong(dir ? P.slice().reverse() : P.slice(), off, false, L.hw >= 6 ? 8.6 : L.hw >= 4.4 ? 7.2 : 5.6,
+              { kind: "street", key: "st" + ci + ":" + li + ":" + ri + ":" + Math.round(P[0][0]), dir: dir, k: 0, kerb: true, elevated: false, wide: false, hw: L.hw, city: c.code || c.name })); });
+            P.length = 0;
+          };
+          for (let i = 0; i <= n; i++) { const x = a[0] + ux * len * i / n, z = a[1] + uz * len * i / n; if (shut(x, z)) { put(); continue; } P.push([x, roadY(x, z) + 0.04, z]); }
+          put();
+        });
+      });
+    });
     return out;
   };
   // and neither did the airport's, which is built after the lanes are
@@ -92,6 +120,7 @@
   function connect(pts, from, sFrom, to, sTo, kind) {
     const A = traffic.lanes[from], B = traffic.lanes[to];
     const L = finish({ pts: pts, speed: kind === "u" ? 3.2 : Math.max(5, Math.min(A.speed, B.speed, 7.5)), loop: false, road: -1, wide: A.wide && B.wide, kerb: false, elevated: !!(A.elevated || B.elevated), conn: kind || "turn", from: from, fromS: sFrom, to: to, toS: sTo });
+    { const a = at(L, 0), b = at(L, L.length), t = wrapA(Math.atan2(b.hx, b.hz) - Math.atan2(a.hx, a.hz)); L.side = kind === "u" ? -1 : t > 0.45 ? 1 : t < -0.45 ? -1 : 0; }       // 1 left, -1 right: for the indicators
     traffic.lanes.push(L); traffic.byLane.push([]);
     return traffic.lanes.length - 1;
   }
@@ -99,8 +128,46 @@
   // how many cars a metre of this lane should carry: nose to tail in the middle of Tōkonto, one now and then between the rice fields
   function density(l) {
     if (l.busy) return l.busy; if (l.kind === "ring") return 1 / 150; if (l.kind === "express") return 1 / 130;
-    let u = 0; const n = 9, q = {}; for (let i = 0; i < n; i++) { at(l, l.length * (i + 0.5) / n, q); u += Math.pow(urbanAt(q.x, q.z), 0.55); }
-    return (0.10 + 0.90 * u / n) / (l.elevated ? 48 : l.wide ? 40 : 46);
+    let u = 0; const n = l.kind === "street" ? 3 : 9, q = {}; for (let i = 0; i < n; i++) { at(l, l.length * (i + 0.5) / n, q); u += Math.pow(urbanAt(q.x, q.z), 0.55); }
+    if (l.kind === "street") return (0.12 + 0.88 * u / n) / (l.hw >= 6 ? 32 : l.hw >= 4.4 ? 42 : 75);
+    return (0.10 + 0.90 * u / n * (l.elevated ? 1.2 : 1.5)) / (l.elevated ? 48 : l.wide ? 40 : 46);
+  }
+  // At a crossroads with lights: left from the kerb lane into the kerb lane, right from the middle into the middle, giving way to what comes
+  // the other way. Before, a car only ever turned where its road came to an end.
+  function junctionTurns(passing, has) {
+    LT.turnsMade = 0;
+    for (const j of (typeof xing === "object" && xing.junctions) || []) {
+      if (j.kind === "mouth") continue;
+      const here = passing(j.x, world.surfaceY(j.x, j.z), j.z, j.kind === "street" ? 14 : 24, -1).map(c => {
+        const l = traffic.lanes[c.li]; let s = c.s, bd = 1e9; for (let q = Math.max(0, c.s - 8); q <= Math.min(l.length, c.s + 8); q += 1) { const p = at(l, q), d = Math.hypot(p.x - j.x, p.z - j.z); if (d < bd) { bd = d; s = q; } }
+        return { li: c.li, l: l, s: s, p: at(l, s) };
+      }).filter(c => !c.l.elevated);
+      for (const a of here) {
+        const ya = Math.atan2(a.p.hx, a.p.hz); let l1 = 0, r1 = 0;
+        for (const b of here) {
+          if (a === b || has.has(a.li + ">" + b.li)) continue;
+          const t = wrapA(Math.atan2(b.p.hx, b.p.hz) - ya); if (Math.abs(t) < 0.6 || Math.abs(t) > 2.2) continue;
+          const left = t > 0; if (left ? !(a.l.kerb && b.l.kerb) || l1 : a.l.k !== 0 || b.l.k !== 0 || r1) continue;
+          // where the two lanes cross
+          const den = a.p.hx * b.p.hz - a.p.hz * b.p.hx; if (Math.abs(den) < 0.3) continue;
+          const dx = b.p.x - a.p.x, dz = b.p.z - a.p.z, sa = a.s + (dx * b.p.hz - dz * b.p.hx) / den, sb = b.s + (dx * a.p.hz - dz * a.p.hx) / den;
+          for (const lead of left ? [7.5, 10] : [9, 12]) {
+            const sF = sa - lead, sT = sb + lead; if (!(a.l.loop || (sF > 3 && sF < a.l.length - LEAD - 4)) || !(b.l.loop || (sT > 3 && sT < b.l.length - LEAD - 2))) continue;
+            const pts = curve(at(a.l, sF), at(b.l, sT)); if (!pts) continue;
+            const ci = connect(pts, a.li, norm(a.l, sF), b.li, norm(b.l, sT)), L = traffic.lanes[ci]; has.add(a.li + ">" + b.li);
+            if (!left) {       // what comes the other way, and where it would be met
+              L.yields = []; for (const o of here) { if (Math.abs(wrapA(Math.atan2(o.p.hx, o.p.hz) - ya)) < 2.5) continue; let s = -1, bd = 2.6; for (let q = o.s - 16; q <= o.s + 16; q += 1.5) { const p = at(o.l, q); for (const m of pts) { const d = Math.hypot(m[0] - p.x, m[2] - p.z); if (d < bd) { bd = d; s = q; } } } if (s >= 0) L.yields.push({ li: o.li, s: s }); }
+            }
+            a.l.exits.push({ s: norm(a.l, sF), c: ci, li: b.li }); LT.turnsMade++; if (left) l1++; else r1++; break;
+          }
+        }
+      }
+    }
+  }
+  // is the way across clear of what is coming?
+  function clearAcross(L, me) {
+    for (const y of L.yields) { const l = traffic.lanes[y.li]; for (const i of traffic.byLane[y.li]) { const o = traffic.cars[i]; if (o === me) continue; let d = y.s - o.s; if (l.loop) { d = ((d % l.length) + l.length) % l.length; if (d > l.length / 2) d -= l.length; } if (d > -5 && d < 5 + o.v * 3.4) return false; } }
+    return true;
   }
   LT.build = function (w) {
     LT.ready = false; const t0 = performance.now(), N = traffic.lanes.length, CELL = 30, grid = new Map();
@@ -121,6 +188,10 @@
     const enter = (l, s) => l.loop || (s > 2 && s < l.length - LEAD - 2);
     // a road joins a wide carriageway by its nearest lane, not by cutting across all three
     const wideOf = o => o.kind === "ring" || o.kind === "express" ? o.key + ":" + o.dir : null;
+    // Where a side street meets an avenue there is no light for the avenue: it is left in and left out, by the lane next to the kerb. Nobody
+    // cuts across four lanes of traffic.
+    const yawAt = (l, s) => { const q = at(l, s); return Math.atan2(q.hx, q.hz); };
+    const leftOnly = (a, sa, b, sb) => (a.kind === "street") === (b.kind === "street") || ((a.kind === "street" ? b : a).kerb && wrapA(yawAt(b, sb) - yawAt(a, sa)) > -0.35);
     const has = new Set();
     for (let li = 0; li < N; li++) {
       const l = traffic.lanes[li]; if (l.loop) continue;
@@ -128,7 +199,7 @@
       const E = at(l, l.length), out = Math.min(LEAD, l.length * 0.25);
       let n = 0; const into1 = new Set(), from1 = new Set();
       for (const R of [34, 60]) { if (n) break; for (const c of passing(E.x, E.y, E.z, R, li)) {
-        const o = traffic.lanes[c.li]; if (sameRoad(l, o) && o.dir !== l.dir || into1.has(wideOf(o))) continue;
+        const o = traffic.lanes[c.li]; if (sameRoad(l, o) && o.dir !== l.dir || into1.has(wideOf(o)) || !leftOnly(l, l.length, o, c.s)) continue;
         for (const [x0, x1] of [[out, LEAD], [out, LEAD * 2], [Math.min(3, out), LEAD]]) {
           const sF = l.length - x0, sT = c.s + x1; if (!enter(o, sT)) continue;
           const pts = curve(at(l, sF), at(o, sT)); if (!pts) continue;
@@ -139,7 +210,7 @@
       // where it starts: out of whatever passes there
       const S = at(l, 0); let f = 0;
       for (const c of passing(S.x, S.y, S.z, 34, li)) {
-        const o = traffic.lanes[c.li]; if ((sameRoad(l, o) && o.dir !== l.dir) || has.has(c.li + ">" + li) || from1.has(wideOf(o))) continue;
+        const o = traffic.lanes[c.li]; if ((sameRoad(l, o) && o.dir !== l.dir) || has.has(c.li + ">" + li) || from1.has(wideOf(o)) || !leftOnly(o, c.s, l, 0)) continue;
         for (const [x0, x1] of [[LEAD, out], [LEAD * 2, out], [LEAD, Math.min(3, out)]]) {
           const sF = c.s - x0; if (!free(o, sF) || (!o.loop && o.length - sF < LEAD + 4)) continue;
           const pts = curve(at(o, sF), at(l, x1)); if (!pts) continue;
@@ -148,6 +219,7 @@
         if (f >= 4) break;
       }
     }
+    junctionTurns(passing, has);
     // a lane with no way on, or that nobody turns into: round the end of the road, from the other side
     for (let li = 0; li < N; li++) {
       const l = traffic.lanes[li]; if (l.loop) continue;
@@ -180,6 +252,7 @@
     LT.main = N; LT.dead = []; for (let li = 0; li < N; li++) if (!traffic.lanes[li].loop && !traffic.lanes[li].ends.length) LT.dead.push(li);
     populate();
     traffic.lanes.forEach((l, i) => { l.share = l.conn ? undefined : traffic.byLane[i].length; });
+    if (window.MANNERS) MANNERS.build();
     LT.ready = true; LT.cold = true;
     console.log("[Konto] living traffic: " + LT.stats.made + " cars on " + N + " lanes, " + (traffic.lanes.length - N) + " turns between them, " + LT.dead.length + " lanes with no way on (" + Math.round(performance.now() - t0) + " ms)");
   };
@@ -257,7 +330,8 @@
     const gap = e.s - car.s; if (gap > 60) return limit;
     const vc = e.merge ? Math.min(7, traffic.lanes[e.to].speed) : traffic.lanes[e.to].speed;
     limit = Math.min(limit, Math.sqrt(vc * vc + 2 * 2.6 * Math.max(0, gap)));
-    if (gap < 14 && !room(car, idx, car.held > 10)) { limit = Math.min(limit, gap < 0.6 ? 0 : Math.sqrt(2 * 3.5 * (gap - 0.5))); if (car.v < 0.4) car.held = (car.held || 0) + dt; }
+    const on = traffic.lanes[e.to];
+    if (gap < 14 && (!room(car, idx, car.held > 10) || (on.yields && !(car.held > 14) && !clearAcross(on, car)))) { limit = Math.min(limit, gap < 0.6 ? 0 : Math.sqrt(2 * 3.5 * (gap - 0.5))); if (car.v < 0.4) car.held = (car.held || 0) + dt; }
     return limit;
   };
   // Over the line: on to the next lane. Returns true when the car changed lanes.
@@ -299,6 +373,7 @@
     let fy = f.y, ry = r.y;
     if (ok) { o.x = mx + (p.x - mx) * 0.5; o.z = mz + (p.z - mz) * 0.5; o.yaw = Math.atan2(dx, dz); }
     if (!cheap && !lane.elevated) { o.y = ground(p); if (ok) { fy = ground(f); ry = ground(r); } }
+    const side = LT.lean ? LT.lean(car, lane, s) : 0; if (side) { o.x += p.hz * side; o.z -= p.hx * side; }        // round a parked car, or in to the kerb
     if (ok) o.pitch = -Math.atan2(fy - ry, Math.sqrt(dx * dx + dz * dz));
     // joining the traffic from somewhere beside the lane: the difference is steered out over a few seconds
     if (car.off) { const t = (LT.time - car.off.t) / car.off.dur; if (t >= 1) car.off = null; else { const k = 1 - t * t * (3 - 2 * t); o.x += car.off.x * k; o.z += car.off.z * k; o.y = cheap ? o.y : Math.max(o.y, world.footY(o.x, o.z) + 0.02); o.yaw += car.off.yaw * k; } }
@@ -359,7 +434,7 @@
       const car = traffic.cars[idx]; if (!car.live) { car.near = false; car.at = null; return false; }
       if (car.dispatch || !car.at) return true;
       if ((car.at.x - me.x) ** 2 + (car.at.z - me.z) ** 2 < O2) return true;
-      car.near = false; car.t = LT.time; car.at = null; car.cap = undefined; if (!car.seen) { car.seen = true; LT.far.push(idx); } return false;
+      car.near = false; car.halt = null; car.t = LT.time; car.at = null; car.cap = undefined; if (!car.seen) { car.seen = true; LT.far.push(idx); } return false;
     });
     LT.far = LT.far.filter(idx => { const c = traffic.cars[idx]; if (c.live && !c.near && c.seen) return true; c.seen = false; return false; });
   };
@@ -490,14 +565,16 @@
     const k = i * 3, A = o.instanceColor.array; A[k] = colour[0]; A[k + 1] = colour[1]; A[k + 2] = colour[2]; c[ki] = i + 1; if (LT.drawn && LT.drawn[set] !== undefined) LT.drawn[set]++; return true;
   };
   LT.end = function (which) { (which || ["mid", "far"]).forEach(s => { (sets[s] || []).forEach((o, ki) => { if (!o) return; o.count = count[s][ki]; o.visible = o.count > 0; if (o.count) { o.instanceMatrix.updateRange.count = o.count * 16; o.instanceMatrix.needsUpdate = true; o.instanceColor.updateRange.count = o.count * 3; o.instanceColor.needsUpdate = true; } }); }); };
+  let turnF = 0, lastT = 0;
   LT.drawFar = function () {
-    const c = camera.position;
+    const c = camera.position, step = Math.min(0.1, Math.max(0, LT.time - lastT)); lastT = LT.time; turnF++;
     camera.getWorldDirection(_p); const vx = _p.x, vz = _p.z;
     for (const idx of LT.far) {
       const car = traffic.cars[idx], ex = car.x - c.x, ez = car.z - c.z, e2 = ex * ex + ez * ez, e = Math.sqrt(e2);
-      let p;
+      let p = car.fx;
       if (e > 420) {       // past there, where the lane is and which way it runs is all anyone can see
-        const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = car.fx || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; car.fx = p;
+        if (p && p.far && p.n === turnF - 1 && p.lane === car.lane && (idx + turnF) & 3) { p.x += p.hx * car.v * step; p.z += p.hz * car.v * step; }       // straight on for three frames, looked up on the fourth
+        else { const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = p || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.hx = o.hx; p.hz = o.hz; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; p.lane = car.lane; car.fx = p; } p.n = turnF;
         if (ex * vx + ez * vz < -0.35 * e) continue;       // well behind the camera
       } else car.fx = p = LT.whereFar(car);
       LT.draw(car.kind, p.x, p.y, p.z, p.yaw, p.pitch, 0, car.colour, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z)); }

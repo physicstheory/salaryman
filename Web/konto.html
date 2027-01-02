@@ -1331,6 +1331,7 @@
 <!-- the most expensive flats in the country, in the city from the first day (game/rise-tower.js) -->
 <script src="game/rise-tower.js"></script>
 <script src="game/living-traffic.js"></script>
+<script src="game/traffic-manners.js"></script>
 <!-- the expressways: their width, interchange, barriers and direction signs (game/highways.js) -->
 <script src="game/highways.js"></script>
 <!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
@@ -18953,7 +18954,7 @@ function buildTraffic(w, root) {
   if (!w.cities || !w.cities.length) return;
 
   w.cities.forEach(c => { traffic.lanes = traffic.lanes.concat(buildTrafficLanes(c)); });
-  traffic.lanes = traffic.lanes.concat(LIVING.ringLanes(w)).filter(l => l.length > 24);
+  traffic.lanes = traffic.lanes.concat(LIVING.ringLanes(w), LIVING.streetLanes(w)).filter(l => l.length > 24);
   if (!traffic.lanes.length) return;
   traffic.byLane = traffic.lanes.map(() => []);
   traffic.wideLanes = traffic.lanes.some(l => l.wide);
@@ -19028,12 +19029,13 @@ function trafficAhead(car, idx, dt) {
   const kind = CAR_KINDS[car.kind], a = car.at, sy = Math.sin(car.yawNow), cy = Math.cos(car.yawNow);
   const look = 9 + car.v * 2.4 + kind.L * 0.5;
   let cap = Infinity, blockedBy = 0;
+  let room = 0.55;            // how close it will pass something: less for a parked car, or one in the next lane going the same way
   const see = (ox, oz, oR, ov, hard) => {
     const dx = ox - a.x, dz = oz - a.z;
     const fwd = dx * sy + dz * cy;
     if (fwd < 0.3 || fwd > look) return false;
     const lat = dx * cy - dz * sy;
-    if (Math.abs(lat) > kind.W * 0.5 + oR + 0.55) return false;
+    if (Math.abs(lat) > kind.W * 0.5 + oR + room) return false;
     const gap = fwd - kind.L * 0.5 - oR - (hard ? 1.0 : 2.4);
     const able = gap <= 0 ? 0 : Math.sqrt(2 * 4.5 * gap) + ov * 0.25;
     if (able < cap) cap = able;
@@ -19051,6 +19053,7 @@ function trafficAhead(car, idx, dt) {
     const dk = CAR_KINDS[drive.car.kind], R = carCircles(drive.car.pos.x, drive.car.pos.z, drive.car.yaw, dk, _cc1);
     for (let k = 0; k < 3; k++) see(_cc1[k][0], _cc1[k][1], R, Math.max(0, drive.car.speed) , false);
   }
+  room = 0.15;
   for (let i = 0; i < drive.parked.length; i++) {
     const pk = drive.parked[i];
     if (Math.abs(pk.pos.x - a.x) > look || Math.abs(pk.pos.z - a.z) > look) continue;
@@ -19064,7 +19067,7 @@ function trafficAhead(car, idx, dt) {
       if (Math.abs(o.at.x - a.x) > look + 6 || Math.abs(o.at.z - a.z) > look + 6) continue;
       if (Math.abs(o.at.y - a.y) > 2.6) continue;
       const ok = CAR_KINDS[o.kind], R = carCircles(o.at.x, o.at.z, o.yawNow, ok, _cc2);
-      let saw = false;
+      let saw = false; room = sy * Math.sin(o.yawNow) + cy * Math.cos(o.yawNow) > 0.94 ? 0.1 : 0.55;
       for (let k = 0; k < 3; k++) if (see(_cc2[k][0], _cc2[k][1], R, o.v, false)) saw = true;
       if (!saw) {
         // Alongside, and drifting into each other as two roads join: the higher
@@ -19207,6 +19210,7 @@ function toggleHeadlights() {
   say(drive.car.lights ? "Headlights on" : "Headlights off", 1.6);
 }
 
+let aheadTurn = 0;
 function updateTraffic(dt, at) {
   if (!traffic.ready) return;
   const counts = new Array(CAR_KINDS.length).fill(0);
@@ -19229,11 +19233,12 @@ function updateTraffic(dt, at) {
   }
 
   // Everything ahead of each car that is not in its own lane's queue.
-  LIVING.sort();
+  LIVING.sort(); aheadTurn++;
   for (const c of NEAR) {
     const car = traffic.cars[c];
     if (!car.live || !car.at) continue;
-    car.cap = car.dispatch ? Infinity : trafficAhead(car, c, dt);
+    if (car.dispatch) car.cap = Infinity;
+    else { const far = Math.abs(car.at.x - at.x) > 110 || Math.abs(car.at.z - at.z) > 110; if (!far || car.cap === undefined || (c + aheadTurn) % 3 === 0) car.cap = trafficAhead(car, c, far ? dt * 3 : dt); }        // (well away from you they look ahead every third frame)
     if (car.crash > 0) car.crash -= dt;
   }
 
@@ -19255,6 +19260,9 @@ function updateTraffic(dt, at) {
       if (car.crash > 0) limit = 0;
       // On a loop the last car's leader is the first car, one lap on.
       const wrap = k + 1 >= here.length && lane.loop && here.length > 1;
+      // round a slower car, in to the kerb, out of it (traffic-manners.js). A car that changes lanes is driven on from the next frame.
+      limit = MANNERS.limit(car, here[k], lane, limit, k + 1 < here.length || wrap ? traffic.cars[here[wrap ? 0 : k + 1]] : null, dt);
+      if (car.lane !== l) { car.t = LIVING.time; continue; }
       if (k + 1 < here.length || wrap) {
         const lead = traffic.cars[here[wrap ? 0 : k + 1]];
         const leadS = wrap ? lead.s + lane.length : lead.s;
@@ -19353,6 +19361,7 @@ function updateTraffic(dt, at) {
   }
   LIVING.drawFar();
   LIVING.end();
+  MANNERS.lights(dt);
 
   for (let k = 0; k < CAR_KINDS.length; k++) {
     const n = counts[k];
@@ -19894,7 +19903,7 @@ function buildCrossings(w, root) {
         const foot = distToSeg(cx, cz, A.ax, A.az, A.bx, A.bz);
         const j = addJ("mouth", cx, cz, 28, 14);
         const back = Math.max(4, A.hw + 4.4 + 2.2 - foot);
-        addZebra(j, s, d, -e[2], back, 1, false);
+        addZebra(j, s, d, -e[2], back, 1, s.hw >= 3);
       });
     });
     // street x street
@@ -19912,7 +19921,7 @@ function buildCrossings(w, root) {
           if (nearJ(p.x, p.z, Math.max(A.hw, B.hw) + 3)) return;
           if (xingRoadAt(p.x, p.z) && ["art", "rail", "hwy"].indexOf(xingRoadAt(p.x, p.z).kind) >= 0) return;
           const j = addJ("street", p.x, p.z, 18, 18);
-          [-1, 1].forEach(sg => { addZebra(j, A, dA, sg, B.hw + B.fw + 2.2, 0, false); addZebra(j, B, dB, sg, A.hw + A.fw + 2.2, 1, false); });
+          [-1, 1].forEach(sg => { addZebra(j, A, dA, sg, B.hw + B.fw + 2.2, 0, A.hw >= 3); addZebra(j, B, dB, sg, A.hw + A.fw + 2.2, 1, B.hw >= 3); });
           if (!j.arms.length) xing.junctions.pop();
         });
     });
@@ -19930,6 +19939,8 @@ function buildCrossings(w, root) {
   traffic.lanes.forEach(lane => {
     if (lane.elevated) return;
     const stops = [];
+    let bx0 = 1e9, bx1 = -1e9, bz0 = 1e9, bz1 = -1e9; lane.pts.forEach(p => { bx0 = Math.min(bx0, p[0]); bx1 = Math.max(bx1, p[0]); bz0 = Math.min(bz0, p[2]); bz1 = Math.max(bz1, p[2]); });
+    const off = (x, z) => x < bx0 - 45 || x > bx1 + 45 || z < bz0 - 45 || z > bz1 + 45;
     const tryX = (X, px, pz, dx, dz, back) => {
       // nearest point of the lane to (px, pz)
       let best = null;
@@ -19946,14 +19957,15 @@ function buildCrossings(w, root) {
       stops.push({ s: best.s - back, X: X });
       return best;
     };
-    xing.list.forEach(X => { if (X.type === "zebra" && X.car && !X.diag) tryX(X, X.cx, X.cz, X.dx, X.dz, X.w + 1.4); });
+    xing.list.forEach(X => { if (X.type === "zebra" && X.car && !X.diag && !off(X.cx, X.cz) && (lane.kind === "street") === (X.kind === "street")) tryX(X, X.cx, X.cz, X.dx, X.dz, X.w + 1.4); });
     xing.level.forEach(lx => {
-      if (lx.kind !== "art" && lx.kind !== "hwy") return;
+      if (off(lx.x, lx.z) || (lane.kind === "street" ? lx.kind !== "street" : lx.kind !== "art" && lx.kind !== "hwy")) return;
+      const reach = lane.kind === "street" ? lx.hw + 2 : 40;
       // the lane meets the line once; it stops short of the near side of the track bed, whichever way it is going
       let best = null;
       for (let i = 1; i < lane.pts.length; i++) {
         const a = lane.pts[i - 1], b = lane.pts[i];
-        const p = xingSegIntersect(a[0], a[2], b[0], b[2], lx.x - lx.rx * 40, lx.z - lx.rz * 40, lx.x + lx.rx * 40, lx.z + lx.rz * 40);
+        const p = xingSegIntersect(a[0], a[2], b[0], b[2], lx.x - lx.rx * reach, lx.z - lx.rz * reach, lx.x + lx.rx * reach, lx.z + lx.rz * reach);
         if (p) { best = { s: lane.arc[i - 1] + Math.hypot(b[0] - a[0], b[2] - a[2]) * p.t }; break; }
       }
       if (best) { stops.push({ s: best.s - (5.6 / lx.sin + 1.2), X: lx.X }); lx.lanes.push(lane); }
@@ -20400,14 +20412,16 @@ function pedNetStep(p, dt) {
     }
     p.crossing = XX || null; p.waitX = null;
   }
-  const L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01;
+  let L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01; const fx = p.x, fz = p.z;
   p.nu += p.sp * (p.crossing ? 1.15 : 1) * dt / L;
-  if (p.nu >= 1) { p.nu = 0; p.crossing = null; p.prev = p.na; p.na = p.nb; p.nb = p.next ? p.next(p) : -1; if (p.nb < 0) { p.nb = p.na; p.arrived = true; return true; } }
+  if (p.nu >= 1) { p.nu = 0; p.crossing = null; p.prev = p.na; p.na = p.nb; p.nb = p.next ? p.next(p) : -1; if (p.nb < 0) { p.nb = p.na; p.arrived = true; return true; } L = Math.hypot(X[p.nb] - X[p.na], Z[p.nb] - Z[p.na]) || 0.01; }
   const ux = (X[p.nb] - X[p.na]) / L, uz = (Z[p.nb] - Z[p.na]) / L, lat = p.crossing ? p.lat * 1.6 : p.lat;
   const bx = X[p.na] + (X[p.nb] - X[p.na]) * p.nu, bz = Z[p.na] + (Z[p.nb] - Z[p.na]) * p.nu;
   p.x = bx - uz * lat; p.z = bz + ux * lat;
   // the line itself is on the pavement; a step to the side of it near a corner might not be
   if (!p.crossing && lat && xingRoadAt(p.x, p.z, 0)) { p.x = bx; p.z = bz; }
+  // round a corner their side of the pavement is suddenly somewhere else: they walk over to it
+  const gx = p.x - fx, gz = p.z - fz, gd = Math.hypot(gx, gz), gm = (p.sp * 1.55 + 0.1) * dt; if (gd > gm && gd < 4) { p.x = fx + gx * gm / gd; p.z = fz + gz * gm / gd; }
   const want = Math.atan2(ux, uz); let d = want - p.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); p.yaw += d * Math.min(1, dt * 6);
   return true;
 }
@@ -42406,17 +42420,17 @@ function commuteTick(dt) {
   }
 }
 function pedsTick(dt) {
-  if (!peds.tpl || !player.placed || interior.active || flight.active || chute.active || !world.cities) { pedLockMark(null); return; }
+  if (!peds.tpl || !player.placed || interior.active || flight.active || chute.active || !world.cities) { pedLockMark(null); if (window.CROWD) CROWD.hide(); return; }
   const at = drive.car ? drive.car.pos : player.pos, fast = drive.car ? Math.abs(drive.car.speed || 0) : 0;
   // keep the street populated
-  const rush = rushNow(), want = Math.round(pedWanted() * (fast > 20 ? 0.5 : 1) * (rush.night ? 0.35 : 1));
+  const crowd = window.CROWD && CROWD.on, rush = rushNow(), want = Math.round(pedWanted() * (crowd && pedNet.ready && CROWD.looks.length > 3 ? 0.6 : 1) * (fast > 20 ? 0.5 : 1) * (rush.night ? 0.35 : 1));
   peds.spawnT -= dt;
   if (peds.spawnT <= 0 && peds.list.filter(p => p.state !== "dead" && !p.commuter).length < want) { peds.spawnT = 0.25; pedSpawn(); }
   if (!drive.car || fast < 20) commuteTick(dt);
   const tmp = {}, car = drive.car;
   for (let n = peds.list.length - 1; n >= 0; n--) {
     const p = peds.list[n], d = Math.hypot(p.x - at.x, p.z - at.z);
-    if (d > 130 || (p.state === "dead" && p.t > 60 && d > 40)) { pedRemove(p); continue; }
+    if (d > 130 || (p.state === "dead" && p.t > 60 && d > 40)) { if (crowd) CROWD.adopt(p); pedRemove(p); continue; }
     p.t += dt;
     if (p.state === "walk") {
       p.idleIn -= dt;
@@ -42476,6 +42490,7 @@ function pedsTick(dt) {
       if (p.briefcase && d < 45) pedCaseHang(p);
     }
   }
+  if (crowd) CROWD.tick(dt, at, fast);
   pedLockMark(gun.lock);
 }
 // ---- aiming at people: the soft lock --------------------------------------------------------------------------------------------------------
@@ -46866,6 +46881,7 @@ radioLoadMusic();
 <script src="game/body.js"></script>
 <script src="game/motion.js"></script>
 <script src="game/engine-hook.js"></script>
+<script src="game/crowd.js"></script>
 <script src="game/persist-hook.js"></script>
 <script src="game/standing-hook.js"></script>
 <script src="game/realism-hook.js"></script>
