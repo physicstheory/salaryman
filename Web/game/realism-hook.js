@@ -148,7 +148,7 @@
     if (!pool.length) pool = lib;
     const e = pool[person.seed % pool.length];
     const h = 0.93 + ((person.seed >>> 8) % 100) / 100 * 0.12 - (person.age > 70 ? 0.03 : 0);
-    return { f: pplFigure(e, h), h };
+    return { f: pplFigure(e, h, { seed: person.seed, age: person.age }), h };      // the same face every time they are met; the clothes follow the day
   }
   function walkSpeed(person) {
     const a = person.age, base = a > 75 ? 0.85 : a > 65 ? 1.0 : a < 30 ? 1.42 : 1.3;
