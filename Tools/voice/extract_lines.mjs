@@ -169,6 +169,7 @@ export function extract() {
   const add1 = (spk, text, kind, file, line, extra) => {
     text = String(text).replace(/\s+/g, " ").trim();
     if (!isSentence(text)) return;
+    if (/^(Say goodbye|Keep it for later)$/.test(text)) return;          // what a button does, not something said
     if (spk === null || spk === undefined) spk = "?";
     const cands = spk === "?" ? candsFor() : null;
     if (cands && cands.length === 1) spk = cands[0];
@@ -208,6 +209,9 @@ export function extract() {
           if (n.type === "Literal" && typeof n.value === "string" && !handled.has(n) && n.value.includes("“") && !ctxNames(anc).some(x => /^draw|^paint|^say2$/.test(x || ""))) {
             // quoted speech anywhere: in an answer list it is Seiko's, else the name before the colon, else not known
             const inOpts = anc.some(a => a.type === "Property" && (keyOf(a) === "opts" || keyOf(a) === "options"));
+            // the two answers of an after-work temptation (conscience.js) are Seiko's, one-word ones too
+            const tempt = rel.endsWith("/conscience.js") && anc.some(a => a.type === "Property" && /^(low|good)$/.test(keyOf(a)));
+            if (tempt) { if (/^“[^”]+”$/.test(n.value)) add1("Seiko", n.value.slice(1, -1), "answer", rel, line); return; }
             quotes(n.value).filter(q => q.spk || (words(q.text) >= 2 && /^[^a-z]/.test(q.text))).forEach(q => add1(q.spk || (inOpts && !/^\s*[A-Z][^“]*:\s*“/.test(n.value) ? "Seiko" : null), q.text, "quote", rel, line));
           }
           if (n.type === "BinaryExpression" && n.operator === "+" && !handled.has(n) && !(parent && parent.type === "BinaryExpression")) {

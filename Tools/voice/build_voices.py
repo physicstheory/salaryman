@@ -86,6 +86,7 @@ PEOPLE = {
     "Tanaka Michiko": "f", "Yamamoto Kenji": "m", "Kobayashi Fumiko": "f:old", "Watanabe Sora": "f", "Ishii Kaito": "m:young",
     "Hayashi Daichi": "m", "Matsumoto Rina": "f", "Okada Takeshi": "m", "Nishimura Kaede": "f",
     "Clerk": "f", "Officer": "m", "Station staff": "m", "Cop": "m",
+    "HR": "f", "Accounts": "m", "Legal": "m:old", "Guard": "m:old",
 }
 # what a name sounds like (espeak reads romaji badly)
 SAY = [

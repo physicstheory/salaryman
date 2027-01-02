@@ -156,7 +156,7 @@
     { id: "tip", tier: 5, who: "Kuroda", say: "Nothing in writing. The battery supplier will announce on Thursday. It won't be good for them. A man who sold on Wednesday would sleep very well.",
       low: { t: "“Wednesday.”", honor: -9, yen: 900000, why: "Traded on what you knew" }, good: { t: "“You didn't tell me that. And I'm telling Compliance that you did.”", honor: 7, respect: 2, reiko: 1, why: "Reported an inside tip" },
       done: "You sold on Wednesday. It was only when the money came in that you noticed you hadn't thought about it." },
-    { id: "driver", tier: 5, who: "HR", say: "The van driver who collapsed. Ninety-one hours that week. The form has a box for “existing condition”. If it's ticked, it isn't ours.",
+    { id: "driver", tier: 5, who: "HR", say: "The van driver who collapsed. Ninety-one hours that week. The form has a box for ‘existing condition’. If it's ticked, it isn't ours.",
       low: { t: "Tick the box.", honor: -10, why: "Blamed a man's heart for his hours" }, good: { t: "Write “ninety-one hours”. Sign it. Ring his wife.", honor: 9, respect: 3, why: "Told the truth about a man who was worked sick" },
       done: "The form is closed: existing condition. Your signature is very neat. There's a voicemail from his wife you haven't played." },
     { id: "nakamura", tier: 6, who: "Secretary", say: "Nakamura from Procurement has been outside since four. He says he told you about the boilers in writing, twice. Shall I say you've gone?",
