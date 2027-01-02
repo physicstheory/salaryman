@@ -60,6 +60,14 @@ uniform mat4 uProj, uProjInv, uViewInv;
 uniform vec2 uRes, uSun;
 uniform vec3 uSunCol, uHaze, uSunDirW;
 uniform float uEdge, uShN, uShK;
+uniform sampler2D tSeaBed, tSeaShore; uniform vec4 uSeaGrid; uniform float uSeaOn;
+// the sand under the sea, on the triangles it is drawn with (the same sum as in game/ocean.js)
+float seaBed(vec2 p) {
+  vec2 n = uSeaGrid.zw, g = clamp(p * uSeaGrid.xy, vec2(0.0), n - 1.001), c = floor(g), f = g - c;
+  float b = texture2D(tSeaBed, (c + vec2(0.5, 1.5)) / n).r, d = texture2D(tSeaBed, (c + vec2(1.5, 0.5)) / n).r;
+  if (f.x + f.y <= 1.0) { float a = texture2D(tSeaBed, (c + 0.5) / n).r; return a + f.x * (d - a) + f.y * (b - a); }
+  float e = texture2D(tSeaBed, (c + 1.5) / n).r; return e + (1.0 - f.x) * (b - e) + (1.0 - f.y) * (d - e);
+}
 uniform float uSteps, uDry, uWet, uPuddles, uPScale, uShafts, uShaftN, uMie, uHorizon, uDay, uTime, uAdaptOn, uAdaptKey, uAdaptMin, uAdaptMax, uAdaptPow, uFar, uCloud, uKnee, uLampK, uLampAir;
 uniform vec4 uL[LAMPS];
 uniform int uLN;
@@ -227,6 +235,8 @@ void main() {
     }
     // ----- reflections on what faces up
     float up = smoothstep(0.86, 0.97, Nw.y);
+    // the sea reflects for itself (game/ocean.js): taken for wet ground, it turned to a sheet of glass in the rain
+    if (uSeaOn > 0.5 && W.y < 9.0 && up > 0.0 && texture2D(tSeaShore, (W.xz * uSeaGrid.xy + 0.5) / uSeaGrid.zw).r > -34.0) up *= 1.0 - smoothstep(0.02, 0.09, W.y - seaBed(W.xz)) * step(seaBed(W.xz), 0.4);
     if (up > 0.0 && uSteps > 0.5 && dist < 420.0) {
       float pud = smoothstep(0.42, 0.68, vnoise(W.xz * uPScale) * 0.65 + vnoise(W.xz * uPScale * 3.1) * 0.35) * uPuddles;
       float wet = uWet;
@@ -349,7 +359,7 @@ void main() {
         uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uViewInv: { value: new THREE.Matrix4() },
         uRes: { value: new THREE.Vector2(2, 2) }, uSun: { value: new THREE.Vector2(0.5, 0.5) },
         uSunCol: { value: new THREE.Color(1, 0.9, 0.8) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
-        uEdge: { value: 0 }, uShN: { value: 0 }, uShK: { value: 0 }, uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 },
+        uEdge: { value: 0 }, uShN: { value: 0 }, uShK: { value: 0 }, uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 }, tSeaBed: { value: null }, tSeaShore: { value: null }, uSeaGrid: { value: new THREE.Vector4(1, 1, 1, 1) }, uSeaOn: { value: 0 },
         uShafts: { value: 0 }, uShaftN: { value: 12 }, uMie: { value: 0 }, uHorizon: { value: 0 }, uDay: { value: 1 }, uTime: { value: 0 },
         uAdaptOn: { value: 0 }, uAdaptKey: { value: 0.3 }, uAdaptMin: { value: 0.8 }, uAdaptMax: { value: 1.7 }, uAdaptPow: { value: 0.5 }, uFar: { value: 1000 },
         uCloud: { value: 0 }, uKnee: { value: 1.6 }, uLampK: { value: 0 }, uLampAir: { value: 0 }, uLN: { value: 0 }, uLampCol: { value: new THREE.Color(1.0, 0.76, 0.48) }, uDownV: { value: new THREE.Vector3(0, -1, 0) },
@@ -449,6 +459,8 @@ void main() {
     u.uSteps.value = STEPS[L];
     u.uDry.value = K.dry * (indoor ? 2.5 : 1);           // polished indoor floors get more of it
     u.uWet.value = wet * K.wet; u.uPuddles.value = Math.max(pud, wet * 0.6); u.uPScale.value = K.puddleScale;
+    const SU = window.SEA && SEA.patch && !indoor ? SEA.patch.U : null; u.uSeaOn.value = SU ? 1 : 0;
+    if (SU) { u.tSeaBed.value = SU.tHeightF.value; u.tSeaShore.value = SU.tShore.value; u.uSeaGrid.value.set(SU.gridK.value.x, SU.gridK.value.y, SU.gridN.value.x, SU.gridN.value.y); }
     // the sun
     let on = 0, day = 0;
     try {

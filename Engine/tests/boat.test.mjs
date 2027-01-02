@@ -1,6 +1,7 @@
 // Boat dynamics: the numbers a skipper would check. node Engine/tests/boat.test.mjs [-v]
 import { Boat, BOAT_SPECS } from "../src/vehicles/Boat.js";
 import { Ocean } from "../src/vehicles/Ocean.js";
+import { Sea, SEA_STATES } from "../src/vehicles/Sea.js";
 
 const V = process.argv.includes("-v");
 let fails = 0;
@@ -117,6 +118,14 @@ console.log("running aground");
   const { b, ev } = run("rib", 12, () => ({ throttle: 0.6 }), shelf);
   ok(b.pos[2] < 80 && Math.abs(b.speed) < 1.5, "rib: drives up a beach and stops on it at z " + b.pos[2].toFixed(1) + " (" + kn(b.speed) + ")");
   ok(ev.some(e => e.type === "ground"), "and the host hears it run aground");
+}
+
+console.log("the game's own sea, full throttle across the swell, a fine day and a storm");
+for (const st of ["clear", "storm"]) for (const k of Object.keys(BOAT_SPECS)) {
+  const sea = new Sea(); sea.setState({ swell: SEA_STATES[st][0], wind: SEA_STATES[st][1] });
+  let over = 0, heave = [9, -9];
+  const { b } = run(k, 20, t => ({ throttle: 1, steer: Math.sin(t / 3.3) * 0.4 }), { sea, ground: () => -60, ownTime: true }, 0, (t, q) => { over = Math.max(over, q.capsized); heave = [Math.min(heave[0], q.pos[1]), Math.max(heave[1], q.pos[1])]; });
+  ok(over < 2.5 && Number.isFinite(b.pos[1]) && heave[1] - heave[0] > 0.8, k + ", " + st + ": stays upright over " + (heave[1] - heave[0]).toFixed(1) + " m of sea");
 }
 
 console.log("a wall");
