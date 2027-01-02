@@ -511,7 +511,7 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.paused
   }
   function padTick() {
     const gp = pad.index >= 0 && navigator.getGamepads ? navigator.getGamepads()[pad.index] : null;
-    if (!gp) return;
+    if (!gp) { S.padRegard = false; return; }                          // unplugged with LT down: let go of the list
     const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), was = S.padWas, edge = i => b(i) && !was[i];
     const lt = gp.buttons[PAD.LT] ? gp.buttons[PAD.LT].value : 0;
     // LT aims a weapon when one is out; with empty hands it opens the list of what he can do (actions.js), which then has the face buttons
