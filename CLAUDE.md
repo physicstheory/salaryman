@@ -47,7 +47,7 @@ Every sign is a board with rounded corners and nothing written on it may leave i
 
 The waves are one set of numbers, worked out in `Engine/src/vehicles/Sea.js` (`TRAINS` = swell and wind waves, `SEA_STATES` = what each weather does, breakers that follow the shore) and used twice: `Web/game/ocean.js` (window.SEA, off `?sea=0`) draws them, `Web/game/boat-hook.js` floats boats on them. The JavaScript sums and `SEA_GLSL` sit side by side and must stay word for word the same. Anything that floats asks `SEA.sea.sample(x, z, out)`; quieter water round a pier or harbour is `SEA.shelter(x, z, radius, 0.3)`; foam on the water uses `SEA.foamMaterial()`. Console: `SEA.force("storm")`, `SEA.force(null)`. Test, in seconds: `node Game/tools/sea-test.mjs [picture folder] [views]`.
 
-The shoreline is `Web/game/shore.js` (window.SHORE, off `?shore=0`): natural beaches are rounded off between the nineteen-metre height samples, drawn six times finer, and `world.sampleHeight` returns that surface. `SHORE.lift`/`horns` and `SHORE.GLSL` are the same sum and must stay so. The sand's look (wet, damp, tide lines, ripples, pebbles, each coast's tone) is in `TERRAIN_GLSL` in konto.html. Same test.
+The shoreline is `Web/game/shore.js` (window.SHORE, off `?shore=0`): natural beaches are rounded off between the nineteen-metre height samples, drawn six times finer, and `world.sampleHeight` returns that surface. `SHORE.lift`/`horns` and `SHORE.GLSL` are the same sum and must stay so. The sand's look (wet, damp, tide lines, ripples, pebbles, each coast's tone) is `landSand` in countryside.js, and the same again in `TERRAIN_GLSL` in konto.html for the plainer ground: change both. Same test.
 
 ## A law-abiding Seiko, and his conscience
 
