@@ -67,8 +67,8 @@
     ramen: () => ({ fixed: [P(cyl(0.046, 0.035, 0.1, 28), label("#c8372d", "#fff3d9", "KONTO MEN", "三分 · three minutes"), 0, 0, 0, 0, -Math.PI / 2), P(cyl(0.0475, 0.0475, 0.005, 28), M("card", "#f4efe2"), 0, 0.05), P(cyl(0.041, 0.041, 0.004, 24), M("plaster", "#d99a4e"), 0, 0.0515), P(cyl(0.0017, 0.0024, 0.2, 7), M("wood", "#d9bd8a"), 0.018, 0.085, 0.006, 0.25, 0, -0.35), P(cyl(0.0017, 0.0024, 0.2, 7), M("wood", "#d9bd8a"), 0.012, 0.085, 0.002, 0.25, 0, -0.28)] }),
     chips: () => ({ fixed: [(() => { const g = new T.SphereGeometry(0.06, 20, 14); g.scale(0.95, 1.35, 0.42); return P(g, label("#e8a71c", "#7a1c12", "POTE CHI", "usushio")); })(), P(new T.BoxGeometry(0.1, 0.012, 0.004), M("metal", "#d8b24a"), 0, 0.078), P(new T.BoxGeometry(0.1, 0.012, 0.004), M("metal", "#d8b24a"), 0, -0.078)] }),
     chocolate: () => { const b = []; for (let i = 0; i < 4; i++) b.unshift(P(new T.BoxGeometry(0.046, 0.017, 0.009), M("plaster", "#5a301c"), 0, -0.006 + i * 0.0185)); return { bites: b, fixed: [P(new T.BoxGeometry(0.05, 0.062, 0.012), label("#8e1f2c", "#f3dcaa", "MILK", "chocolate"), 0, -0.045)] }; },
-    yakitori: () => { const b = []; for (let i = 0; i < 4; i++) { const k = i === 1 || i === 3 ? P(cyl(0.008, 0.008, 0.018, 12), M("plaster", "#8fae52"), 0, 0.105 - i * 0.024, 0, 0, 0, Math.PI / 2) : P(new T.DodecahedronGeometry(0.0155, 1), M("plaster", "#a85c22"), 0, 0.105 - i * 0.024); b.push(k); } return { bites: b, fixed: [stick(0.21, 0.03)] }; },
-    dango: () => ({ bites: [0, 1, 2].map(i => ball(0.0155, M("plastic", ["#c9852f", "#d08d36", "#c27d29"][i]), 0, 0.108 - i * 0.03, 0, 0.95)), fixed: [stick(0.2, 0.03)] }),
+    yakitori: () => { const b = []; for (let i = 0; i < 4; i++) { const k = i === 1 || i === 3 ? P(cyl(0.008, 0.008, 0.018, 12), M("plaster", "#8fae52"), 0, 0.105 - i * 0.024, 0, 0, 0, Math.PI / 2) : P(new T.DodecahedronGeometry(0.0155, 1), M("plaster", "#a85c22"), 0, 0.105 - i * 0.024); b.push(k); } return { bites: b, fixed: [stick(0.21, 0.03)], stick: [0.024, 0.118] }; },
+    dango: () => ({ bites: [0, 1, 2].map(i => ball(0.0155, M("plastic", ["#c9852f", "#d08d36", "#c27d29"][i]), 0, 0.108 - i * 0.03, 0, 0.95)), fixed: [stick(0.2, 0.03)], stick: [0.03, 0.122] }),
     takoyaki: () => { const b = []; for (let i = 0; i < 6; i++) { const g = new T.Group(); g.add(ball(0.0165, M("plaster", "#bf7a33")), P(cyl(0.011, 0.013, 0.004, 12), M("plastic", "#56250f"), 0, 0.0145)); g.position.set((i % 3 - 1) * 0.034, 0.014, i < 3 ? -0.017 : 0.017); b.push(g); } return { bites: b, fixed: [P(new T.BoxGeometry(0.116, 0.005, 0.078), M("wood", "#e2c48f"), 0, -0.004), P(new T.BoxGeometry(0.116, 0.02, 0.004), M("wood", "#e2c48f"), 0, 0.004, 0.038, 0.35), P(new T.BoxGeometry(0.116, 0.02, 0.004), M("wood", "#e2c48f"), 0, 0.004, -0.038, -0.35)] }; },
     karaagecup: () => { const b = []; for (let i = 0; i < 4; i++) { const o = P(new T.IcosahedronGeometry(0.0205, 1), M("plaster", i % 2 ? "#b8702a" : "#c98335"), (i % 2 - 0.5) * 0.036, 0.048 + (i > 1 ? 0.01 : 0), (i > 1 ? 1 : -1) * 0.015, i, i * 2); o.scale.y = 0.8; b.push(o); } return { bites: b, fixed: [P(cyl(0.041, 0.03, 0.08, 26), label("#f6efe0", "#c8372d", "KARAAGE", "揚げたて"), 0, 0, 0, 0, -Math.PI / 2), P(cyl(0.037, 0.037, 0.004, 22), M("plaster", "#a8642a"), 0, 0.033)] }; },
     sweetpotato: () => { const g = new T.SphereGeometry(0.029, 20, 14); g.scale(1, 2.3, 0.95); const i = new T.SphereGeometry(0.0262, 16, 8, 0, 6.3, 0, 0.85); i.scale(1, 2.45, 0.95); return { body: [P(g, M("plaster", "#7c2f43")), P(i, M("plaster", "#f2b53c"))], fixed: [P(cyl(0.036, 0.03, 0.07, 18), M("card", "#d9c7a0"), 0, -0.036)] }; },
@@ -88,7 +88,8 @@
     let body = null; if (d.body) { body = new T.Group(); d.body.forEach(o => g.add(o)); g.updateMatrixWorld(true); const b = new T.Box3(); d.body.forEach(o => b.expandByObject(o)); body.position.y = b.min.y; d.body.forEach(o => { o.position.y -= b.min.y; body.add(o); }); g.add(body); }
     g.traverse(o => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = true; o.frustumCulled = false; } });
     // how it looks after k of n bites
-    g.userData.eaten = (k, n) => { if (body) { const s = Math.max(0.001, 1 - k / n); body.scale.set(0.82 + 0.18 * s, 0.14 + 0.86 * s, 1); body.visible = k < n; } (d.bites || []).forEach((o, i) => { o.visible = i >= Math.round(k / n * d.bites.length); }); };
+    g.userData.eaten = (k, n) => { if (d.stick) { const o = d.fixed[0], h = o.geometry.parameters.height, lo = 0.03 - h / 2, top = d.stick[1] - Math.min(k, n - 1) * d.stick[0]; o.scale.y = (top - lo) / h; o.position.y = (top + lo) / 2; }   // his mouth slides down it
+       if (body) { const s = Math.max(0.001, 1 - k / n); body.scale.set(0.82 + 0.18 * s, 0.14 + 0.86 * s, 1); body.visible = k < n; } (d.bites || []).forEach((o, i) => { o.visible = i >= Math.round(k / n * d.bites.length); }); };
     return g;
   };
   const drop = g => { if (!g) return; if (g.parent) g.parent.remove(g); g.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); };
@@ -137,7 +138,7 @@
   // one mouthful: lift, bite, lower, chew. Times in seconds
   const CYC = { food: [0.42, 0.28, 0.4, 1.0], drink: [0.5, 1.0, 0.45, 0.6] };
   function tick(dt) {
-    for (let i = 0; i < E.others.length; i++) { const o = E.others[i]; o.t -= dt; if (o.t <= 0 || !o.p.hand || !o.p.holder.parent) { drop(o.g); E.others.splice(i--, 1); continue; } o.p.hand.getWorldPosition(o.g.position); o.g.position.y += 0.03; o.g.rotation.y = o.p.holder.rotation.y; }
+    for (let i = 0; i < E.others.length; i++) { const o = E.others[i]; o.t -= dt; if (o.t <= 0 || !o.p.hand || !o.p.holder.parent) { drop(o.g); o.bag.forEach(b => { b.visible = true; }); E.others.splice(i--, 1); continue; } (o.p.hand.children.find(c => c.isBone && /Finger2/.test(c.name)) || o.p.hand).getWorldPosition(o.g.position); o.g.position.y += 0.02; o.g.rotation.y = o.p.holder.rotation.y; }
     const m = E.m; if (!m) return;
     if (!hands()) { end(true); return; }
     if (waits()) { m.hand.bite = Math.max(0, m.hand.bite - dt * 4); return; }
@@ -180,7 +181,7 @@
   const tickWas = window.tick;
   window.tick = function (dt) { if (!paused && !(typeof title === "object" && title.on)) try { tick(Math.min(0.1, dt || 0)); } catch (e) { if (!E.err) { E.err = String(e && e.stack || e); console.warn("[eat]", e); } } return tickWas.apply(this, arguments); };
   // somebody else has been given something to eat (talk.js)
-  E.handTo = function (p, id, secs) { if (!p.hand) return; const g = E.model(id); scene.add(g); E.others.push({ p: p, g: g, t: secs || 6 }); };
+  E.handTo = function (p, id, secs) { if (!p.hand) return; const g = E.model(id), bag = p.hand.children.filter(c => c.isMesh && c.visible); bag.forEach(b => { b.visible = false; }); scene.add(g); E.others.push({ p: p, g: g, t: secs || 6, bag: bag }); };   // the bag in that hand is put away meanwhile
 
   // ---- J: eat what you are carrying ---------------------------------------------------------------------------------------------------------
   const carried = cat => Object.keys(bag.counts).filter(k => bag.counts[k] > 0 && ITEM[k] && ITEM[k].cat === cat);
