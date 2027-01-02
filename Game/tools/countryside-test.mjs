@@ -42,7 +42,8 @@ check(!land.error && land.ready === 1, "the ground scans are loaded (" + (land.s
 check(land.broken && !land.broken.length, "every shader built", land.broken);
 check(land.steep < 0.004, "no straight wall behind Tōkonto (" + land.cells + " cells looked at, " + (land.steep * 100).toFixed(3) + "% sheer)", land.walls);
 check(land.tracks && land.tracks.length >= 13, (land.tracks || []).length + " dirt tracks, " + ((land.tracks || []).reduce((s, t) => s + t.len, 0) / 1000).toFixed(1) + " km");
-for (const [k, what, ok] of [["wet", "no track runs through water", t => !t.wet], ["hit", "no track runs into anything solid", t => !t.hit], ["mean", "every track can be driven", t => t.mean < 0.23 && t.top < 0.75], ["seen", "every track is drawn where it lies", t => t.seen !== null && t.seen < 2.4]]) check((land.tracks || []).every(ok), what, (land.tracks || []).filter(t => !ok(t)));
+// (seen: trackAt reads the nearest corner of a four-metre grid, which can be 2.83 m away from a point in the very middle of the track)
+for (const [k, what, ok] of [["wet", "no track runs through water", t => !t.wet], ["hit", "no track runs into anything solid", t => !t.hit], ["mean", "every track can be driven", t => t.mean < 0.23 && t.top < 0.75], ["seen", "every track is drawn where it lies", t => t.seen !== null && t.seen < 2.9]]) check((land.tracks || []).every(ok), what, (land.tracks || []).filter(t => !ok(t)));
 
 const temples = await ask(async () => {
   const o = []; for (const t of TEMPLES.sites) { let lo = 1e9, hi = -1e9; for (let k = 0; k < 24; k++) for (const r of [0, 10, t.yard]) { const y = world.sampleHeight(t.x + Math.cos(k / 24 * 6.283) * r, t.z + Math.sin(k / 24 * 6.283) * r); lo = Math.min(lo, y); hi = Math.max(hi, y); }

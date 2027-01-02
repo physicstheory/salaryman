@@ -235,7 +235,9 @@
     S.sites.push(site); return site;
   }
   const extras = window.airportExtras;
-  window.airportExtras = function (ap, G) { const r = extras.apply(this, arguments); if (S.world !== world) { S.world = world; S.sites = []; } try { build(ap, G); } catch (e) { fail("building " + ap.name, e); } return r; };
+  // (the big airport puts up its own buildings, airport-grounds.js, and then calls this)
+  S.raise = function (ap, G) { if (S.world !== world) { S.world = world; S.sites = []; } try { build(ap, G); } catch (e) { fail("building " + ap.name, e); } };
+  window.airportExtras = function (ap, G) { const r = extras.apply(this, arguments); S.raise(ap, G); return r; };
   // the bays light the floor at night, through the same lamps as the shop windows (game/nextgen.js)
   if (window.ShopLife && ShopLife.lights) { const was = ShopLife.lights; ShopLife.lights = function (x, z, R, add) { was.apply(this, arguments); for (const s of S.sites) if (Math.hypot(s.centre[0] - x, s.centre[1] - z) < R + 50) for (const l of s.lamps || []) add(l[0], l[1], l[2], .9); }; }
 
