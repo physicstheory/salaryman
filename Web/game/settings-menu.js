@@ -58,6 +58,7 @@
     ACTIONS.forEach(a => { if (bound(a) !== a[2] && !using.has(a[2])) map.set(a[2], null); });
   }
   remap();
+  window.SETTINGS_KEY = code => { const a = ACTIONS.find(x => x[2] === code); return keyName(a ? bound(a) : code); };      // the key that really does it, for labels on screen
   SM.binds = () => ACTIONS.map(a => a[1] + ": " + keyName(bound(a))).join("\n");
   const inMenu = () => paused || (typeof title === "object" && title.on) || (window.career && career.menuState && career.menuState.on) || (typeof cut === "object" && cut.active);
   const held = new Map();       // physical -> what its keydown became, so the keyup matches even if a menu opened in between

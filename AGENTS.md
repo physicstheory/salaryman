@@ -33,7 +33,7 @@ The waves are one set of numbers, worked out in `Engine/src/vehicles/Sea.js` (`T
 
 ## Talking, eating, street food
 
-`Web/game/talk.js` (people answer: hold Z, then E talk, B bow, N disrespect, G offer food; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
+`Web/game/talk.js` (people answer; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). `Web/game/actions.js` (window.ACTS) is the list bottom right, as in RDR2: hold Z (L2 / LT) and it shows what he can do with whoever or whatever is in front of him, one button a line (E G B N; square triangle cross circle). Only what is listed can be pressed, and a new choice is a row there, never a prompt elsewhere. A meal is eaten one press at a time (J / R2) and X / circle puts it away. Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
 
 ## Stations
 
