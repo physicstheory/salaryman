@@ -39,6 +39,10 @@ Every car on the island exists for good (`Web/game/living-traffic.js`, window.LI
 
 `Web/game/talk.js` (people answer: hold Z, then E talk, B bow, N disrespect, G offer food; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
 
+## Flying school
+
+`Web/game/flight-school.js` (window.flightSchool, off `?flightschool=0`) puts Sorano Flying School in a hangar at every airfield (at the main airport where `ap.schoolSite` says, by the cargo depot) and is the only way to fly: seven lessons (`LESSONS`), a licence, a jet rating, then hire. Parked airliners are locked and never stolen. Each lesson is `pts` (rings as metres along the runway, to the right, up) and `steps`; `lay()` picks the runway end and side with room, 400 m inside the world's edge. What Arai says must be a whole literal string, `"Arai: “...”"`, so that `python3 Tools/voice/build_voices.py --models <dir> --only Arai` finds it. Look at any lesson: `shigoto.flying()`, cheat FLIGHTSCHOOL. Test, in which a test pilot flies every lesson at every field: `node Game/tools/flight-school-test.mjs` (`ONLY=solo,HMU` for some).
+
 ## Stations
 
 `Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.

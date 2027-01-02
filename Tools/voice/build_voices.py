@@ -48,6 +48,7 @@ CAST = {
     "Ōtsuka":       {"voice": {"bm_george": 0.6, "am_fenrir": 0.4}, "speed": 0.92, "look": "salaryman_08", "sex": "m"},
     "Reiko":        {"voice": {"bf_emma": 0.6, "af_kore": 0.4}, "speed": 0.94, "look": "woman_04", "sex": "f"},
     "Sotiyama Reiko": {"same": "Reiko"},
+    "Arai":         {"voice": {"af_kore": 0.55, "bf_emma": 0.45}, "speed": 1.02, "look": "woman_04", "sex": "f"},         # flying instructor
     "Kuroda":       {"voice": {"bm_lewis": 0.7, "am_onyx": 0.3}, "speed": 0.95, "look": "salaryman_10", "sex": "m"},
     "Secretary":    {"voice": {"bf_isabella": 0.7, "af_aoede": 0.3}, "speed": 1.0, "look": "officelady_05", "sex": "f"},
     "Akio's secretary": {"same": "Secretary"},

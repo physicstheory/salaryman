@@ -5211,7 +5211,7 @@ function buildAirports(root) {
     box(0.25, big ? 12 : 6, 0.25, tx, th2 + (big ? 14 : 7.4), tzz, S(0xb02020, 0.5));
     solids2.push({ x: tx, z: tzz, w: big ? 12 : 7, d: big ? 12 : 7, h: th2 });
     // hangars: a barrel roof on straight walls
-    const nH = big ? 3 : 1;
+    const nH = big ? 3 : window.flightSchool ? 0 : 1;      // (the small fields' hangar is the flying school: game/flight-school.js)
     for (let k = 0; k < nH; k++) {
       const hx = (big ? 1000 : 120) + k * (big ? 70 : 0) * (k ? 1 : 0) + (big ? 0 : 0), hw = big ? 50 : 22, hl = big ? 60 : 26, hz = big ? 425 : 268;
       const ox = hx + k * 60 * (big ? 1 : 0);
@@ -23283,6 +23283,7 @@ function mapPois(across) {
   onsens.list.forEach(o => out.push({ x: o.door[0], z: o.door[1], name: o.name, kind: "Hot spring" }));
   if (across < 4200) carparks.list.forEach(c => out.push({ x: c.c[0], z: c.c[1], name: "Car park", kind: "Nobody watches: steal freely" }));
   (world.airports || []).forEach(ap => out.push({ x: ap.cx, z: ap.cz, name: ap.name + " (" + ap.code + ")", kind: "Airport" }));
+  if (window.flightSchool) flightSchool.sites.forEach(f => out.push({ x: f.door[0], z: f.door[1], name: "Sorano Flying School, " + f.ap.name, kind: "Flying school" }));
   DEST.sites.forEach(s => { out.push({ x: s.cx, z: s.cz, name: AIR_DESTS[s.id].name + " (" + AIR_DESTS[s.id].code + ")", kind: "Holiday area" }); if (s.kiosk && across < 3000) out.push({ x: s.kiosk.sx, z: s.kiosk.sz, name: "Departures kiosk", kind: "Fly home" }); });
   if (across < 9000) {
     if (home.door && across < 2600) out.push({ x: home.door[0], z: home.door[1], name: "Home", kind: "Your flat" });
@@ -40967,9 +40968,9 @@ function destFrame(dt) {
 
 
 // =====================================================================
-// THE AIRFIELD GATE, STEALING A PLANE, FLYING IT, AND WHO COMES AFTER YOU
+// THE AIRFIELD GATE, FLYING, AND WHO COMES AFTER YOU
 // =====================================================================
-const AIR_CRIMES = { breach: { stars: 2, what: "Smashing through an airport gate" }, theft: { stars: 4, what: "Stealing an aircraft" } };
+const AIR_CRIMES = { breach: { stars: 2, what: "Smashing through an airport gate" } };
 function airportExtras(ap, G, ctx) {
   const L = ctx.L, big = ap.big, M = c => pbrMat("paint", c);
   const wp = (x, z) => fromRectLocal(x, z, ap.cx, ap.cz, ap.yaw);
@@ -40989,7 +40990,7 @@ function airportExtras(ap, G, ctx) {
   const gp = wp(0, gz), armSolid = { c: [gp[0], gp[1]], size: [gap, 0.9], yaw: ap.yaw, y: ap.y, h: 1.4 };
   solids.push(armSolid); ap.gate = { arm: arm, solid: armSolid, x: gp[0], z: gp[1], broken: false, group: G };
   // the shop record that makes the terminal a place you can walk into
-  // the parked airliners can be taken
+  // the parked airliners: locked, but he can try the door
   (ap.planes || []).forEach(p => { const w = wp(p.mesh.position.x, p.mesh.position.z); p.wx = w[0]; p.wz = w[1]; });
   const terms = ap.terms || [{ ox: 0, n: 1 }];
   ap.shops = [];
@@ -41139,7 +41140,7 @@ function airNear() {
   if (chute.active || flight.active) return null;
   if (!player.placed || player.mode !== "walk" || drive.car || drive.train) return null;
   const aps = (world && world.airports) || [], p = player.pos;
-  for (const ap of aps) for (const pl of (ap.planes || [])) { if (pl.taken) continue; if (Math.hypot(pl.wx - p.x, pl.wz - p.z) < pl.len * 0.5 + 6 && Math.abs(p.y - ap.y) < 6) return { kind: "plane", ap: ap, plane: pl, text: "Take the aircraft  (this is a crime)" }; }
+  for (const ap of aps) { if (Math.hypot(ap.cx - p.x, ap.cz - p.z) > ap.sx || Math.abs(p.y - ap.y) > 6) continue; for (const pl of (ap.planes || [])) { const l = toRectLocal(p.x, p.z, pl.wx, pl.wz, ap.yaw); if (Math.abs(l[0]) < 7 && Math.abs(l[1]) < pl.len * 0.5 + 2) return { kind: "plane", ap: ap, plane: pl, text: "Try the aircraft door" }; } }
   for (const pl of flight.parked) if (Math.hypot(pl.mesh.position.x - p.x, pl.mesh.position.z - p.z) < pl.len * 0.5 + 6) return { kind: "parked", plane: pl, text: "Get back in the aircraft" };
   if (DEST.near) return { kind: "kiosk", text: "Departures · return flights" };
   return null;
@@ -41148,28 +41149,14 @@ function airUse() {
   const a = airNear(); if (!a) return false;
   if (a.kind === "kiosk") { expedioOpen("dest", air.at); return true; }
   if (a.kind === "parked") { flightEnter(a.plane); return true; }
-  stealPlane(a.ap, a.plane); return true;
-}
-function stealPlane(ap, pl) {
-  // The aircraft you walked up to is the one you take: the very same model, lifted out of the airport into the world with its position
-  // and heading exactly as they were, so nothing jumps or turns when you climb in.
-  pl.taken = true;
-  const m = pl.mesh; m.updateMatrixWorld(true);
-  const wpos = new THREE.Vector3(), wq = new THREE.Quaternion(); m.getWorldPosition(wpos); m.getWorldQuaternion(wq);
-  scene.attach(m);
-  const e3 = new THREE.Euler().setFromQuaternion(wq, "YXZ");
-  const entry = { mesh: m, len: pl.len, span: pl.span, tail: pl.tail, ap: ap, h: e3.y + Math.PI / 2, off: wpos.y - (world.surfaceY(wpos.x, wpos.z) || ap.y) };
-  if (!(entry.off > 0.5 && entry.off < 12)) entry.off = m.userData.gearH || pl.len * 0.0825;
-  m.position.copy(wpos); m.rotation.set(0, entry.h - Math.PI / 2, 0, "YXZ");
-  flight.parked.push(entry);
-  wanted.lastCrime = AIR_CRIMES.theft.what; wanted.stars = Math.max(wanted.stars, 4); wanted.heat = 1; wanted.escape = 0; wanted.seen = true;
-  say("Stealing an aircraft · 4 stars", 5); vitals.stress = clamp01(vitals.stress + 0.3); callPolice(player.pos);
-  flightEnter(entry);
+  // Nobody steals an aircraft. Flying is learned, and hired, at the flying school (game/flight-school.js).
+  if (typeof window.lockedDoorSound === "function") window.lockedDoorSound("plane");
+  say(window.flightSchool ? "Locked. To fly one, take lessons at the flying school in the hangar by the apron." : "Locked.", 4); return true;
 }
 function flightEnter(en) {
   const f = flight;
   f.active = true; f.mesh = en.mesh; f.en = en; f.ap = en.ap; f.len = en.len; f.span = en.span; f.air = false; f.v = 0; f.thr = 0; f.pitch = 0; f.roll = 0; f.gamma = 0; f.h = en.h; f.lastCrash = null; f.cam = 0;
-  f.P = en.len >= 26 ? FP_JET : FP_PROP; f.off = en.off || en.mesh.userData.gearH || en.len * 0.0825; f.mesh.visible = true;
+  f.P = en.P || (en.len >= 26 ? FP_JET : FP_PROP); f.off = en.off || en.mesh.userData.gearH || en.len * 0.0825; f.mesh.visible = true;
   f.look0 = { yaw: yaw, pitch: pitch }; f.lookIdle = 0; f.lastYaw = yaw; f.lastPitch = pitch;
   f.pos.copy(en.mesh.position); const i = f.parked.indexOf(en); if (i >= 0) f.parked.splice(i, 1);
   player.obj.visible = false; player.speed = 0;
@@ -41178,13 +41165,13 @@ function flightEnter(en) {
     const c = document.createElement("canvas"); c.width = 420; c.height = 230; c.style.cssText = "width:min(420px,90vw);height:auto;display:block;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))"; h.appendChild(c); document.body.appendChild(h); f.hud = h; f.pfd = c;
   }
   f.hud.style.display = "block"; flightQuality(true);
-  say("W/S throttle · ↓ pull up, ↑ nose down · ← → roll · Q/E rudder · Space brakes · C camera · F/Y jump out and use the parachute" + (pad.index >= 0 ? " · pad: stick to fly, RT/LT throttle, LB/RB rudder, X camera, " + padLabel("Y") + " jump" : ""), 14);
+  if (!en.school) say("W/S throttle · ↓ pull up, ↑ nose down · ← → roll · Q/E rudder · Space brakes · C camera · F/Y jump out and use the parachute" + (pad.index >= 0 ? " · pad: stick to fly, RT/LT throttle, LB/RB rudder, X camera, " + padLabel("Y") + " jump" : ""), 14);
 }
 function flightQuality(on) {
   flight.lowres = on; if (typeof sizeRenderer === "function") sizeRenderer();
 }
 function flightLeave() {
-  const e = { mesh: flight.mesh, len: flight.len, span: flight.span, ap: flight.ap, h: flight.h, off: flight.off, tail: flight.en && flight.en.tail }; flight.parked.push(e);
+  const e = Object.assign({}, flight.en, { mesh: flight.mesh, len: flight.len, span: flight.span, ap: flight.ap, h: flight.h, off: flight.off }); flight.parked.push(e);
   flight.active = false; flight.hud.style.display = "none"; flightQuality(false); flight.mesh.visible = true;
   const sx = flight.pos.x - Math.cos(flight.h) * (flight.span * 0.22), sz = flight.pos.z + Math.sin(flight.h) * (flight.span * 0.22);
   player.obj.visible = true; placeSeiko(new THREE.Vector3(sx, 0, sz)); player.mode = "walk"; camPos.copy(camera.position);
@@ -41192,7 +41179,7 @@ function flightLeave() {
 function flightAbort() {
   if (!flight.active) return;
   flight.active = false; if (flight.hud) flight.hud.style.display = "none"; flightQuality(false);
-  flight.parked.push({ mesh: flight.mesh, len: flight.len, span: flight.span, ap: flight.ap, h: flight.h, off: flight.off });
+  flight.parked.push(Object.assign({}, flight.en, { mesh: flight.mesh, len: flight.len, span: flight.span, ap: flight.ap, h: flight.h, off: flight.off }));
   if (player.obj) player.obj.visible = true;
 }
 // A crash leaves a wreck: the aircraft, blackened and broken-backed, where it came down, a fireball, debris across the ground, fire and smoke
@@ -41356,11 +41343,11 @@ function flightPFD(alt) {
   const vs = f.air ? Math.sin(f.gamma) * f.v : 0; g.font = "700 15px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = vs < -6 && alt < 250 ? "#ff6b5a" : "#fff"; g.fillText("V/S " + (vs >= 0 ? "+" : "") + vs.toFixed(1), W - 18, 128);
   g.textAlign = "left"; g.fillStyle = "#fff"; g.fillText("THR", 18, 128); g.fillStyle = "rgba(255,255,255,.2)"; g.fillRect(18, 136, 8, 60); g.fillStyle = "#7df0a8"; g.fillRect(18, 196 - 60 * f.thr, 8, 60 * f.thr); g.fillStyle = "#fff"; g.font = "600 12px 'Konto Sans','Segoe UI',sans-serif"; g.fillText(Math.round(f.thr * 100) + "%", 30, 196);
   let hd = ((f.h * 180 / Math.PI) % 360 + 360) % 360; hd = (360 - hd) % 360; g.textAlign = "center"; g.font = "800 18px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = "#fff"; g.fillText("HDG " + String(Math.round(hd)).padStart(3, "0") + "°", cx, 18);
-  g.font = "700 13px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = f.air && (f.mesh.userData.gear || []).length && (f.mesh.userData.gear[0].visible) ? "#7df0a8" : "#9db"; g.fillText(f.mesh.userData.gear && f.mesh.userData.gear[0] && f.mesh.userData.gear[0].visible ? "GEAR DOWN" : "GEAR UP", cx, H - 10);
+  g.font = "700 13px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = f.air && (f.mesh.userData.gear || []).length && (f.mesh.userData.gear[0].visible) ? "#7df0a8" : "#9db"; if (!f.mesh.userData.fixedGear) g.fillText(f.mesh.userData.gear && f.mesh.userData.gear[0] && f.mesh.userData.gear[0].visible ? "GEAR DOWN" : "GEAR UP", cx, H - 10);
   const flash = Math.floor(performance.now() / 280) % 2 === 0;
   if (f.stall && flash) { g.fillStyle = "#ff3b2f"; g.font = "900 22px 'Konto Sans','Segoe UI',sans-serif"; g.fillText("STALL", cx, cy - R - 2); }
   else if (f.air && vs < -8 && alt < 200 && flash) { g.fillStyle = "#ff3b2f"; g.font = "900 22px 'Konto Sans','Segoe UI',sans-serif"; g.fillText("PULL UP", cx, cy - R - 2); }
-  g.textAlign = "center"; g.font = "600 12px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = "#9db"; g.fillText(!f.air && f.v < 6 ? "F: get out" : f.air ? "F / Y: jump out" : "", cx, H - 26);
+  g.textAlign = "center"; g.font = "600 12px 'Konto Sans','Segoe UI',sans-serif"; g.fillStyle = "#9db"; g.fillText(window.flightSchool && flightSchool.L ? "" : !f.air && f.v < 6 ? "F: get out" : f.air ? "F / Y: jump out" : "", cx, H - 26);
 }
 // ---- jumping out ------------------------------------------------------------------------------------------------------------------------------
 const chute = { active: false, state: "", pos: new THREE.Vector3(), vy: 0, vx: 0, vz: 0, hs: 0, h: 0, open: 0, canopy: null, t: 0, hud: null, bank: 0, warned: false };
@@ -46990,6 +46977,7 @@ radioLoadMusic();
 <script src="game/title-reel.js"></script>
 <script src="game/tm-look.js"></script>
 <script src="game/nextgen.js"></script>
+<script src="game/flight-school.js"></script>
 <script src="game/map3d-data.js"></script>
 <script src="game/map3d-models.js"></script>
 <script src="game/map3d.js"></script>

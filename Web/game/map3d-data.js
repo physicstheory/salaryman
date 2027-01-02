@@ -30,6 +30,7 @@
   icon("capsule", "#3a3f78", ["#8fdcff", 0.16, R(0.02, 0.18, 1.30, 0.36, 0.12)], [white, 0.18, R(-0.40, -0.08, 0.42, 0.28, 0.12)], ["#ffe08a", 0.14, P => P.moon(0.36, -0.44, 0.24)]);
   icon("kustoms", "#26242e", ["#ffc93a", 0.20, many(L(0.24, [-0.42, 0.46], [0.18, -0.14]), P => P.ring(0.34, -0.32, 0.34, 0.20))], ["#26242e", 0.02, poly([0.34, -0.38], [0.78, -0.62], [0.56, -0.84])]);
   icon("airport", "#1f86d8", [white, 0.20, P => P.plane(0, 0, 0.80)]);
+  icon("flyschool", "#123a63", ["#e0902a", 0.12, R(0, 0.56, 1.24, 0.16, 0.06)], [white, 0.20, P => P.plane(0, -0.14, 0.58)]);
   icon("station", "#10a06a", [white, 0.20, R(0, -0.10, 0.94, 1.10, 0.22)], ["#2b6fe0", 0.08, R(0, -0.26, 0.70, 0.40, 0.08)], ["#ffc93a", 0.10, many(C(-0.26, 0.22, 0.09), C(0.26, 0.22, 0.09))], [white, 0.12, many(L(0.11, [-0.30, 0.52], [-0.48, 0.78]), L(0.11, [0.30, 0.52], [0.48, 0.78]))]);
   // yours, and the country's
   icon("home", "#ff6f61", [cream, 0.18, R(0, 0.26, 0.90, 0.70, 0.07)], ["#5a4fd6", 0.22, poly([-0.78, 0.02], [0, -0.72], [0.78, 0.02], [0.62, 0.14], [-0.62, 0.14])], ["#ffb347", 0.10, R(0, 0.38, 0.24, 0.46, 0.06)]);
@@ -145,6 +146,7 @@
     shrine: ["Shrine", "A red gate, an offering box and a little quiet. Two bows, two claps, one bow.", "Walk through the gate."],
     station: ["Railway station", "", "Go inside the station."],
     airport: ["Airport", "", "Go to the terminal."],
+    flyschool: ["Flying school", "Lessons, a pilot's licence, and aircraft to hire once you hold one. Ask for Arai at the desk. The first lesson is free.", "Go into the hangar."],
     onsen: ["Hot spring", "Outdoor baths with a view and steam coming off the rocks. Nothing takes stress away faster.", "Visit the bathhouse."],
     ski: ["Ski resort", "Chairlifts, long runs and a summit you can see from the capital on a clear day.", "Visit the slopes."],
     holiday: ["Holiday destination", "", "Fly there from an airport."],
