@@ -570,9 +570,9 @@
       const car = traffic.cars[idx], ex = car.x - c.x, ez = car.z - c.z, e2 = ex * ex + ez * ez, e = Math.sqrt(e2);
       let p = car.fx;
       if (e > 420) {       // past there, where the lane is and which way it runs is all anyone can see
-        if (ex * vx + ez * vz < -0.35 * e) { if (p) p.far = false; continue; }       // well behind the camera
-        if (p && p.far && (idx + turnF) & 3) { p.x += p.hx * car.v * step; p.z += p.hz * car.v * step; }       // straight on for three frames, looked up on the fourth
-        else { const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = p || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.hx = o.hx; p.hz = o.hz; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; car.fx = p; }
+        if (p && p.far && p.n === turnF - 1 && p.lane === car.lane && (idx + turnF) & 3) { p.x += p.hx * car.v * step; p.z += p.hz * car.v * step; }       // straight on for three frames, looked up on the fourth
+        else { const o = along(car, car.s + car.v * Math.min(0.4, LT.time - car.t), 0, _a); p = p || {}; p.x = o.x; p.y = o.y; p.z = o.z; p.hx = o.hx; p.hz = o.hz; p.yaw = Math.atan2(o.hx, o.hz); p.pitch = 0; p.far = true; p.lane = car.lane; car.fx = p; } p.n = turnF;
+        if (ex * vx + ez * vz < -0.35 * e) continue;       // well behind the camera
       } else car.fx = p = LT.whereFar(car);
       LT.draw(car.kind, p.x, p.y, p.z, p.yaw, p.pitch, 0, car.colour, Math.hypot(p.x - c.x, p.y - c.y, p.z - c.z)); }
   };
