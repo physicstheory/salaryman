@@ -330,7 +330,7 @@ vec3 exInside(vec2 l, vec2 wm, vec3 id, float home, float px, float sun) {
 #endif
   vec3 inside = room * mix(vec3(.42), lamp, exNight);
   // blinds in the offices, lace and curtains at home; the sun on them is what you see of a bright window by day
-  float drop = home > .5 ? 0. : clamp((w1 * 1.35 - .35) * step(.3, t0), 0., .9), cw = home > .5 ? .16 + .5 * w2 * step(.35, w0) : 0.;
+  float drop = home > .5 || id.y < 1.5 ? 0. : clamp((w1 * 1.35 - .35) * step(.3, t0), 0., .9), cw = home > .5 ? .16 + .5 * w2 * step(.35, w0) : 0.;
   float cover = smoothstep(-px, px, (l.y - 1. + drop) * wm.y) * step(.01, drop);
   float side = min(l.x, 1. - l.x) * wm.x - cw * .5 * wm.x; cover = max(cover, home > .5 ? smoothstep(px, -px, side) : 0.);
   float fold = home > .5 ? .84 + .16 * sin(l.x * wm.x * 42. + w0 * 6.) * (1. - smoothstep(.02, .08, px)) : .86 + .14 * (exPu(l.y * wm.y / .05, .2, 1., px / .05) * 2. - 1.) * (1. - smoothstep(.02, .06, px));
@@ -394,7 +394,7 @@ vec3 exInside(vec2 l, vec2 wm, vec3 id, float home, float px, float sun) {
         if (sl.z > .02) { vec2 s = sl.xy / sl.z * proud; float a = smoothstep(-.02 - px, .02 + px, o.y - q.y - s.y), b = ww > .99 || ground ? 1. : smoothstep(-.02 - px, .02 + px, s.x > 0. ? o.x - q.x - s.x : q.x + s.x); sun *= mix(1., a * b, 1. - smoothstep(.5, 2., px)); }
         vec3 id = vec3(k, j + 2., floor(seed * 997.) + vExS.w * 13.);
         vec3 inside = exInside(l, o, id, home, px, sun);
-        if (ground && home < .5) inside *= mix(1.3, 1.1, exNight);
+        if (ground && home < .5) inside *= mix(.9, 1.1, exNight);
         float pane = floor(q.x / o.x * mu);
         vec2 tilt = (vec2(exH1(id.xy + pane * 7. + seed), exH1(id.yx + pane * 3. + seed * 5.)) - .5) * (curtain ? .022 : .014);
       #ifndef EX_LITE
@@ -508,10 +508,9 @@ varying highp vec2 vExUv; varying highp vec3 vExW; flat varying vec3 vExT; flat 
       if (d.ground && b.style !== "shop" && !b.shopRef) {
         for (let k = 0; k <= nb; k += d.kind === 1 ? 3 : 1) put(s, at(k), gh / 2, d.kind === 1 ? .5 : Math.min(.62, bw * .2), gh, -.05, Math.max(.12, P * .8), d.gcol, d.gclad);
         put(s, 0, gh - .3, len + .2, .55, -.05, P + .04, d.gcol, d.gclad); put(s, 0, .14, len + .1, .28, -.05, .1, mul(d.gcol, .7), STONE);
-        if (s === d.front) {                                            // the way in: a canopy on two thin posts
+        if (s === d.front) {                                            // the way in, under a canopy (held from above: posts would stand in the lane)
           const cw = Math.min(5.2, len * .5), cy = Math.min(gh - .7, 3.1), u = at(Math.floor(nb / 2)) + bw / 2;
-          put(s, u, cy, cw, .16, 0, 1.5, mul(frame, 1.05), PLAIN); put(s, u, cy - .09, cw - .3, .02, .1, 1.4, [.95, .92, .84], PLAIN);
-          if (b.style !== "flats") for (const q of [-1, 1]) put(s, u + q * (cw / 2 - .12), cy / 2, .09, cy, 1.34, 1.43, frame, PLAIN);
+          put(s, u, cy, cw, .16, 0, 1.1, mul(frame, 1.05), PLAIN); put(s, u, cy - .09, cw - .3, .02, .1, 1.0, [.95, .92, .84], PLAIN);
         }
       }
       if (!n) continue;

@@ -213,7 +213,8 @@ void main() {
       c += (c * exp(-lum(c) * 7.0) + 0.0035) * g * uLampK;
     }
     // ----- pressed edges: how far the surface either side falls away from (or rises above) this point's own plane
-    if (uEdge > 0.0 && dist < 90.0) {
+    // (near things only: on a building across the street it drew a pale outline round every window)
+    if (uEdge > 0.0 && dist < 34.0) {
       float w = 0.08 + dist * 0.0026;                                  // metres; never under a pixel or two
       vec2 o = clamp(vec2(uProj[0][0], uProj[1][1]) * 0.5 * w / dist, 1.3 / uRes, vec2(0.02));
       vec3 a0 = viewPos(uv + vec2(o.x, 0.0), texture2D(tDepth, uv + vec2(o.x, 0.0)).x) - P, a1 = viewPos(uv - vec2(o.x, 0.0), texture2D(tDepth, uv - vec2(o.x, 0.0)).x) - P;
@@ -222,7 +223,7 @@ void main() {
       float lim = w * 5.0, ka = step(length(a0), lim) * step(length(a1), lim), kb = step(length(b0), lim) * step(length(b1), lim);
       float bend = (dot(N, a0 + a1) * ka + dot(N, b0 + b1) * kb) / w;   // under 0: an outer edge; over 0: an inner corner
       bend = sign(bend) * smoothstep(0.10, 0.9, abs(bend));
-      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(55.0, 90.0, dist));
+      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(14.0, 34.0, dist));
     }
     // ----- reflections on what faces up
     float up = smoothstep(0.86, 0.97, Nw.y);
