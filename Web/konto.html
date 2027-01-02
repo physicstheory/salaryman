@@ -12752,7 +12752,7 @@ const water = { mats: [], heightTex: null, normTex: null, t: 0 };
 function waterGroundAt(H, x, z, i) {
   const h = H[world.idx ? world.idx(x, z) : i];
   if (typeof DEST === "undefined" || !DEST.sites.length) return h;
-  const wx = x * CELL, wz = z * CELL;
+  const wx = x * CELL, wz = z * WORLD_Z / (GRID_Z - 1);      // (where the ground's own mesh has this sample: its rows are a hair closer than its columns)
   for (const s of DEST.sites) if (Math.abs(wx - s.cx) < s.hx && Math.abs(wz - s.cz) < s.hz) return s.h(wx - s.cx, wz - s.cz);
   return h;
 }
@@ -46951,6 +46951,7 @@ radioLoadMusic();
 <script src="game/cinema-hook.js"></script>
 <script src="game/bike-hook.js"></script>
 <script src="game/ragdoll-hook.js"></script>
+<script src="game/ocean.js"></script>
 <script src="game/boat-hook.js"></script>
 <script src="game/skydive-hook.js"></script>
 <script src="game/luxury-data.js"></script>

@@ -34,6 +34,8 @@ export { Motorcycle, BIKE_SPECS } from "./vehicles/Motorcycle.js";
 // ventilate, steering foils, grounding. Ocean is the CPU twin of the water shader's Gerstner waves.
 export { Boat, BOAT_SPECS, buildHull } from "./vehicles/Boat.js";
 export { Ocean, GERSTNER_WAVES } from "./vehicles/Ocean.js";
+// Sea: the swell, the wind sea and the breakers on the shore, one set of numbers for the water shader and for the hulls.
+export { Sea, SEA_GLSL, SEA_TRAINS, SEA_STATES, buildField, shelter } from "./vehicles/Sea.js";
 // Ragdoll: limp bodies that fall, tumble and slide under real physics on any rigged human, then get back up. Needs only THREE.
 export { RagdollSystem, RAGDOLL_JOINTS, findRagdollBones } from "./ragdoll/Ragdoll.js";
 // Skydiving: freefall as a lifting body, wind with height, gusts and building wakes, pilot chute to opening shock, and a ram-air canopy

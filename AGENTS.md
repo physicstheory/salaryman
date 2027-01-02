@@ -27,6 +27,10 @@ The game's error engine (`Web/game/error-engine.js`, plus the "error engine" sec
 
 Every car on the island exists for good (`Web/game/living-traffic.js`, window.LIVING): about 4,000 to 6,000 by graphics tier, put out once by `trafficSpawn`, turning from road to road. Near ones drive properly, the rest cheaply, and nothing is ever deleted or created in sight: take a car out with `LIVING.take`, give one back with `LIVING.adopt`, and ask `LIVING.hidden(x, y, z)` before anything appears or goes. New roads must reach `traffic.lanes` before `LIVING.build`. Anything solid that a road could meet goes in `world._roadKeepOut` before the country roads are laid, or is checked with `roadCorridors`. Test both over the whole map: `node Game/tools/living-traffic-test.mjs`.
 
+## The sea
+
+The waves are one set of numbers, worked out in `Engine/src/vehicles/Sea.js` (`TRAINS` = swell and wind waves, `SEA_STATES` = what each weather does, breakers that follow the shore) and used twice: `Web/game/ocean.js` (window.SEA, off `?sea=0`) draws them, `Web/game/boat-hook.js` floats boats on them. The JavaScript sums and `SEA_GLSL` sit side by side and must stay word for word the same. Anything that floats asks `SEA.sea.sample(x, z, out)`; quieter water round a pier or harbour is `SEA.shelter(x, z, radius, 0.3)`; foam on the water uses `SEA.foamMaterial()`. Console: `SEA.force("storm")`, `SEA.force(null)`. Test, in seconds: `node Game/tools/sea-test.mjs [picture folder] [views]`.
+
 ## Talking, eating, street food
 
 `Web/game/talk.js` (people answer: hold Z, then E talk, B bow, N disrespect, G offer food; lines in `talk-data.js`, all recorded, so rebuild voices with `Tools/voice/build_voices.py` after changing one), `Web/game/eat.js` (food held and eaten in bites, `vitals.food`, J eats) and `Web/game/yatai.js` (food stalls). Honor for each deed is the one table in `standing-hook.js`. New food: an entry in `FOOD` and `MAKE` in eat.js. Test: `node Game/tools/talk-eat-test.mjs`. Off: `?talk=0`, `?eat=0`, `?yatai=0`.
