@@ -103,7 +103,7 @@
   };
   // at SOTI's door, any time the shift has not been done
   C.arrive = function () {
-    const s = S(), m = gameMinutes();
+    const s = S(), m = typeof C.clockedIn === "number" ? C.clockedIn : gameMinutes();      // he may have been up in his own office first (rise.js)
     if (!s.shift) s.shift = { day: s.day, start: null, late: false, done: false, passed: false, pay: 0, rating: 0, calm: 0 };
     if (story.step === "c:toWork") {
       if (m < DOORS_OPEN || m > DOORS_SHUT) { say("SOTI Tower is locked up. The floor opens at 6:00 — be at your desk by 9.", 4); return false; }

@@ -1327,6 +1327,8 @@
 <script src="engine/shigoto.js"></script>
 <!-- the house designer: every house gets a household and a purpose, and is built to fit them (game/houses.js) -->
 <script src="game/houses.js"></script>
+<!-- the most expensive flats in the country, in the city from the first day (game/rise-tower.js) -->
+<script src="game/rise-tower.js"></script>
 <script src="game/living-traffic.js"></script>
 <!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
 <script src="game/foliage.js"></script>
@@ -10343,6 +10345,7 @@ function buildScene(w) {
   // building of its own on the plot it is given.
   placeSoti(w.cities[0]);
   ensureSotiStation(w.cities[0]);
+  if (window.TENJO) TENJO.place(w.cities[0]);          // before the shops take their plots
   placeShops(w.cities[0]);
   placeTownShops(w);
   placeMalls(w);
@@ -10408,11 +10411,12 @@ function buildScene(w) {
     // ---- massing: one instanced box soup for the whole city
     const boxes = [];
     const trees = [];
-    let sotiPlot = null;
+    let sotiPlot = null, tenjoPlot = null;
     city.carparks = [];
     city.plots.forEach(p => {
       if (p.absorbed) return;                       // swallowed by a neighbouring mall or plaza
       if (p.kind === "landmark") { sotiPlot = p; return; }
+      if (p.tenjo) { tenjoPlot = p; if (window.TENJO) trees.push(...TENJO.trees(p)); return; }       // modelled, not massed (game/rise-tower.js)
       if (p.kind === "farm") return;                // fields: the paddies are laid by the village plan
       if (["park", "parking", "shrine", "wharf"].indexOf(p.kind) >= 0) {
         // Some of the open lots are built up into multi-storey car parks (see buildCarparks): big enough for two rows and an aisle,
@@ -10726,6 +10730,7 @@ function buildScene(w) {
       addGableRoofs(root, boxes);
     }
 
+    if (tenjoPlot && window.TENJO) { root.add(TENJO.build(tenjoPlot)); TENJO.solids(tenjoPlot).forEach(b => solids.push(b)); }
     // Soti Tower, the one building in the city that is modelled and not massed.
     if (sotiPlot) {
       root.add(buildSotiTower(sotiPlot));
@@ -41974,11 +41979,12 @@ function pplLoad() {
     if(window.SalaryRealism) SalaryRealism.realisticPeople=!!(ix.realistic||ix.real);
     const loader = new THREE.GLTFLoader(ix.anime ? animeRawManager() : undefined);
     wardrobe.list = ix.outfits || null;
+    if (window.RISE) RISE.outfits(wardrobe.list);      // the suits his rank brings (game/rise.js)
     const wantO = player.outfitWant && ix.outfits && ix.outfits.find(o => o.id === player.outfitWant);
     if (wantO) player.outfit = wantO.id;
     if (ix.player && !gameSet.classicSeiko) { wardrobe.loading = true; loader.load(pplLib.dir + (wantO ? wantO.file : ix.player), g => {
       wardrobe.loading = false;
-      try { pplPlayer(g); player.outfit = wantO ? wantO.id : (ix.outfits.find(o => o.file === ix.player) || {}).id; } catch (err) { console.warn("[Konto] Seiko keeps his old body:", err); }
+      try { pplPlayer(g); player.outfit = wantO ? wantO.id : (ix.outfits.find(o => o.file === ix.player) || {}).id; if (window.RISE) RISE.dress(player.outfit); } catch (err) { console.warn("[Konto] Seiko keeps his old body:", err); }
       if (player.outfitWant && player.outfitWant !== player.outfit && !wardrobe.next) wardrobe.next = player.outfitWant;
       wardrobeNext();
     }, undefined, () => { wardrobe.loading = false; wardrobeNext(); }); }
@@ -42833,7 +42839,7 @@ function seikoOutfit(id, quiet) {
   if (player.outfit === id && player.hq) { if (!quiet) say("You are already wearing that.", 2); return; }
   wardrobe.loading = true; if (!quiet) say("Changing…", 2);
   const url=(pplLib.dir||"people/")+o.file,key=url+':'+gfx.tier;
-  const adopt=g=>{wardrobe.loading=false;try{pplPlayer(g);player.outfit=id;if(!quiet)say(o.name+".",2.5);}catch(e){console.warn("[Konto] could not change:",e);}wardrobeNext();};
+  const adopt=g=>{wardrobe.loading=false;try{pplPlayer(g);player.outfit=id;if(window.RISE)RISE.dress(id);if(!quiet)say(o.name+".",2.5);}catch(e){console.warn("[Konto] could not change:",e);}wardrobeNext();};
   if(wardrobe.cache[key]){const tpl=wardrobe.cache[key];adopt({scene:cloneSkinned(tpl.scene),animations:tpl.animations});return;}
   new THREE.GLTFLoader(pplLib.anime?animeRawManager():undefined).load(url,g=>{
     // Cache a pristine rig. Meshes share source materials/geometry, so Shigoto
@@ -42847,11 +42853,11 @@ function wardrobeNext() {
   if (id && (id !== player.outfit || !player.hq)) seikoOutfit(id, true);
 }
 function wardrobeOpen() {
-  const L = wardrobe.list || [];
+  const L = (wardrobe.list || []).filter(o => !window.RISE || RISE.unlocked(o));
   if (!L.length) { say("The wardrobe is empty.", 2); return; }
   const close = () => { interior.modal = null; interior.cardEl.classList.remove("on"); };
   interior.modal = { kind: "custom", head: "Wardrobe", body: "What to wear today. " + (player.outfit ? "Now: " + ((L.find(o => o.id === player.outfit) || {}).name || "") + "." : ""), sel: Math.max(0, L.findIndex(o => o.id === (player.outfit || "office"))),
-    opts: L.map(o => [o.id, o.name + (o.id === (player.outfit || "office") ? "  ✓" : ""), () => { close(); seikoOutfit(o.id); }]).concat([["close", "Close", close]]) };
+    opts: L.map(o => [o.id, o.name + (o.id === (player.outfit || "office") ? "  ✓" : ""), () => { close(); seikoOutfit(o.id); }]).concat(window.RISE ? RISE.wardrobeExtra(close) : []).concat([["close", "Close", close]]) };
   player.speed = 0; interior.prompt.classList.remove("on"); interiorModalDraw();
 }
 
@@ -46975,6 +46981,8 @@ radioLoadMusic();
 <script src="game/shop-rooms.js"></script>
 <script src="game/shop-life.js"></script>
 <script src="game/station-city.js"></script>
+<script src="game/rise-rooms.js"></script>
+<script src="game/rise.js"></script>
 <script src="game/seamless-hook.js"></script>
 <script src="game/station-aaa.js"></script>
 <script src="game/talk-data.js"></script>

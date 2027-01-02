@@ -93,7 +93,7 @@
   function context() {
     if (L.ctx) return L.ctx;
     try {
-      if (interior.active && interior.shop && interior.shop.brand === "sotifloor") return "office";
+      if (interior.active && interior.shop && /^(sotifloor|riseoffice)$/.test(interior.shop.brand)) return "office";
       if (story.step === "c:floor" || story.step === "c:desk") return "office";
     } catch (e) { /* no story */ }
     const m = mins();
