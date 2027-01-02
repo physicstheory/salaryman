@@ -168,8 +168,12 @@
     if (F.lookIdle > 0.9 && !F.locked() && !a && player.speed > 0.6 && player.strafe) yaw -= player.strafe * (0.35 + 0.75 * run) * Math.min(1, (F.lookIdle - 0.9) * 2) * dt;
     F.wide = lerp(F.wide || 0, run, expo(0.4, dt));
     const z = gameSet.camZoom || 1, dist = interior.active ? Math.min(3.4, 3.2 * z) : lerp(4.1, 5.3, F.wide) * z;
+    // facing someone or a food stall (Z / L2), it comes in over his shoulder and round far enough that he does not stand in front of them
+    const who = window.standing && standing.onFoot && (standing.regard || (standing.talk && standing.talk.partner()) || (standing.regardHeld && window.ACTS && ACTS.stall())), near = who && Math.hypot(who.x - player.pos.x, who.z - player.pos.z) < 5 && !a;
+    F.face = lerp(F.face || 0, near ? 1 : 0, expo(0.22, dt)); const q = F.face;
+    if (near && F.lookIdle > 0.5 && player.speed < 0.4) { let d = Math.atan2(player.pos.x - who.x, player.pos.z - who.z) + 0.42 - yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); yaw += d * expo(0.3, dt); pitch += (-0.07 - pitch) * expo(0.5, dt); if (!player.forceClip) player.targetYaw = Math.atan2(who.x - player.pos.x, who.z - player.pos.z); }
     _tgt.set(player.pos.x, player.pos.y + 1.5 + 0.1 * a, player.pos.z);
-    F.follow(dt, _tgt.clone(), { dist: lerp(dist, 1.45, a), tau: 0.055, maxTrail: 0.5, side: lerp(interior.active ? 0.18 : 0.3, 0.62, a) });
+    F.follow(dt, _tgt.clone(), { dist: lerp(lerp(dist, 2.5, q), 1.45, a), tau: 0.055, maxTrail: 0.5, side: lerp(interior.active ? 0.18 : 0.3, 0.62, Math.max(a, q * 0.8)) });
     F.shake(drive.shake || 0, dt); drive.shake = (drive.shake || 0) * Math.pow(0.02, dt);
   };
   F.driveCam = function (dt, c, kind, two) {
