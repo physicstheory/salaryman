@@ -21,6 +21,17 @@ const html = read("Web/konto.html");
   ok("and so is the hole for the palace island", !!ring && ring[1] === "");
 }
 
+// ---- edge smoothing (fxSamples in konto.html): only where the graphics card can afford it
+{
+  const src = html.match(/function fxSamples\(w, h\) \{[\s\S]*?\n}/)[0];
+  const n = (w, h, tier, guard, safe, slow) => new Function("fxMsaa", "gfx", "window", "GPU_GUARD", "GFX_SAFE", "KONTO_PERF", "w", "h", src + "; return fxSamples(w, h);")({ max: 4, off: false, force: undefined }, { tier },
+    { GPU_GUARD: guard, GFX_SAFE: { level: safe }, KONTO_PERF: { noAO: slow } }, guard, { level: safe }, { noAO: slow }, w, h);
+  const card = { on: false, legacy: false };
+  const got = [n(1920, 1080, "high", card, 0, false), n(3840, 2160, "ultra", card, 0, false), n(5184, 2916, "ultra", card, 0, false), n(1920, 1080, "medium", card, 0, false),
+    n(1440, 900, "high", { on: true }, 0, false), n(1440, 900, "high", { on: true, legacy: true }, 0, false), n(1920, 1080, "high", card, 1, false), n(1920, 1080, "high", card, 0, true)];
+  ok("edge smoothing: 4 samples, 2 at 4K, none on weak or struggling graphics", got.join() === "4,2,0,0,0,0,0,0", got);
+}
+
 // ---- the shaders, on a made-up street: flat ground, a far wall of bright and dark stripes, a wet night
 const browser = await chromium.launch({ args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] });
 const page = await browser.newPage();

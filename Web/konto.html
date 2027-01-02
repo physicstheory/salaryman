@@ -14436,6 +14436,35 @@ function fxUsable() {
   return true;
 }
 
+// How many times each pixel of the world's edges is sampled (MSAA). SMAA, last in the chain, can only smooth an edge it can see: an overhead
+// wire, a bicycle spoke or a railing thinner than a pixel reached it already broken into dots. High and ultra on a real graphics card only:
+// integrated graphics, older computers and the graphics safe mode keep SMAA alone. At most ~200 MB (12 bytes a sample), so a very large
+// picture drops to two samples and then none. Given up for the session if the performance engine has to shed occlusion. ?msaa=0|2|4.
+const fxMsaa = { max: -1, off: false, force: (/[?&]msaa=(\d)/.exec(location.search) || [])[1] };
+function fxSamples(w, h) {
+  if (fxMsaa.max < 0) {
+    fxMsaa.max = 0;
+    try {
+      const gl = renderer.getContext();
+      if (THREE.WebGLMultisampleRenderTarget && renderer.capabilities.isWebGL2 && renderer.extensions.get("EXT_color_buffer_float")) {
+        const q = f => { const a = gl.getInternalformatParameter(gl.RENDERBUFFER, f, gl.SAMPLES); return a && a.length ? a[0] : 0; };
+        fxMsaa.max = Math.min(4, q(gl.RGBA16F), q(gl.DEPTH_COMPONENT24));
+      }
+    } catch (e) { /* stays off */ }
+  }
+  let n = 0;
+  if (fxMsaa.force !== undefined) n = +fxMsaa.force;
+  else {
+    if (window.KONTO_PERF && KONTO_PERF.noAO) fxMsaa.off = true;
+    if (fxMsaa.off || !(gfx.tier === "high" || gfx.tier === "ultra")) return 0;
+    if (window.GPU_GUARD && (GPU_GUARD.on || GPU_GUARD.legacy)) return 0;
+    if (window.GFX_SAFE && GFX_SAFE.level > 0) return 0;
+    n = w * h * 48 <= 2.0e8 ? 4 : w * h * 24 <= 2.0e8 ? 2 : 0;
+  }
+  n = Math.min(n, fxMsaa.max);
+  return n >= 4 ? 4 : n >= 2 ? 2 : 0;
+}
+
 function fxBuild() {
   postSetup();
   const P = THREE.Pass, FSQ = THREE.FullScreenQuad;
@@ -14446,14 +14475,18 @@ function fxBuild() {
   class KontoScenePass extends P {
     constructor() { super(); this.needsSwap = false; this.rt = null; this.setSize(2, 2); }
     setSize(w, h) {
-      if (this.rt && this.rt.width === w && this.rt.height === h) return;
-      if (this.rt) this.rt.dispose();
-      this.rt = new THREE.WebGLRenderTarget(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.HalfFloatType, stencilBuffer: false });
+      const n = fxSamples(w, h);
+      if (this.rt && this.rt.width === w && this.rt.height === h && this.samples === n) return;
+      if (this.rt) { if (this.rt.depthTexture) this.rt.depthTexture.dispose(); this.rt.dispose(); }
+      this.samples = n;
+      this.rt = new (n ? THREE.WebGLMultisampleRenderTarget : THREE.WebGLRenderTarget)(w, h, { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, format: THREE.RGBAFormat, type: THREE.HalfFloatType, stencilBuffer: false });
+      if (n) this.rt.samples = n;
       this.rt.depthTexture = new THREE.DepthTexture(w, h);
       this.rt.depthTexture.format = THREE.DepthFormat;
       this.rt.depthTexture.type = THREE.UnsignedIntType;
     }
     render(r) {
+      if (this.rt && this.samples !== fxSamples(this.rt.width, this.rt.height)) this.setSize(this.rt.width, this.rt.height);
       const tm = r.toneMapping;
       r.toneMapping = THREE.NoToneMapping; FX_LIN.on.value = 1; FX_LIN.expo.value = r.toneMappingExposure;
       r.setRenderTarget(this.rt); r.clear(); r.render(scene, camera);
