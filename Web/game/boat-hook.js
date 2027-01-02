@@ -1,12 +1,12 @@
-// Piers, and the boats tied up at them that Seiko can steal and drive (the Shigoto boat dynamics: SHIGOTO.Boat, SHIGOTO.Ocean).
+// Piers, and the boats tied up at them that Seiko can hire and drive (with ?lawful=0, steal: lawful.js) (the Shigoto boat dynamics: SHIGOTO.Boat, SHIGOTO.Ocean).
 //
 // Piers: timber jetties on tarred piles, built out from the shore round the capital's waterfront, every coastal town and the three holiday
 // islands, out to water deep enough to float a boat. Each has a plank deck you walk on, a ramp up from the shore, lamps, bollards, a life
 // ring, ladders, and a T-head at the end. Boats lie alongside on either side: a sport runabout, a rigid inflatable, jet skis, an open
 // fishing skiff and the white fibreglass gyosen you see in every Japanese harbour.
 //
-// Stealing one: walk up to it on the pier and press F / Y. Seiko climbs in and starts it; that is a crime (a wanted star and lost honor),
-// the first time. After that the boat is the one you took and you can come back to it.
+// Taking one: walk up to it on the pier and press F / Y. Seiko pays the day's hire (LAWFUL.hire) and climbs in, and can come back to it.
+// With ?lawful=0 he steals it instead: a crime (a wanted star and lost honor) the first time.
 //
 // Driving: the hull is simulated, not animated (Engine/src/vehicles/Boat.js): it floats at its real draft on the swell the water shader
 // draws, climbs onto the plane, banks into turns, ventilates its prop off a crest, runs aground on a beach and bumps off a quay.
@@ -703,18 +703,20 @@
     return best;
   }
   function board(o) {
-    const sp = SHIGOTO.BOAT_SPECS[o.kind];
+    const sp = SHIGOTO.BOAT_SPECS[o.kind], lawful = window.LAWFUL && LAWFUL.on;
+    if (lawful && !o.hired) { if (!LAWFUL.hire(o, sp.name.toLowerCase())) return; o.hired = true; o.stolen = true; say("The harbourmaster unlocks the " + sp.name.toLowerCase() + " and pushes you off.", 4); ride.firstTime = true; }
     if (!o.phys) {
       o.phys = new SHIGOTO.Boat(o.kind);
       o.phys.reset({ x: o.pos.x, z: o.pos.z, yaw: o.yaw, y: o.pos.y });
     }
-    o.state = "ride"; ride.boat = o; ride.crank = o.stolen ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
+    o.state = "ride"; ride.boat = o; ride.crank = o.stolen && !ride.firstTime ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
     ride.look0 = { yaw: yaw, pitch: pitch }; ride.lookIdle = 0; ride.lastYaw = yaw; ride.lastPitch = pitch;
     if (!o.stolen) {
       o.stolen = true;
       try { commitCrime("boatTheft", player.pos.clone()); } catch (e) { /* no police */ }
       say("You untie the " + sp.name.toLowerCase() + " and climb in. It isn't yours.", 4);
-    } else say("Back aboard.", 2);
+    } else if (!ride.firstTime) say("Back aboard.", 2);
+    ride.firstTime = false;
     player.speed = 0;
     player.forceClip = o.model.sit && player.clips && player.clips.sit ? "sit" : null;
     if (player.obj) player.obj.visible = o.model.seikoVisible;
@@ -1012,6 +1014,7 @@
   if (typeof _prompt === "function") window.updatePrompt = function () {
     if (ride.boat) { setPromptText(Math.abs(ride.boat.phys.speed) < 2.5 && exitSpot(ride.boat) ? "Step off" : null); return; }
     const o = boatNear();
+    if (o && window.LAWFUL && LAWFUL.on && !o.hired) { setPromptText("Hire the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase() + " \u00b7 " + yenText(LAWFUL.hirePrice(o))); return; }
     if (o) { setPromptText(o.stolen ? "Take the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase() : "Steal the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase()); return; }
     return _prompt.apply(this, arguments);
   };

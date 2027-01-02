@@ -195,6 +195,7 @@
   Q.handlers.drive = function (o, ctx, next, q) {
     const to = Q.place(o.to);
     QA.cur = { kind: "drive", o: o, next: next, to: to, t: 0, secs: o.secs || 150, started: false, out: 0, cargo: 1, comfort: 1, lastV: null, b: null, label: o.label || to.label, ctx: ctx };
+    if (!o.vehicle && window.LAWFUL) try { LAWFUL.poolCar(); } catch (e) { console.warn("[QuestAction] pool car:", e); }          // he can't just take one
     if (o.vehicle && !drive.car) { try { if (typeof cheatSpawn === "function") cheatSpawn(o.vehicle); } catch (e) { console.warn("[QuestAction] vehicle:", e); } }
     storyClearBlips(); QA.cur.b = storyBlip(to.x, to.z, QA.cur.label);
     storyObjective(o.text || ("Drive to " + QA.cur.label), o.hint || "The clock starts when you're behind the wheel.");

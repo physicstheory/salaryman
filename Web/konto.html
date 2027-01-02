@@ -7,6 +7,7 @@
 <script src="game/channel.js"></script>
 <!-- the error engine goes next, so it sees everything after it (codes: docs/ERROR_CODES.md) -->
 <script src="game/error-engine.js"></script>
+<script src="game/lawful.js"></script>
 <title>Salary Man · A life in Tōkonto</title>
 <!-- the game's own typeface, Konto Sans (M PLUS 1, OFL), shipped with it so it is the same offline and in the desktop build -->
 <link rel="stylesheet" href="art/fonts/konto-sans.css">
@@ -9766,6 +9767,7 @@ function updatePrompt() {
   drive.near = r;
   if (!r) { setPromptText(null); return; }
   setPromptText(r.what === "train" ? "Board the train"
+    : LAWFUL.on && (r.what === "steal" || (r.what === "car" && !LAWFUL.mine(traffic.cars[r.car]))) ? LAWFUL.label(r)
     : r.what === "steal" ? "Break the window"
     : r.what === "parked" ? "Get back in" : "Get in");
 }
@@ -10992,6 +10994,9 @@ function addActionClips(root, mixer, clips) {
   // crouched in the open door, both hands working under the dash
   const work = (a, b) => ({ UpperArmR: [0, 0, 0.95 + a], ForearmR: [0, 0, 1.75 + b], UpperArmL: [0, 0, -(0.95 - a)], ForearmL: [0, 0, -(1.75 - b)],
     Spine: [-0.55, 0, 0], Chest: [-0.25, 0, 0], Neck: [-0.20, 0, 0], ThighR: [1.30, 0, 0], ThighL: [1.30, 0, 0], ShinR: [-1.55, 0, 0], ShinL: [-1.55, 0, 0] });
+  // a hand out to a door handle, two pulls, and back: it is locked (lawful.js)
+  const pull = k => ({ UpperArmR: [0.1, 0, 0.72 - k * 0.16], ForearmR: [0, 0, 0.85 + k * 0.5], Spine: [-0.10 + k * 0.05, 0, 0], Neck: [-0.14, 0, 0] });
+  make("trydoor", 1.1, [{ t: 0, pose: {} }, { t: 0.22, pose: pull(0) }, { t: 0.34, pose: pull(1) }, { t: 0.46, pose: pull(0) }, { t: 0.56, pose: pull(1) }, { t: 0.7, pose: pull(0) }, { t: 1.1, pose: {} }], false);
   make("hotwire", 1.6, [
     { t: 0.0, pose: work(0, 0), drop: 0.42, shift: 0.10 }, { t: 0.4, pose: work(0.12, -0.25), drop: 0.42, shift: 0.10 },
     { t: 0.8, pose: work(-0.05, 0.12), drop: 0.43, shift: 0.10 }, { t: 1.2, pose: work(0.10, -0.18), drop: 0.42, shift: 0.10 },
@@ -14455,6 +14460,7 @@ function tick(dt) {
   updateHail(dt);
   updateDeliveries();
   updateJacking(dt);
+  LAWFUL.tick();
   updateWanted(dt);
   updateChase(dt);
   updateDispatch(dt);
@@ -22482,6 +22488,10 @@ function drawBrandMark(ctx, brand, r) {
     ctx.fillStyle = "rgba(255,255,255,0.8)"; ctx.beginPath(); ctx.arc(-r * 0.1, -r * 0.1, r * 0.08, 0, 7); ctx.fill();
   } else if (brand === "arms") {
     disc("#1d2026");
+    if (LAWFUL.on) {         // a claw hammer
+      ctx.save(); ctx.rotate(-0.6); ctx.fillStyle = "#b9823a"; ctx.fillRect(-r * 0.08, -r * 0.3, r * 0.16, r * 0.92);
+      ctx.fillStyle = "#dfe4ea"; ctx.fillRect(-r * 0.42, -r * 0.5, r * 0.6, r * 0.24); ctx.beginPath(); ctx.moveTo(r * 0.16, -r * 0.5); ctx.quadraticCurveTo(r * 0.46, -r * 0.48, r * 0.5, -r * 0.16); ctx.quadraticCurveTo(r * 0.34, -r * 0.3, r * 0.16, -r * 0.27); ctx.fill(); ctx.restore(); ctx.restore(); return;
+    }
     // a pistol in profile
     ctx.fillStyle = "#e0b867";
     ctx.fillRect(-r * 0.62, -r * 0.30, r * 1.1, r * 0.30);
@@ -23281,7 +23291,7 @@ function mapPois(across) {
     if (across <= 7000) out.push({ x: R.res.base[0], z: R.res.base[1], name: nm + " lift station", kind: "Ski resort" });
   });
   onsens.list.forEach(o => out.push({ x: o.door[0], z: o.door[1], name: o.name, kind: "Hot spring" }));
-  if (across < 4200) carparks.list.forEach(c => out.push({ x: c.c[0], z: c.c[1], name: "Car park", kind: "Nobody watches: steal freely" }));
+  if (across < 4200) carparks.list.forEach(c => out.push({ x: c.c[0], z: c.c[1], name: "Car park", kind: LAWFUL.on ? "Parking, several floors" : "Nobody watches: steal freely" }));
   (world.airports || []).forEach(ap => out.push({ x: ap.cx, z: ap.cz, name: ap.name + " (" + ap.code + ")", kind: "Airport" }));
   DEST.sites.forEach(s => { out.push({ x: s.cx, z: s.cz, name: AIR_DESTS[s.id].name + " (" + AIR_DESTS[s.id].code + ")", kind: "Holiday area" }); if (s.kiosk && across < 3000) out.push({ x: s.kiosk.sx, z: s.kiosk.sz, name: "Departures kiosk", kind: "Fly home" }); });
   if (across < 9000) {
@@ -29130,9 +29140,10 @@ function playBlip(f, d, v) {
   o.type = "square"; o.frequency.value = f; g.gain.setValueAtTime(v || 0.06, t); g.gain.exponentialRampToValueAtTime(0.0001, t + (d || 0.09));
   o.connect(g); g.connect(sound.master); o.start(t); o.stop(t + (d || 0.09) + 0.02);
 }
-function heistStealable(rec) { return rec && rec.scenery && !!HOT_DIFF[CAR_KINDS[rec.kind].name]; }
+function heistStealable(rec) { return rec && rec.scenery && (LAWFUL.on || !!HOT_DIFF[CAR_KINDS[rec.kind].name]); }
 function heistStart(i) {
   const rec = drive.parked[i]; if (!rec) return;
+  if (LAWFUL.on) { LAWFUL.tryCar(rec); return; }              // he doesn't know how (lawful.js)
   const kind = CAR_KINDS[rec.kind];
   if (!HOT_DIFF[kind.name]) { say("That one needs more than a coat hanger.", 3); return; }
   heist.rec = rec; heist.diff = HOT_DIFF[kind.name] * (1 + 0.45 * strainOf()); heist.stage = "smash"; heist.t = 0; heist.strikes = 0; heist.struck = false; heist.step = 0; heist.msg = ""; heist.last = "";
@@ -29493,7 +29504,7 @@ const CHEAT_ACTIONS = {
   RYUJIMA:   { dial: "5550178", note: "Ryūjima", fn: () => cheatDest("ryujima") },
   HEATSEEKER:{ dial: "5550179", note: "Four stars, helicopters and all", fn: () => { wanted.stars = 4; wanted.lastCrime = "Stealing an aircraft"; wanted.heat = 1; wanted.escape = 0; callPolice(player.pos); } },
   FIXCAR:    { dial: "5550181", note: "", fn: () => { const c = drive.car; if (!c) { say("Get in a car first.", 2); return; } c.dmg = null; c.deadSaid = false; say("Good as new.", 2); } },
-  TOOLEDUP:  { dial: "5550180", note: "Every gun, full magazines and spare ammo", fn: () => { Object.keys(GUNS).forEach(id => { wheel[id + "Owned"] = true; gunGive(id, 2); gunAmmoOf(id).mag = GUNS[id].mag; }); if (!GUNS[wheel.equipped]) wheel.equipped = "pistol"; } },
+  TOOLEDUP:  { dial: "5550180", note: LAWFUL.on ? "" : "Every gun, full magazines and spare ammo", fn: () => { if (LAWFUL.on) { say("Seiko has no use for a gun.", 3); return; } Object.keys(GUNS).forEach(id => { wheel[id + "Owned"] = true; gunGive(id, 2); gunAmmoOf(id).mag = GUNS[id].mag; }); if (!GUNS[wheel.equipped]) wheel.equipped = "pistol"; } },
   GOPOLICE:  { dial: "5550173", note: "The nearest police station", fn: () => cheatGoShop(s => s.police) },
   REFRESH:   { dial: "5550199", note: "Looking for a new version", fn: () => refreshGame() }
 };
@@ -30401,7 +30412,7 @@ const SHOP_BRANDS = {
              stripes: ["#13a150", "#1272d6"], tag: "Your neighbourhood store" },
   // No sign worth the name, because it is a shutter down a back street.
   arms:    { name: "Kanamono",  band: "#1a1c20", ink: "#b9823a",
-             stripes: ["#3a2a14", "#1a1c20"], tag: "Hardware \u00b7 by appointment" },
+             stripes: ["#3a2a14", "#1a1c20"], tag: LAWFUL.on ? "Hardware since 1971" : "Hardware \u00b7 by appointment", jp: LAWFUL.on ? "金物" : undefined },
   vending: { name: "Jihanki",   band: "#c8372d", ink: "#ffffff", jp: "\u81ea\u52d5\u8ca9\u58f2\u6a5f",
              stripes: ["#ffffff", "#c8372d"], tag: "Cold and hot drinks" },
   airport: { name: "Airport",   band: "#14527a", ink: "#ffffff", jp: "\u7a7a\u6e2f",
@@ -30729,7 +30740,7 @@ function buildShopSigns(root) {
     const s = g.s, b = g.b, W = r.pw, H = r.ph;
     G.save(); G.translate(r.x, r.y); G.beginPath(); G.rect(0, 0, W, H); G.clip();
     // the armourer's shutter has no sign worth the name: a dark, dusty plate
-    if (s.brand === "arms") { G.fillStyle = "#1a1c20"; G.fillRect(0, 0, W, H); G.fillStyle = "rgba(185,130,58,0.18)"; G.fillRect(0, H * 0.45, W, H * 0.08); G.restore(); return; }
+    if (s.brand === "arms" && !LAWFUL.on) { G.fillStyle = "#1a1c20"; G.fillRect(0, 0, W, H); G.fillStyle = "rgba(185,130,58,0.18)"; G.fillRect(0, H * 0.45, W, H * 0.08); G.restore(); return; }
     // the lightbox: the house colour, brighter in the middle where the tubes are behind the acrylic
     const gr = G.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, shade(b.band, -0.1)); gr.addColorStop(0.45, shade(b.band, 0.08)); gr.addColorStop(1, shade(b.band, -0.14));
     G.fillStyle = gr; G.fillRect(0, 0, W, H);
@@ -31893,6 +31904,7 @@ function shopMove(dx, dy) {
 function shopShelves(s) {
   if (s && s.brand === "kustoms") return kustomShelves();
   if (s && s.brand === "arms") {
+    if (LAWFUL.on) return LAWFUL.HARDWARE;
     return [{ name: "Hardware", items: ARMS_STOCK.filter(i => i.id === "baton") },
             { name: "Under the counter", items: ARMS_STOCK.filter(i => i.id !== "baton") }];
   }
@@ -35667,13 +35679,13 @@ const WHEEL_CATS = [
   { id: "food",  name: "Food",     colour: "#f08a2c", empty: "No food" },
   { id: "drink", name: "Drinks",   colour: "#2fb7d9", empty: "No drinks" },
   { id: "tech",  name: "Tech",     colour: "#8d96a3", empty: "No tech" }
-];
+].filter(c => !(LAWFUL.on && c.id === "gun"));
 
 // Stackable things and the fixed kit. stress and health are what eating or
 // drinking it does; a negative stress is relief.
 const ITEMS = [
-  { id: "none",       name: "Unarmed",        cat: "hand", always: true, note: "" },
-  { id: "umbrella",   name: "Clear umbrella", cat: "hand", note: "Melee" },
+  { id: "none",       name: LAWFUL.on ? "Empty hands" : "Unarmed", cat: "hand", always: true, note: "" },
+  { id: "umbrella",   name: "Clear umbrella", cat: "hand", note: LAWFUL.on ? "For the rain" : "Melee" },
   { id: "baton",      name: "Baton",          cat: "hand", note: "Melee" },
   { id: "pistol",     name: "Pistol",         cat: "gun",  note: "Firearm" },
   { id: "smg",        name: "Machine pistol", cat: "gun",  note: "Firearm" },
@@ -36039,7 +36051,7 @@ STORE_SHELVES.vending = [{ name: "Drinks", items: [
   { id: "oronamin", name: "Oronamin Z",         price: 160, col: "#c8641a", hot: false },
   { id: "jojia",    name: "Jojia Cafe au Lait", price: 140, col: "#8a5a34", hot: true },
   { id: "potage",   name: "Hot Corn Potage",    price: 150, col: "#e6b422", hot: true }] }];
-WHEEL_CATS.splice(7, 0, { id: "med", name: "Medicine", colour: "#e0587a", empty: "No medicine" });
+WHEEL_CATS.splice(WHEEL_CATS.length - 1, 0, { id: "med", name: "Medicine", colour: "#e0587a", empty: "No medicine" });
 
 // ---- Dokoto Camera, more floors: TVs, audio, and what you wear -------------------------
 // Televisions on the top floor, earphones and headphones with the watches. Each
@@ -38143,6 +38155,7 @@ function updateJacking(dt) {
 function enterCar(index, jacked) {
   const c = traffic.cars[index];
   if (!c || !c.live) return;
+  if (LAWFUL.on && !LAWFUL.mine(c)) { LAWFUL.tryCar(c, index); return; }      // somebody else's, and locked
   if (c.dispatch && c.dispatch.svc === "ryde") rydeBoarded(c.dispatch);
   // Walking up to a moving car and pressing Y is a carjacking, not a lift.
   if (!jacked && c.v > 0.4 && !c.hailed && !c.stopped) {
@@ -41107,6 +41120,7 @@ function updateAirportGates(dt) {
     const g = ap.gate; if (!g || g.broken) return;
     const d = Math.hypot(drive.car.pos.x - g.x, drive.car.pos.z - g.z);
     if (d < 7 && Math.abs(drive.car.speed || 0) > 5.5) {
+      if (LAWFUL.on) { if (solids.indexOf(g.solid) >= 0) LAWFUL.barrier(); return; }      // it holds
       g.broken = true; g.arm.visible = false;
       const i = solids.indexOf(g.solid); if (i >= 0) { solids.splice(i, 1); buildSolidGrid(); }
       const fly = new THREE.Mesh(new THREE.BoxGeometry(12, 0.28, 0.28), pbrMat("plastic", 0xffffff)); fly.position.set(g.x, ap.y + 1.2, g.z); scene.add(fly); g.fly = fly; g.t = 0;
@@ -41651,6 +41665,7 @@ function policeHeliSees() { return heli.list.some(h => Math.hypot(h.pos.x - play
 // =====================================================================
 // FIREARMS
 // ----------------------------------------------------------------------------
+// (Only with ?lawful=0: in the normal game nobody sells him one. See game/lawful.js.)
 // Bought behind the shutter at Kanamono, picked from the equipment wheel (hold Q or LB), carried in the right hand with the arm brought up, aimed over
 // the shoulder, fired, reloaded. The gun is a real model: the same one is on the shelf in the shop. Every shot in the street is a crime.
 //   aim: right mouse button, V, or LT      fire: left mouse button (while aiming), Enter, or RT      reload: R, or X on a pad
@@ -41704,7 +41719,7 @@ function gunHud() {
   document.body.appendChild(x); gun.xhair = x;
   return h;
 }
-function gunArmed() { return !!(GUNS[wheel.equipped] && player.placed && player.mode === "walk" && !drive.car && !drive.train && !flight.active && !chute.active && !heist.stage && !onsens.active && !service.active && !paused && !shops.inside && !interior.card && !interior.modal && !interior.sit && !interior.pod && !interior.lift && !ex.open && !ife.open); }
+function gunArmed() { return !!(!LAWFUL.on && GUNS[wheel.equipped] && player.placed && player.mode === "walk" && !drive.car && !drive.train && !flight.active && !chute.active && !heist.stage && !onsens.active && !service.active && !paused && !shops.inside && !interior.card && !interior.modal && !interior.sit && !interior.pod && !interior.lift && !ex.open && !ife.open); }
 function gunReload() {
   if (!gunArmed() || gun.reload > 0) return;
   const id = wheel.equipped, a = gunAmmoOf(id), G = GUNS[id];
@@ -44106,7 +44121,7 @@ const IN_ADS = {
   sushi:   [["寿司 FRESH DAILY", "Nigiri from ¥150", "nigiri", "#c0172b"], ["SALMON ¥200", "Straight from Hokkaido", "nigiri", "#d9604a", "#f0714f"], ["GREEN TEA", "Free refills", "tea", "#4a8a3a"], ["TUNA ROLL ¥250", "Hand rolled", "roll", "#a82a2a"], ["皿 EVERY PLATE", "White ¥150 · Red ¥200 · Blue ¥250", "plates", "#1d3b5a"], ["OPEN LATE", "The belt runs till midnight", "clock", "#2a2d33"]],
   police:  [["WANTED", "Information to the desk", "warning", "#8a1d1d"], ["CRIME PREVENTION", "Lock your bicycle", "bolt", "#14284c"], ["DRIVE SAFELY", "Please", "clock", "#2e7d4f"], ["LOST PROPERTY", "Umbrellas ¥0", "sale", "#5a4a8a"], ["COMMUNITY SERVICE", "Give an hour", "cross", "#2a6fb0"], ["24 HOUR DESK", "110 for emergencies", "clock", "#14284c"]],
   sushiya: [["極上 OMAKASE", "The chef's course ¥12,000", "nigiri", "#2a1f18", "#e8604f"], ["本鮪 HON-MAGURO", "Bluefin, aged five days", "nigiri", "#7a1f1a", "#b5202a"], ["日本酒 SAKE", "Junmai daiginjo, warm or cold", "sake", "#34495e"], ["雲丹 UNI", "Hokkaido, this morning ¥2,900", "nigiri", "#b8741a", "#f0a31c"], ["予約 RESERVATIONS", "Counter seats only", "clock", "#2a1f18"], ["江戸前 EDOMAE", "Since 1964", "tea", "#5a3a22"]],
-  arms:    [["NO LOITERING", "Staff watching", "warning", "#d9a21c"], ["LICENCE REQUIRED", "By appointment only", "warning", "#b9823a"], ["KANAMONO 金物", "Hardware since 1971", "bolt", "#3a2a14"], ["NO PHOTOGRAPHY", "", "warning", "#8a1d1d"], ["CASH ONLY", "No receipts", "sale", "#2a2d33"], ["CLOSED SUNDAYS", "", "clock", "#55585e"]],
+  arms:    LAWFUL.on ? [["KANAMONO 金物", "Hardware since 1971", "bolt", "#3a2a14"], ["KEYS CUT", "While you wait", "bolt", "#b9823a"], ["KNIVES SHARPENED", "Kitchen only, Thursdays", "bolt", "#2e6ca8"], ["SHOJI PAPER", "By the roll", "sale", "#3f8a55"], ["CLOSED SUNDAYS", "", "clock", "#55585e"]] : [["NO LOITERING", "Staff watching", "warning", "#d9a21c"], ["LICENCE REQUIRED", "By appointment only", "warning", "#b9823a"], ["KANAMONO 金物", "Hardware since 1971", "bolt", "#3a2a14"], ["NO PHOTOGRAPHY", "", "warning", "#8a1d1d"], ["CASH ONLY", "No receipts", "sale", "#2a2d33"], ["CLOSED SUNDAYS", "", "clock", "#55585e"]],
   pharmacy: [["VITAMINS ¥980", "For the tired", "pill", "#2e9b5a"], ["SLEEP AID", "Ask the pharmacist", "pill", "#3f6fb5"], ["FACE MASKS", "30 pack ¥400", "cross", "#2e9b5a"], ["EYE DROPS", "For the screen-weary", "cross", "#1a9ad6"], ["HAND CREAM", "¥520", "cross", "#d96a8a"], ["HEALTH CHECK", "Free blood pressure", "cross", "#c8372d"]],
   books:   [["BESTSELLER", "The Quiet Platform", "book", "#2c4a3a"], ["MANGA OUT NOW", "Shonen Salaryman 12", "book", "#d9534f"], ["NAP BETTER", "Business ¥1,400", "book", "#3f6fb5"], ["NEW ARRIVALS", "Novels · Manga · Business", "book", "#8a4a1a"], ["A YEAR IN MIZUHO", "¥1,300", "book", "#4a7a4a"], ["READ MORE", "Stress less", "book", "#6a3fb5"]],
   clothes: [["DRESS SHIRTS", "¥3,900 · all colours", "tie", "#2a2d33"], ["NEW SEASON", "Wear it on the train", "tie", "#4a90d9", "#1d3b5a"], ["SALE 30% OFF", "Socks · Towels", "sale", "#c8372d"], ["TRY IT ON", "Ask at the counter", "tie", "#9b6bd3", "#e8c24a"], ["BUSINESS CASUAL", "Fridays only", "tie", "#3fb8af", "#c8372d"], ["CLEAR UMBRELLAS", "¥550", "sale", "#1272d6"]],
@@ -44390,7 +44405,7 @@ function interiorDecor(room, root, th, brand, opts) {
     room.colliders.push({ x0: -3.2, x1: 3.2, z0: D / 2 - 3.6, z1: D / 2 - 2.6 });
     for (let i = 0; i < 3; i++) inLantern(root, -3 + i * 3, 2.9, D / 2 - 1.6, "#c8372d");
     for (let i = 0; i < 3; i++) inAdd(root, 0.7, 0.9, 0.05, -1.05 + i * 0.7, 2.0, D / 2 - 0.2, i % 2 ? "#1d3b5a" : "#16294a");   // the noren over the door
-  } else if (brand === "arms") {
+  } else if (brand === "arms" && !LAWFUL.on) {
     for (let i = 0; i < 4; i++) { inAdd(root, 0.08, 0.08, 1.1, W / 2 - 0.2, 1.7 - (i % 2) * 0.3, -4.2 + i * 0.1, "#16181b"); }
     inAdd(root, 0.1, 1.2, 2.2, W / 2 - 0.16, 1.4, -2.0, "#25272b");
     for (let i = 0; i < 5; i++) { inAdd(root, 0.08, 0.1, 0.9 - i * 0.1, W / 2 - 0.1, 1.9 - i * 0.18, -2.0, "#0f1012"); }
@@ -46812,7 +46827,7 @@ function snapshotSave() {
     air: { ticket: air.ticket, flights: air.flights, at: air.at },
     outfit: player.outfit || null,
     story: storySave(),
-    arms: { ammo: gun.ammo, owned: { baton: !!wheel.batonOwned, pistol: !!wheel.pistolOwned, smg: !!wheel.smgOwned, shotgun: !!wheel.shotgunOwned, umbrella: !!wheel.umbrellaOwned }, equipped: wheel.equipped }
+    arms: LAWFUL.saveArms({ ammo: gun.ammo, owned: { baton: !!wheel.batonOwned, pistol: !!wheel.pistolOwned, smg: !!wheel.smgOwned, shotgun: !!wheel.shotgunOwned, umbrella: !!wheel.umbrellaOwned }, equipped: wheel.equipped })
   };
 }
 function saveSig() {
@@ -46849,7 +46864,7 @@ function applySave(s) {
     if (typeof s.clock === "number") clock = s.clock;
     if (s.time && Number.isFinite(s.time.rate) && s.time.rate>0 && Number.isFinite(s.time.startMin)) { TIME.rate=s.time.rate;TIME.startMin=s.time.startMin; }
     if (s.record) Object.assign(record, s.record);
-    if (s.arms) { Object.assign(gun.ammo, s.arms.ammo || {}); Object.keys(s.arms.owned || {}).forEach(k => { if (s.arms.owned[k]) wheel[k + "Owned"] = true; }); if (s.arms.equipped) wheel.equipped = s.arms.equipped; }
+    if (s.arms) { Object.assign(gun.ammo, s.arms.ammo || {}); Object.keys(s.arms.owned || {}).forEach(k => { if (s.arms.owned[k]) wheel[k + "Owned"] = true; }); if (s.arms.equipped) wheel.equipped = s.arms.equipped; if (LAWFUL.on) LAWFUL.disarm(s.arms); }
     if (s.outfit) { if (player.hq && wardrobe.list && s.outfit !== player.outfit) seikoOutfit(s.outfit, true); else player.outfitWant = s.outfit; }
     if (s.air) { air.ticket = s.air.ticket || null; air.flights = s.air.flights || 0; air.at = AIR_DESTS[s.air.at] ? s.air.at : "konto"; }
     saveLast.sig = saveSig();
@@ -46948,6 +46963,7 @@ radioLoadMusic();
 <script src="game/yakuza-content.js"></script>
 <script src="game/action-steps.js"></script>
 <script src="game/story-action.js"></script>
+<script src="game/conscience.js"></script>
 <script src="game/cinema-hook.js"></script>
 <script src="game/bike-hook.js"></script>
 <script src="game/ragdoll-hook.js"></script>

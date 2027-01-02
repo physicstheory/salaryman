@@ -45,6 +45,8 @@
   "kid": ["Mum, look!", "Can we get ice cream?", "I'm hungry!"],
   "tourist": ["Excuse me, which way is the station?", "Is this the way to the shrine?", "Can you take our photo?"]
 }/*END*/;
+  // nobody in this story carries a gun (lawful.js): those lines stay in the table for the voice build, and are not said
+  if (window.LAWFUL && LAWFUL.on) for (const k in BARKS) { const a = BARKS[k].filter(l => !/\bgun\b|shoot|weapon/i.test(l)); if (a.length) BARKS[k] = a; }
   const B = window.barks = { table: BARKS, last: {}, log: [] };
   const pick = a => a[(Math.random() * a.length) | 0];
   // one line from a context, not the same one twice in a row, not more than once every few seconds from the same kind
