@@ -81,7 +81,8 @@ const own = await ask(() => {
   put(S[0] + 12, S[1] + 12); step(90);
   const patrol = CAR_KINDS.findIndex(k => k.name === "police");
   const idx = LIVING.near.find(i => { const c = traffic.cars[i]; return c.live && c.at && !c.dispatch && c.kind !== patrol; }), c = traffic.cars[idx], p = { x: c.at.x, z: c.at.z }, paint = c.colour.join();
-  put(p.x + 2, p.z); enterCar(idx, true);
+  put(p.x + 2, p.z); window.LAWFUL && (LAWFUL.on = false); enterCar(idx, true); window.LAWFUL && (LAWFUL.on = true);   // (the driving is what is tested: whose car it is does not matter)
+ 
   out.taken = !c.live && !!drive.car && drive.car.kind === c.kind && drive.car.colour.join() === paint && Math.hypot(drive.car.pos.x - p.x, drive.car.pos.z - p.z) < 0.5;
   const mine = drive.car; leaveCar(); step(30);
   put(S[0] + 900, S[1] + 300); step(120); put(S[0] + 12, S[1] + 12); step(60);
