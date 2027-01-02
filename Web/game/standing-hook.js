@@ -210,26 +210,19 @@
 #rgdmark .dg { color: rgba(243,241,236,0.78); font-size: 11px; font-weight: 500; text-shadow: 0 1px 3px #000; white-space: nowrap; margin-top: 1px; }
 #rgdmark .tp { font-size: 12px; color: rgba(243,241,236,0.7); text-shadow: 0 1px 2px #000; }
 #rgdmark .tp.hothead { color: #ff8a6a; } #rgdmark .tp.proud { color: #e7c37a; } #rgdmark .tp.meek { color: #a9c9e8; }
-#rgdkeys { position: fixed; left: 50%; bottom: calc(64px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 33; pointer-events: none; display: none;
-  gap: 18px; font: 600 13px/1 'Konto Sans', Arial, sans-serif; color: #f3f1ec; text-shadow: 0 1px 3px #000; }
-#rgdkeys span { display: inline-flex; align-items: center; gap: 7px; background: rgba(8,9,12,0.62); padding: 7px 12px 7px 7px; border-radius: 3px; }
-#rgdkeys b { min-width: 22px; height: 22px; display: inline-grid; place-items: center; border: 1.5px solid rgba(255,255,255,0.75); border-radius: 4px; font-size: 12px; }
 #helpprompt { position: fixed; left: 50%; bottom: calc(110px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 33; pointer-events: none; display: none;
   font: 600 14px/1.25 'Konto Sans', Arial, sans-serif; color: #f3f1ec; text-shadow: 0 1px 3px #000; background: rgba(8,9,12,0.72); padding: 9px 14px; border-radius: 3px; border-left: 3px solid #f0c76a; max-width: 460px; text-align: left; }
 #helpprompt b { display: inline-grid; place-items: center; min-width: 22px; height: 22px; margin-right: 6px; border: 1.5px solid rgba(255,255,255,0.75); border-radius: 4px; font-size: 12px; }
 #helpprompt em { font-style: normal; color: rgba(243,241,236,0.72); display: block; font-size: 12.5px; margin-bottom: 5px; }
-body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleup #rgdkeys, body.paused #rgdkeys, body.cutscene #rgdkeys, body.paused #helpprompt, body.cutscene #helpprompt, body.titleup #helpprompt { visibility: hidden; }`;
+body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.paused #helpprompt, body.cutscene #helpprompt, body.titleup #helpprompt { visibility: hidden; }`;
     document.head.appendChild(st);
     const mark = document.createElement("div"); mark.id = "rgdmark"; mark.innerHTML = '<div class="nm"></div><div class="dg"></div><div class="tp"></div><div class="ch"></div>'; document.body.appendChild(mark);
-    const keysEl = document.createElement("div"); keysEl.id = "rgdkeys"; document.body.appendChild(keysEl);
     const hp = document.createElement("div"); hp.id = "helpprompt"; document.body.appendChild(hp);
-    return (S.ui = { mark: mark, keys: keysEl, help: hp, padKeys: null });
+    return (S.ui = { mark: mark, help: hp });
   }
   function drawRegard() {
     const u = ui(), p = S.regard || (S.talk && S.talk.partner());
-    if (!p || !(S.regardHeld || (S.talk && S.talk.partner()))) {
-      const hint = S.talk && S.talk.hint();
-      if (hint) { u.mark.style.display = "none"; if (u.keys.innerHTML !== hint) u.keys.innerHTML = hint; u.keys.style.display = "flex"; return; } u.mark.style.display = "none"; u.keys.style.display = "none"; return; }
+    if (!p || !(S.regardHeld || (S.talk && S.talk.partner()))) { u.mark.style.display = "none"; return; }
     camera.updateMatrixWorld();
     const v = new THREE.Vector3(p.x, p.y + 1.95 * (p.h || 1), p.z).project(camera);
     if (v.z > 1) { u.mark.style.display = "none"; } else {
@@ -240,16 +233,12 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       dg.textContent = doing ? doing.charAt(0).toUpperCase() + doing.slice(1) : ""; dg.style.display = doing ? "block" : "none";
       const tp = u.mark.querySelector(".tp"); tp.textContent = TEMPER_NAME[ps.temper]; tp.className = "tp " + ps.temper;
     }
-    const gp = pad.index >= 0;
-    const html = S.talk ? S.talk.strip(p, gp) : gp ? "<span><b>B</b>Bow</span><span><b>RT</b>Antagonise</span>" : "<span><b>B</b>Bow</span><span><b>N</b>Antagonise</span>";
-    if (u.keys.innerHTML !== html) u.keys.innerHTML = html;
-    u.keys.style.display = "flex";
   }
   function drawCard() {
-    const show = S.cardOn || (S.regardHeld && !S.regard);
+    const show = S.cardOn || (S.regardHeld && !S.regard && !(window.ACTS && ACTS.stall()));
     if (!show) { hud.card(null); return; }
     hud.card({ honor: honor.value, honorTier: honor.tier(), respect: respect.value, respectTier: respect.tier(), rank: respect.rank().base || respect.rankIndex() ? respect.rank().name : "",
-               ledger: honor.ledger, keys: pad.index >= 0 ? [["LT", "Regard"], ["B", "Bow"], ["RT", "Disrespect"], ["A", "Talk"]] : [["Z", "Regard"], ["E", "Talk"], ["B", "Bow"], ["N", "Disrespect"]] });
+               ledger: honor.ledger, keys: [] });
   }
 
   // ---- greeting ----------------------------------------------------------------------------------------------------------------------------------------------
@@ -366,8 +355,8 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
     S.nextAsk = (150 + Math.random() * 180) / honor.effects().askRate;
     ui().help.style.display = "none";
   }
-  function helpPrompt(html) { const h = ui().help; if (!html) { h.style.display = "none"; return; } if (h.innerHTML !== html) h.innerHTML = html; h.style.display = "block"; }
-  const KEY = () => (pad.index >= 0 ? "A" : "E");
+  function helpPrompt(html) { const h = ui().help; if (!html || (S.regardHeld && S.regard)) { h.style.display = "none"; return; } if (h.innerHTML !== html) h.innerHTML = html; h.style.display = "block"; }
+  const KEY = () => (pad.index >= 0 ? padLabel("A") : "E");
 
   // E (or A) near someone who asked
   function helpAct(alt) {
@@ -430,7 +419,7 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       if (R.stage === "task" && R.carrying) { purse.yen += R.cash || 0; }
       askEnd("none"); return;
     }
-    const d = dist(p), K = KEY(), alt = pad.index >= 0 ? "X" : "K";
+    const d = dist(p), K = KEY(), alt = pad.index >= 0 ? padLabel("X") : "K";
     if (R.stage === "calling" || R.stage === "asking") {
       face(p, player.pos.x, player.pos.z, dt);
       if (d < 22 && !R.called) { R.called = true; sayLine(pick(LINES.ask), 2.5); }
@@ -524,17 +513,12 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
     const gp = pad.index >= 0 && navigator.getGamepads ? navigator.getGamepads()[pad.index] : null;
     if (!gp) return;
     const b = i => !!(gp.buttons[i] && gp.buttons[i].pressed), was = S.padWas, edge = i => b(i) && !was[i];
-    const lt = gp.buttons[PAD.LT] ? gp.buttons[PAD.LT].value : 0, rt = gp.buttons[PAD.RT] ? gp.buttons[PAD.RT].value : 0;
-    // LT aims a weapon when one is out; with empty hands it regards the person in front of you, and RT is the antagonise "trigger"
+    const lt = gp.buttons[PAD.LT] ? gp.buttons[PAD.LT].value : 0;
+    // LT aims a weapon when one is out; with empty hands it opens the list of what he can do (actions.js), which then has the face buttons
     S.padRegard = lt > 0.35 && onFoot() && !(typeof gunArmed === "function" && gunArmed());
-    const rtEdge = rt > 0.5 && !was.rt; was.rt = rt > 0.5;
-    if (onFoot()) {
-      if (S.regardHeld && edge(PAD.B)) greet("bow");
-      else if (S.regardHeld && rtEdge) greet("antagonize");
-      else if (!S.regardHeld && edge(PAD.B) && S.bowedBy && now() - S.bowedBy.t < 4) greet("bow");
+    if (onFoot() && !S.regardHeld) {
+      if (!(window.ACTS && ACTS.rt) && edge(PAD.B) && S.bowedBy && now() - S.bowedBy.t < 4) greet("bow");
       if (S.req && edge(PAD.A) && helpAct(false)) { was[PAD.A] = true; }
-      else if (S.talk && edge(PAD.A)) S.talk.say();
-      if (S.talk && edge(PAD.X)) S.talk.give();
       if (S.req && edge(PAD.X) && S.req.carrying) helpAct(true);
     }
     for (const i of [PAD.A, PAD.B, PAD.X]) was[i] = b(i);
@@ -547,11 +531,12 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
       if (!peds.list) return;
       padTick();
       S.regardHeld = (S.keyRegard || S.padRegard) && onFoot();
-      if (S.regardHeld) { if (!S.regard || S.regard.state === "dead" || S.regard.state === "flee" || folk().indexOf(S.regard) < 0 || dist(S.regard) > 14) S.regard = regardTarget(); }
+      if (S.regardHeld && window.ACTS && !(S.talk && S.talk.partner()) && ACTS.stall()) S.regard = null;
+      else if (S.regardHeld) { if (!S.regard || S.regard.state === "dead" || S.regard.state === "flee" || folk().indexOf(S.regard) < 0 || dist(S.regard) > 14) S.regard = regardTarget(); }
       else S.regard = null;
       if (S.talk) S.talk.tick(dt);
       peopleTick(dt); askTick(dt); bowersTick(); gestureTick(); rankTick();
-      drawRegard(); document.body.classList.toggle("regarding", S.ui.keys.style.display === "flex"); drawCard();
+      drawRegard(); drawCard();
     } catch (e) { if (!S.warned) { S.warned = true; console.warn("[Konto] standing tick:", e); } }
   };
 
@@ -560,12 +545,11 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
   window.addEventListener("keydown", e => {
     if (typing() || !onFoot()) return;
     if (e.code === "KeyZ") { S.keyRegard = true; return; }
-    if (e.repeat) return;
+    if (e.repeat) { if (e.code === "KeyJ" && window.eat && eat.m) eat.more = 0.3; return; }
+    if (window.ACTS && ACTS.key(e.code)) { e.preventDefault(); e.stopImmediatePropagation(); return; }
     if (e.code === "KeyB") { if (greet("bow")) e.preventDefault(); }
     else if (e.code === "KeyN") { if (greet("antagonize")) e.preventDefault(); }
     else if (e.code === "KeyE" && S.req && helpAct(false)) { e.preventDefault(); e.stopImmediatePropagation(); }
-    else if (e.code === "KeyE" && S.talk && S.talk.say()) { e.preventDefault(); e.stopImmediatePropagation(); }
-    else if (e.code === "KeyG" && S.talk && S.talk.give()) { e.preventDefault(); e.stopImmediatePropagation(); }
     else if (e.code === "KeyK" && S.req && S.req.carrying) { if (helpAct(true)) { e.preventDefault(); e.stopImmediatePropagation(); } }
   }, true);
   window.addEventListener("keyup", e => { if (e.code === "KeyZ") S.keyRegard = false; });
@@ -580,6 +564,14 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
   const newGame = window.newGameBackup;
   if (typeof newGame === "function") window.newGameBackup = function () { const r = newGame.apply(this, arguments); honor.value = 10; honor.ledger.length = 0; respect.load({ rank: "outsider", earned: 0 }); return r; };
 
+  // the lines actions.js shows for someone who has asked for help, and for anybody at all
+  S.helpRows = p => {
+    const R = S.req; if (!R || R.p !== p || (p.state !== "ask" && p.state !== "follow")) return null; const d = dist(p);
+    if (R.stage === "calling" || R.stage === "asking") return d < 2.8 ? [[R.a.act, () => helpAct(false)]] : [];
+    return R.stage === "task" && R.carrying && d < 2.8 ? [["Give it back", () => helpAct(false)], ["Keep it", () => helpAct(true)]] : [];
+  };
+  S.plainRows = row => [row(2, "Bow", () => greet("bow")), row(3, "Disrespect", () => greet("antagonize"))];
+
   // what talk.js builds on
   Object.assign(S, { person: person, who: who, hold: hold, release: release, away: away, face: face, onFoot: onFoot, dist: dist, folk: folk, gesture: seikoGesture, greet: greet, now: now });
 
@@ -588,7 +580,7 @@ body.titleup #rgdmark, body.paused #rgdmark, body.cutscene #rgdmark, body.titleu
   setInterval(() => {
     if (onFoot()) return;
     S.regard = null; S.regardHeld = false;
-    if (S.ui) { S.ui.mark.style.display = "none"; S.ui.keys.style.display = "none"; S.ui.help.style.display = "none"; }
+    if (S.ui) { S.ui.mark.style.display = "none"; S.ui.help.style.display = "none"; }
     if (!S.cardOn) hud.card(null);
   }, 250);
   // console

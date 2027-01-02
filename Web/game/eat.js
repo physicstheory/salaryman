@@ -1,7 +1,7 @@
 // Eating and drinking (2027-01-02). Food is something Seiko holds and eats, not a number that changes.
 //
 //   * Anything edible from the bag (the wheel, or J) or bought "to eat now" goes into his right hand as a small model, and he eats it in
-//     bites or drinks it in sips: up to the mouth, a bite gone, a chew, and again. He can walk while he does it, and each bite does its
+//     bites or drinks it in sips, one for each press (J, R2; held, he goes on). He can walk while he does it, and put it away half eaten, and each bite does its
 //     share of the good (stress, health). Getting into a car, or anything else that needs his hands, finishes it. The arm is
 //     phone-hand.js's: a third hold beside reading the phone and a call.
 //   * vitals.food, the third bar under the map: how fed he is. It empties over about fifteen game hours. Well fed, his health slowly mends
@@ -125,13 +125,25 @@
     const it = ITEM[id]; if (!it || !(it.cat === "food" || it.cat === "drink") || E.m || !hands()) return false;
     const f = FOOD[id] || { fill: 0.2, n: 4, r: 0.025, top: 0.03, drink: it.cat === "drink" };
     let s = it.stress || 0; mute = true; try { s = eatRelief(id, s); } finally { mute = false; }
-    const mesh = E.model(id); E.m = { id: id, it: it, f: f, n: f.n, k: 0, t: -0.5, stress: s, health: it.health || 0, mesh: mesh, hand: { mesh: mesh, bite: 0, drink: !!f.drink, radius: f.r, reach: f.top, hold: f.hold === undefined ? 0.045 : f.hold } };
+    const mesh = E.model(id); E.m = { id: id, it: it, f: f, n: f.n, k: 0, t: -0.5, stress: s, health: it.health || 0, ask: true, mesh: mesh, hand: { mesh: mesh, bite: 0, drink: !!f.drink, radius: f.r, reach: f.top, hold: f.hold === undefined ? 0.045 : f.hold } };
+    if (part[id]) { const m = E.m; m.k = part[id]; delete part[id]; mesh.userData.eaten(m.k, m.n); m.hand.slide = m.k * (f.slide || 0); m.hand.reach = f.top - m.hand.slide; }
     H().meal = E.m.hand; return true;
+  };
+  // The first bite follows from choosing it; each one after that is asked for (J, R2), or comes by itself on a touch screen.
+  E.bite = () => { const m = E.m; if (m) { if (m.t > 0.001) m.next = true; else m.ask = true; } };
+  // back in the bag, and the next time it is as far gone as he left it
+  E.away = function () {
+    const m = E.m; if (!m) return; if (m.k >= m.n) { end(); return; } E.m = null; if (H()) H().meal = null; rest(); if (m.k) part[m.id] = m.k; bagAdd(m.id, 1); gone(m);
+  };
+  const part = E.part = {}, gone = m => setTimeout(() => { if (!(H() && H().held === m.mesh)) drop(m.mesh); else m.mesh.visible = false; }, 400), auto = () => document.body.classList.contains("touch");
+  // what in the bag suits him best just now
+  E.best = function () {
+    const want = 1 - vitals.food, f = k => (FOOD[k] || { fill: 0.2 }).fill; return { food: carried("food").sort((a, b) => Math.abs(f(a) - want) - Math.abs(f(b) - want))[0], drink: carried("drink")[0] };
   };
   function bite(m) { m.k++; const q = 1 / m.n; vitals.stress = c01(vitals.stress + m.stress * q); vitals.health = c01(vitals.health + m.health * q); E.fill(m.f.fill * q); m.mesh.userData.eaten(m.k, m.n); m.hand.slide = m.k * (m.f.slide || 0); noise(m); }
   function end(quiet) {
     const m = E.m; if (!m) return; while (m.k < m.n) bite(m); E.m = null; E.eaten++; if (H()) H().meal = null;
-    setTimeout(() => { if (!(H() && H().held === m.mesh)) drop(m.mesh); else m.mesh.visible = false; }, 400);
+    gone(m);
     if (!quiet) { const good = vitals.food > 0.9 && !m.f.drink; say((m.f.drink ? "Drank the " : "Ate the ") + m.it.name.toLowerCase() + "." + (good ? " You're full." : ""), 2.6); }
   }
   E.stop = end;
@@ -141,13 +153,15 @@
     for (let i = 0; i < E.others.length; i++) { const o = E.others[i]; o.t -= dt; if (o.t <= 0 || !o.p.hand || !o.p.holder.parent) { drop(o.g); o.bag.forEach(b => { b.visible = true; }); E.others.splice(i--, 1); continue; } (o.p.hand.children.find(c => c.isBone && /Finger2/.test(c.name)) || o.p.hand).getWorldPosition(o.g.position); o.g.position.y += 0.02; o.g.rotation.y = o.p.holder.rotation.y; }
     const m = E.m; if (!m) return;
     if (!hands()) { end(true); return; }
+    if (typeof gunArmed === "function" && gunArmed()) { E.away(); return; }
+    if (E.more > 0) { E.more -= dt; m.ask = true; }
     if (waits()) { m.hand.bite = Math.max(0, m.hand.bite - dt * 4); return; }
     if (Math.abs(player.speed) > WALK_SPEED * 1.9) { m.hand.bite = Math.max(0, m.hand.bite - dt * 4); if (m.t > 0) m.t = 0; return; }      // running: it stays down
-    const C = CYC[m.f.drink ? "drink" : "food"], w = m.t; m.t += dt; const t = m.t;
+    const C = CYC[m.f.drink ? "drink" : "food"], w = m.t; if (m.t >= 0 && m.t < 0.001 && !m.ask && !auto()) { rest(); return; } m.t += dt; const t = m.t;
     if (t < 0) return;
     if (t < C[0]) m.hand.bite = t / C[0]; else if (t < C[0] + C[1]) { m.hand.bite = 1; if (w < C[0] + C[1] * 0.5 && t >= C[0] + C[1] * 0.5) bite(m); }
     else if (t < C[0] + C[1] + C[2]) { if (w < C[0]) bite(m); m.hand.bite = 1 - (t - C[0] - C[1]) / C[2]; }
-    else { m.hand.bite = 0; m.hand.reach = m.f.top - (m.hand.slide || 0); if (m.k >= m.n) { rest(); end(); return; } if (t > C[0] + C[1] + C[2] + C[3]) m.t = 0; }
+    else { m.hand.bite = 0; m.hand.reach = m.f.top - (m.hand.slide || 0); if (m.k >= m.n) { rest(); end(); return; } if (t > C[0] + C[1] + C[2] + C[3]) { m.t = 0; m.ask = !!m.next; m.next = false; } }
     chew(m, t, C);
   }
   let jaw = false;
@@ -187,10 +201,9 @@
   const carried = cat => Object.keys(bag.counts).filter(k => bag.counts[k] > 0 && ITEM[k] && ITEM[k].cat === cat);
   const hasFood = () => carried("food").length > 0;
   E.quick = function () {
-    if (E.m) return false; const want = 1 - vitals.food, food = carried("food"), drink = carried("drink"), f = k => (FOOD[k] || { fill: 0.2 }).fill;
+    if (E.m) { E.bite(); return true; } const want = 1 - vitals.food, food = carried("food"), drink = carried("drink");
     if (!food.length && !drink.length) { say("Nothing to eat on you. Try a food stall, a konbini or a vending machine.", 3.5); return false; }
-    food.sort((a, b) => Math.abs(f(a) - want) - Math.abs(f(b) - want));                // the one nearest to how hungry he is
-    return consumeItem(food.length && (want > 0.15 || !drink.length) ? food[0] : drink[0]);
+    const b = E.best(); return consumeItem(b.food && (want > 0.15 || !b.drink) ? b.food : b.drink);
   };
   window.addEventListener("keydown", e => { if (e.code !== "KeyJ" || e.repeat || e.ctrlKey || e.metaKey || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target || {}).tagName) || title.on || !player.placed || !hands() || waits()) return; E.quick(); });
 
