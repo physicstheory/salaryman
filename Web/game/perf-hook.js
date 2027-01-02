@@ -79,8 +79,8 @@
       apply: on => { K.shadowHalf = on; const rr = R(); if (!on && rr) rr.shadowMap.autoUpdate = true; } });
     G.lever({ name: "no ambient occlusion", kind: "gpu", available: () => typeof fx === "object" && fx && fx.on && typeof gfx === "object" && (gfx.tier === "high" || gfx.tier === "ultra"),
       apply: on => { K.noAO = on; } });
-    G.lever({ name: "lighter traffic", kind: "cpu", available: () => hasTraffic() && traffic.max > 30,
-      apply: on => { if (!hasTraffic()) return; if (on) { K.trafficWas = traffic.max; traffic.max = Math.round(traffic.max * 0.7); } else if (K.trafficWas) { traffic.max = K.trafficWas; K.trafficWas = 0; } } });
+    G.lever({ name: "lighter traffic", kind: "cpu", available: () => hasTraffic(),
+      apply: on => { if (!hasTraffic()) return; traffic.lean = !!on; } });
     // the old controls keep working: Settings' "Undo automatic graphics changes" and the holds the game asks for (doors, teleports, loads)
     if (typeof window.perfRestore === "function") { const was = window.perfRestore; window.perfRestore = function () { G.restore(); return was.apply(this, arguments); }; }
     if (typeof window.perfHold === "function") { const was = window.perfHold; window.perfHold = function (s) { if (s > 2) G.hold(Math.min(s, 3)); return was.apply(this, arguments); }; }

@@ -53,7 +53,9 @@ const foot = await ev(() => {
   put(); FEEL.turn(200, 0); updateWalk(dt); const d = new THREE.Vector3(); camera.getWorldDirection(d); R.turnLag = Math.abs(Math.sin(Math.atan2(-d.x, -d.z) - yaw));
   pitch = 0.9; run(dt, 0.5); camera.getWorldDirection(d); R.lookUp = Math.asin(d.y);
   put(); FEEL.jump(); let top = 0; run(dt, 1, () => { top = Math.max(top, P.obj.position.y - P.pos.y); }); R.jump = top; R.landed = Math.abs(P.obj.position.y - P.pos.y);
-  let wall = null; for (let a = 0; a < 6.28 && !wall; a += 0.2) for (let r = 2; r < 40; r += 0.5) if (insideBuilding(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r, 0.5)) { wall = [a, r]; break; }
+  // a wall long enough to run along for two seconds, so not the pier of a viaduct
+  const pier = (x, z) => solids.some(b => b && b.pier && Math.hypot(b.c[0] - x, b.c[1] - z) < b.size[0] * 0.75 + 1);
+  let wall = null; for (let a = 0; a < 6.28 && !wall; a += 0.2) for (let r = 2; r < 40; r += 0.5) if (insideBuilding(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r, 0.5)) { if (!pier(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r)) wall = [a, r]; break; }
   R.wall = wall; if (wall) { put(); P.pos.x += Math.sin(wall[0]) * (wall[1] - 3); P.pos.z += Math.cos(wall[0]) * (wall[1] - 3); yaw = wall[0] + Math.PI + 0.9; keys.KeyW = keys.ShiftLeft = true; run(dt, 2); R.along = P.speed; R.inWall = insideBuilding(P.pos.x, P.pos.z, 0.3);
     yaw = wall[0]; up(); run(dt, 1); R.camInWall = insideBuilding(camera.position.x, camera.position.z, 0.1, camera.position.y); }
   put(); return R;
