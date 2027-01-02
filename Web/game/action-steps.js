@@ -53,7 +53,7 @@
     const pool = pplLib.ready.filter(p => !p.story);
     const e = (want && pplLib.ready.find(p => p.name === want)) || pool.filter(p => !!p.female === !!d.female)[(Math.random() * 6) | 0] || pool[0];
     if (!e) return null;
-    const h = d.h || 1, f = pplFigure(e, h);
+    const h = d.h || 1, f = pplFigure(e, h, want ? { look: false } : { keep: true });
     const p = Object.assign({ moving: true }, f, { x: x, z: z, y: world.surfaceY(x, z), yaw: 0, sp: 1.5, state: "quest", t: 0, hp: 100, h: h, said: 0, idleIn: 999, qa: true });
     p.holder.position.set(p.x, p.y, p.z); scene.add(p.holder); pedPlay(p, "idle", 0);
     peds.list.push(p);

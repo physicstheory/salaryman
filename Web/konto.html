@@ -17508,7 +17508,7 @@ function carDriverUpdate(g,kind,manned,isPlayer,near) {
   for(const c of g.children.slice())g.remove(c);
   let body,clip;
   if(isPlayer){body=cloneSkinned(src);body.visible=true;body.position.set(0,0,0);body.rotation.set(0,0,0);body.scale.set(1,1,1);clip=player.clips&&player.clips.ride&&player.clips.ride.getClip();}
-  else {const f=pplFigure(src,1);body=f.holder;clip=src.clips.ride;}
+  else {const f=pplFigure(src,1,{seated:true,keep:true});body=f.holder;clip=src.clips.ride;}
   if(!clip){g.visible=false;return;}
   g.add(body);const mixer=new THREE.AnimationMixer(body);mixer.clipAction(clip).play();mixer.update(0);
   g.updateMatrixWorld(true);
@@ -37192,7 +37192,7 @@ function officerMesh() {
   const pool = pplLib.ready.filter(e => !e.female && e.clips && (e.clips.run || e.clips.walk));
   const src = pool.length ? pool[(Math.random() * pool.length) | 0] : null;
   if (src) {
-    const f = pplFigure(src, 1.0), g = f.holder;
+    const f = pplFigure(src, 1.0, { clothes: false }), g = f.holder;
     const act = f.acts.run || f.acts.walk; if (act) { act.play(); f.mixer.update(Math.random()); }
     g.updateMatrixWorld(true);
     let head = null; f.body.traverse(o => { if (!head && o.isBone && /Head$/.test(o.name)) head = o; });
@@ -41986,8 +41986,8 @@ function pplFigure(e, height) {
   let hand = null; body.traverse(o => { if (!hand && o.isBone && /R_Hand$/.test(o.name)) hand = o; });
   return { holder: holder, body: body, mixer: mixer, acts: acts, hand: hand, clip: "", real: e.name, female: e.female };
 }
-function pedFigure(shirt, height) {
-  if (pplLib.ready.length) return pplFigure(pplLib.ready[(Math.random() * pplLib.ready.length) | 0], height);
+function pedFigure(shirt, height, o) {
+  if (pplLib.ready.length) return pplFigure(pplLib.ready[(Math.random() * pplLib.ready.length) | 0], height, o);          // (who they are and what they wear: game/npc-look.js)
   // Seiko's own body dressed in another shirt was the stand-in once, and a street of Seikos is what it looked like
   if (pplLib.anime !== false || pplLib.real || peopleReal()) return null;
   const body = cloneSkinned(peds.tpl), wrap = new THREE.Group(), holder = new THREE.Group();
@@ -42057,10 +42057,11 @@ function pedSpawn() {
     if ((dx * fx + dz * fz) / d > 0.55 && d < 60) continue;                       // not out of thin air in front of you
     if (insideBuilding(tmp.x, tmp.z, 0.4) || world.sampleHeight(tmp.x, tmp.z) < 0.35) continue;
     if (peds.list.some(q => Math.hypot(q.x - tmp.x, q.z - tmp.z) < 3)) continue;
-    const shirt = (Math.random() * PED_SHIRTS.length) | 0, h = 0.9 + Math.random() * 0.14, f = pedFigure(shirt, h);
+    const shirt = (Math.random() * PED_SHIRTS.length) | 0, h = 0.9 + Math.random() * 0.14, f = pedFigure(shirt, h, { street: true });
     if (!f) return false;
     Object.assign(p, f, { x: tmp.x, z: tmp.z, y: world.footY(tmp.x, tmp.z), yaw: tmp.yaw, sp: 1.15 + Math.random() * 0.5, state: "walk", t: 0, hp: 100, idleIn: 12 + Math.random() * 30, h: h, said: 0 });
-    if (Math.random() < 0.35 && p.hand) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.1), pbrMat("plastic", Math.random() < 0.5 ? 0x2a1e16 : 0x18191c, { roughness: 0.6 })); p.holder.updateMatrixWorld(true); bc.scale.setScalar(1 / (p.hand.getWorldScale(new THREE.Vector3()).x || 1)); p.hand.add(bc); }
+    let left = null; p.holder.traverse(o => { if (!left && o.isBone && /L_Hand$/.test(o.name)) left = o; });      // (the right hand is for an umbrella)
+    if (Math.random() < 0.35 && left && !(p.look && p.look.kit.bag)) { const bc = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.3, 0.1), pbrMat("plastic", Math.random() < 0.5 ? 0x2a1e16 : 0x18191c, { roughness: 0.6 })); p.holder.updateMatrixWorld(true); bc.scale.setScalar(1 / (left.getWorldScale(new THREE.Vector3()).x || 1)); left.add(bc); }
     p.holder.position.set(p.x, p.y, p.z); p.holder.rotation.y = p.yaw;
     scene.add(p.holder); pedPlay(p, "walk", 0, p.sp / WALK_SPEED);
     peds.list.push(p);
@@ -42776,7 +42777,7 @@ function interiorHomeRoom() {
   spots.push({ x: -5.0, z: -1.6, label: "sleep on the futon (saves)", act: "homesleep" });
   room.tick = dt => {
     if (!room.figs && pplLib.ready.length) {
-      room.figs = room.family.map(f => { const e = pplLib.ready.find(x => f.look.indexOf(x.name) >= 0) || pplLib.ready[0], fig = pplFigure(e, 1.0); fig.holder.position.set(f.x, 0, f.z); fig.holder.rotation.y = f.yaw; root.add(fig.holder); pedPlay(fig, f.sit ? "sit" : "idle", 0); return fig; });
+      room.figs = room.family.map(f => { const e = pplLib.ready.find(x => f.look.indexOf(x.name) >= 0) || pplLib.ready[0], fig = pplFigure(e, 1.0, { look: false }); fig.holder.position.set(f.x, 0, f.z); fig.holder.rotation.y = f.yaw; root.add(fig.holder); pedPlay(fig, f.sit ? "sit" : "idle", 0); return fig; });
     }
     if (room.figs) room.figs.forEach(f => f.mixer.update(dt));
   };
@@ -45409,7 +45410,7 @@ function actorAdd(o) {
   // a part that is someone in particular (his mother, the receptionist) asks for them by name
   const named = o.look && ((pplLib.cast || []).find(e => o.look.indexOf(e.name) >= 0) || pplLib.ready.find(e => o.look.indexOf(e.name) >= 0));
   const e = named || (pool.length ? pool[(o.pick || 0) % pool.length] : null);
-  const f = e ? pplFigure(e, o.h || 1) : pedFigure(o.shirt || 0, o.h || 1);
+  const f = e ? pplFigure(e, o.h || 1, named ? { look: false } : { seed: ((o.pick || 0) + 1) * 2654435761, keep: true }) : pedFigure(o.shirt || 0, o.h || 1);
   if (!f) return { holder: new THREE.Group(), mixer: new THREE.AnimationMixer(new THREE.Group()), acts: {}, x: o.x, y: o.y || 0, z: o.z, yaw: 0, pose: "idle", missing: true };
   const a = Object.assign(f, { x: o.x, y: o.y, z: o.z, yaw: o.yaw || 0, pose: o.pose || "idle", path: o.path || null, pi: 0, sp: o.sp || 1.35, tag: o.tag || "", want: o.look || null, fixedY: o.y !== undefined, wait: o.wait || 0, vanish: !!o.vanish });
   if (a.y === undefined) a.y = world.footY(a.x, a.z, o.tag === "commute" ? player.pos.y : undefined);
@@ -46750,6 +46751,7 @@ radioLoadMusic();
 </script>
 <script>if (window.KONTO_DESKTOP) { var ah = document.getElementById('addhint'); if (ah) ah.innerHTML = '<br><b>F8</b> add your own cars and road textures, or drop the files on this window<br><b>F9</b> get the latest version of the game'; }</script>
 
+<script src="game/npc-look.js"></script>
 <script src="game/engine-hook.js"></script>
 <script src="game/persist-hook.js"></script>
 <script src="game/standing-hook.js"></script>

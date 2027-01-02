@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Street cast</title>
+<style>html, body { margin: 0; height: 100%; background: #b9c2c9; overflow: hidden; font: 13px/1.4 system-ui, sans-serif; } #t { position: fixed; left: 12px; top: 10px; color: #222; background: #ffffffb0; padding: 4px 8px; border-radius: 6px; }</style>
+</head>
+<body>
+<div id="t">Loading</div>
+<!-- The street cast dressed by game/npc-look.js, without the game: who you would meet somewhere, on some day.
+     ?style=coast&temp=12&rain=0.6&n=8&seed=1&hour=12   &face (heads close up)   &bodies=man_01,woman_03   &same (one body, n people)   &back -->
+<script src="../../Game/vendor/three.min.js"></script>
+<script src="../../Game/vendor/GLTFLoader.js"></script>
+<script>const Q = new URLSearchParams(location.search), num = (k, d) => Q.has(k) ? parseFloat(Q.get(k)) : d; if (Q.get("clay") === null && !Q.has("noclay")) { /* the game's own look */ }</script>
+<script src="../game/clay.js"></script>
+<script src="shigoto.js"></script>
+<script>const gfx = { tier: Q.get("q") || "high" }; const pplLib = { ready: [] };</script>
+<script src="../game/npc-look.js"></script>
+<script>
+(async function () {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(devicePixelRatio);
+  renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(renderer.domElement);
+  const scene = new THREE.Scene(); scene.background = new THREE.Color(0xb9c2c9).convertSRGBToLinear();
+  const sun = new THREE.DirectionalLight(0xfff0dc, 2.3); sun.position.set(3, 6, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02; Object.assign(sun.shadow.camera, { left: -5, right: 5, top: 3, bottom: -3 }); scene.add(sun, new THREE.HemisphereLight(0xdfeaf5, 0x8a8378, 1.0));
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(40, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0x8d8f90, roughness: 0.9, map: new THREE.TextureLoader().load("../art/pbr/concrete_col.jpg") })); floor.receiveShadow = true; scene.add(floor);
+  const chars = SHIGOTO.characters(THREE, { quality: gfx.tier }), cap = im => { const c = document.createElement("canvas"); c.width = c.height = Math.min(im.width, Q.has("face") ? 1024 : 512); c.getContext("2d").drawImage(im, 0, 0, c.width, c.height); return c; };
+  const ix = await (await fetch("../people/real/index.json")).json(), only = Q.get("bodies") ? Q.get("bodies").split(",") : null, loader = new THREE.GLTFLoader();
+  for (const e of ix.people.filter(p => !p.story && (!only || only.includes(p.name)))) {
+    const g = await new Promise((ok, no) => loader.load("../people/real/" + e.file, ok, undefined, no)), root = new THREE.Group(); root.add(g.scene);
+    root.traverse(o => { if (o.isMesh) { o.frustumCulled = false; o.castShadow = o.receiveShadow = true; for (const k of ["map", "normalMap", "roughnessMap", "aoMap", "metalnessMap"]) { const t = o.material[k]; if (t && t.image && t.image.width > 1024) { t.image = cap(t.image); t.needsUpdate = true; } } } });
+    chars.upgrade(root, { model: e.name }); root.updateMatrixWorld(true);
+    const s = new THREE.Box3().setFromObject(root); e.root = root; e.fit = (e.female ? 1.63 : 1.73) / (s.max.y - s.min.y); e.minY = s.min.y; e.clips = {}; pplLib.ready.push(e);
+  }
+  await new Promise(r => setTimeout(r, 400));
+  const clone = src => { const c = src.clone(true), a = [], b = []; src.traverse(o => a.push(o)); c.traverse(o => b.push(o)); const m = new Map(a.map((o, i) => [o, b[i]])); a.forEach((o, i) => { if (o.isSkinnedMesh) b[i].bind(new THREE.Skeleton(o.skeleton.bones.map(q => m.get(q)), o.skeleton.boneInverses.map(q => q.clone())), o.bindMatrix); }); return c; };
+  const group = new THREE.Group(); scene.add(group); const N = num("n", 8), camera = new THREE.PerspectiveCamera(28, innerWidth / innerHeight, 0.05, 100);
+  window.cast = function (o) {
+    while (group.children.length) group.remove(group.children[0]);
+    o = Object.assign({ style: Q.get("style") || "shopping", temp: num("temp", 18), rain: num("rain", 0), hour: num("hour", 12), seed: num("seed", 1), n: N }, o);
+    NPC_LOOK.force = { style: o.style, temp: o.temp, hour: o.hour, weather: { cloud: o.rain ? 0.9 : 0.1, rain: o.rain, storm: 0, wind: 2 } };
+    const cl = NPC_LOOK.climate(0, 0), st = NPC_LOOK.STYLES[o.style], names = [], close = Q.has("face"); let h = o.seed * 7919;
+    for (let i = 0; i < o.n; i++) {
+      h = (Math.imul(h, 1103515245) + 12345) >>> 0; const biz = (h % 1000) / 1000 < st.biz, fem = i % 2 === 1; let pool = pplLib.ready.filter(e => e.business === biz && e.female === fem); if (!pool.length || only) pool = pplLib.ready.filter(e => only || e.female === fem);
+      let e = Q.has("same") ? pool[0] : pool[(h >>> 8) % pool.length]; if (!only) { let k = h; e = NPC_LOOK.recast(e, cl, () => ((k = (Math.imul(k, 1664525) + 1013904223) >>> 0) / 4294967296), false); } const body = clone(e.root), wrap = new THREE.Group(), holder = new THREE.Group(), s = e.fit * (0.97 + (((h >>> 4) % 100) / 100 - 0.5) * 0.06); wrap.scale.setScalar(s); wrap.position.y = -e.minY * s; wrap.add(body); holder.add(wrap);
+      let hand = null; body.traverse(b => { if (/R_Hand$/.test(b.name)) hand = b; });
+      const fig = { holder, body, hand, acts: {}, clip: "", mixer: new THREE.AnimationMixer(body) }, L = NPC_LOOK.plan(e, { seed: h, climate: cl }); if (o.edit) o.edit(L, i); NPC_LOOK.dress(fig, e, L, 1);
+      body.updateMatrixWorld(true); const turn = (n, a) => body.traverse(b => { if (b.name === n) { const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a); b.quaternion.copy(pq.clone().invert().multiply(q).multiply(pq).multiply(b.quaternion)); b.updateMatrixWorld(true); } });
+      turn("Bip01_L_UpperArm", -0.55); turn("Bip01_R_UpperArm", 0.55);
+      if (Q.has("stride")) { const t2 = (n, a) => body.traverse(b => { if (b.name === n) { const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), a); b.quaternion.copy(pq.clone().invert().multiply(q).multiply(pq).multiply(b.quaternion)); b.updateMatrixWorld(true); } }); t2("Bip01_L_Thigh", -0.45); t2("Bip01_R_Thigh", 0.4); t2("Bip01_R_Calf", 0.3); }
+      if (o.rain && L.brolly) NPC_LOOK.umbrella(fig, L.brolly), fig.look.up && body.traverse(b => { NPC_LOOK_HOLD(e).forEach(t => { if (b.isBone && b.name + ".quaternion" === t[0]) b.quaternion.copy(t[1]); }); });
+      const per = close ? 0.42 : 0.95, row = Math.min(o.n, num("row", 8)); holder.position.set((i % row - (row - 1) / 2) * per, close ? -Math.floor(i / row) * 0.5 : 0, close ? 0 : -Math.floor(i / row) * 1.4); holder.rotation.y = (Q.has("back") ? Math.PI : 0) + num("turn", 0.18) * (i % 2 ? 1 : -1); group.add(holder); names.push(e.name + ": " + L.describe);
+    }
+    const rows = Math.ceil(o.n / Math.min(o.n, num("row", 8))); if (close) { camera.position.set(0, 1.56 - (rows - 1) * 0.25, num("d", 5.2)); camera.fov = 2 * Math.atan(Math.max(0.27 * rows, 0.22 * num("row", 8) / camera.aspect) / num("d", 5.2)) * 57.3; camera.lookAt(0, 1.56 - (rows - 1) * 0.25, 0); } else { camera.position.set(0, 1.5, num("d", 9.5)); camera.lookAt(0, num("look", o.rain ? 1.1 : 0.95), 0); } camera.updateProjectionMatrix();
+    document.getElementById("t").textContent = NPC_LOOK.STYLES[o.style].name + ", " + o.temp + " °C" + (o.rain ? ", rain" : "");
+    scene.updateMatrixWorld(true); renderer.render(scene, camera); return names;
+  };
+  const wait = () => new Promise(r => setTimeout(r, 300)); cast(); await wait(); window.__names = cast(); window.__done = true;
+})().catch(e => { document.getElementById("t").textContent = String(e); window.__done = "error " + e.stack; });
+</script>
+</body>
+</html>

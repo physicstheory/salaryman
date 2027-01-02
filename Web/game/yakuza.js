@@ -344,7 +344,7 @@
   function gangster(x, z, o) {
     const e = pplLib.ready.find(p => p.name === o.look) || pplLib.ready.filter(p => !p.female)[(Math.random() * 8) | 0] || pplLib.ready[0];
     if (!e) return null;
-    const h = o.boss ? 1.04 : 0.95 + Math.random() * 0.1, f = pplFigure(e, h);
+    const h = o.boss ? 1.04 : 0.95 + Math.random() * 0.1, f = pplFigure(e, h, o.boss ? { look: false } : { clothes: false });
     const p = Object.assign({ moving: true }, f, { x: x, z: z, y: world.surfaceY(x, z), yaw: Math.random() * 6.28, sp: 3.2 + Math.random() * 1.2, state: "yk", yk: true, t: 0, hp: o.hp || 110, h: h, said: 0, armed: !!o.armed, boss: !!o.boss, ykName: o.name || "", coolT: 1.2 + Math.random() * 2, idleIn: 999 });
     p.holder.position.set(p.x, p.y, p.z); scene.add(p.holder); pedPlay(p, "idle", 0);
     peds.list.push(p);
