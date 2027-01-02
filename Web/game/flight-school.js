@@ -470,7 +470,7 @@
     drawMark(S.L && flight.active ? S.L : null);
     for (const s of S.sites) if (s.folk) for (const f of s.folk) { f.mixer.update(dt); f.t -= dt; if (f.t < 0) { f.t = 4 + Math.random() * 6; const k = ["idle", "browse", "idle", "reach"][(Math.random() * 4) | 0]; pedPlay(f, f.acts[k] ? k : "idle", .5); } }
     slow -= dt; if (slow > 0) return; slow = .6;
-    for (const s of S.sites) { const d = Math.hypot(s.centre[0] - at.x, s.centre[1] - at.z); if (d < 75 && !interior.active) folk(s); else if (s.folk && d > 110) unfolk(s); }
+    for (const s of S.sites) { const d = Math.hypot(s.centre[0] - at.x, s.centre[1] - at.z); s.g.visible = d < 1600; if (d < 75 && !interior.active) folk(s); else if (s.folk && d > 110) unfolk(s); }
     if (S.left) S.left = S.left.filter(m => { if (Math.hypot(m.position.x - at.x, m.position.z - at.z) < 220) return true; scene.remove(m); return false; });
     const H = S.hire; if (H && !flight.active && !chute.active && H.en && flight.parked.indexOf(H.en) >= 0) { const m = H.en.mesh; if (Math.hypot(m.position.x - at.x, m.position.z - at.z) > 1500) { flight.parked.splice(flight.parked.indexOf(H.en), 1); scene.remove(m); bill("We found our aircraft and flew it home. Recovery is " + yenText(PRICE.recover) + ".", PRICE.recover); } }
   }

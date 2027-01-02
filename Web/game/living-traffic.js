@@ -541,13 +541,13 @@
     if (m && m.parent && m.userData.geo === LT.shape(ki, set) && m.instanceMatrix.count >= n) return m;
     const geo = LT.shape(ki, set); if (!geo) return null;
     const cap = Math.max(32, Math.ceil(n * 1.5)), o = new THREE.InstancedMesh(geo, material(), cap);
-    o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = set !== "far"; o.userData.geo = geo; o.userData.farCars = true; o.count = 0;
+    o.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3).fill(1), 3); o.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.frustumCulled = false; o.castShadow = false; o.receiveShadow = set !== "far" && set !== "tiny"; o.userData.geo = geo; o.userData.farCars = true; o.count = 0;
     if (m) { o.instanceMatrix.array.set(m.instanceMatrix.array.subarray(0, Math.min(m.count, cap) * 16)); o.instanceColor.array.set(m.instanceColor.array.subarray(0, Math.min(m.count, cap) * 3)); o.count = m.count; if (m.parent) m.parent.remove(m); m.dispose && m.dispose(); }
     (LT.root || scene).add(o); S[ki] = o; return o;
   }
   const shapes = {};
   LT.shape = function (ki, set) {
-    const pool = traffic.pool[ki]; if (!pool || !pool.items.length) return null; const fine = set === "mid" || set === "bayMid", tiny = set === "bayTiny", k = ki + (fine ? "m" : tiny ? "t" : "f");
+    const pool = traffic.pool[ki]; if (!pool || !pool.items.length) return null; const fine = set === "mid" || set === "bayMid", tiny = set === "bayTiny" || set === "tiny", k = ki + (fine ? "m" : tiny ? "t" : "f");
     if (shapes[k] && shapes[k].pool === pool) return shapes[k].geo;
     if (LT.budget <= 0) return shapes[k] ? shapes[k].geo : null;
     const t0 = performance.now(), big = CAR_KINDS[ki].L > 5.5 ? 1.5 : TWO_WHEELERS[CAR_KINDS[ki].body] ? 0.55 : 1;
@@ -555,16 +555,17 @@
   };
   LT.budget = 12;
   // all of them while the loading screen or the title is up, one at a time, so none is made in the middle of a drive
-  LT.prewarm = function () { const jobs = []; CAR_KINDS.forEach((k, i) => { jobs.push([i, "mid"], [i, "far"]); }); const go = () => { const j = jobs.shift(); if (!j) return; LT.budget = 12; try { LT.shape(j[0], j[1]); } catch (e) { console.warn("[Konto] far car:", e); } setTimeout(go, 15); }; go(); };
+  LT.prewarm = function () { const jobs = []; CAR_KINDS.forEach((k, i) => { jobs.push([i, "mid"], [i, "far"], [i, "tiny"]); }); const go = () => { const j = jobs.shift(); if (!j) return; LT.budget = 12; try { LT.shape(j[0], j[1]); } catch (e) { console.warn("[Konto] far car:", e); } setTimeout(go, 15); }; go(); };
   const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
   const count = {};
-  LT.begin = function () { LT.budget = 12; ["mid", "far"].forEach(s => { count[s] = new Array(CAR_KINDS.length).fill(0); }); LT.drawn = { model: 0, mid: 0, far: 0 }; };
+  LT.begin = function () { LT.budget = 12; ["mid", "far", "tiny"].forEach(s => { count[s] = new Array(CAR_KINDS.length).fill(0); }); LT.drawn = { model: 0, mid: 0, far: 0, tiny: 0 }; };
   LT.draw = function (ki, x, y, z, yaw, pitch, roll, colour, d, set) {
-    set = set || (d < (lean() ? 110 : 190) ? "mid" : "far"); const c = count[set] || (count[set] = new Array(CAR_KINDS.length).fill(0)), i = c[ki], o = meshFor(set, ki, i + 1); if (!o) return false;
+    set = set || (d < (lean() ? 110 : 190) ? "mid" : d < (lean() ? 260 : 450) ? "far" : "tiny");      // (past there a car is a dozen pixels: a few dozen triangles do, for the thousands there are)
+    const c = count[set] || (count[set] = new Array(CAR_KINDS.length).fill(0)), i = c[ki], o = meshFor(set, ki, i + 1); if (!o) return false;
     _e.set(pitch || 0, yaw, roll || 0, "YXZ"); _q.setFromEuler(_e); _p.set(x, y, z); _m.compose(_p, _q, _s); o.setMatrixAt(i, _m);
     const k = i * 3, A = o.instanceColor.array; A[k] = colour[0]; A[k + 1] = colour[1]; A[k + 2] = colour[2]; c[ki] = i + 1; if (LT.drawn && LT.drawn[set] !== undefined) LT.drawn[set]++; return true;
   };
-  LT.end = function (which) { (which || ["mid", "far"]).forEach(s => { (sets[s] || []).forEach((o, ki) => { if (!o) return; o.count = count[s][ki]; o.visible = o.count > 0; if (o.count) { o.instanceMatrix.updateRange.count = o.count * 16; o.instanceMatrix.needsUpdate = true; o.instanceColor.updateRange.count = o.count * 3; o.instanceColor.needsUpdate = true; } }); }); };
+  LT.end = function (which) { (which || ["mid", "far", "tiny"]).forEach(s => { (sets[s] || []).forEach((o, ki) => { if (!o) return; o.count = count[s][ki]; o.visible = o.count > 0; if (o.count) { o.instanceMatrix.updateRange.count = o.count * 16; o.instanceMatrix.needsUpdate = true; o.instanceColor.updateRange.count = o.count * 3; o.instanceColor.needsUpdate = true; } }); }); };
   let turnF = 0, lastT = 0;
   LT.drawFar = function () {
     const c = camera.position, step = Math.min(0.1, Math.max(0, LT.time - lastT)); lastT = LT.time; turnF++;
