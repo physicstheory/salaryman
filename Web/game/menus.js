@@ -60,7 +60,8 @@
       const rec = safe(() => record.arrests, 0), m = mission();
       $("pstats").innerHTML =
         '<div class="mtile mwide"><span>On you</span><b>' + yenText(purse.yen) + "</b></div>" + ringOf(vitals.health, "#5fe08d", "Health") + ringOf(vitals.stress, "#ffb347", "Stress") +
-        '<div class="mtile mwide mstory"><span>Story</span><b>' + esc(missionName()) + '</b><div class="mprog"><i style="width:' + Math.max(2, Math.min(100, (m - 1) / LAST * 100)) + '%"></i></div></div>' + (window.RISE ? safe(() => RISE.card(), "") : "") +
+        (window.RISE ? safe(() => RISE.card(), "") : "") +
+        '<div class="mtile mwide mstory"><span>Story</span><b>' + esc(missionName()) + '</b><div class="mprog"><i style="width:' + Math.max(2, Math.min(100, (m - 1) / LAST * 100)) + '%"></i></div></div>' +
         tile("star", "#ff9f2e", "Awake for", hm(vitals.awake || 0)) + tile("pin", "#18b7b0", "Where", esc(street())) +
         tile("car", "#2f6bff", "Cars owned", garage.cars.length) + tile("bag", "#ff5fa2", "Things bought", shops.basket.length) + tile("photo", "#8a5cff", "Photographs", phone.gallery.length) +
         tile("shield", rec ? "#e5392f" : "#35b36a", "Criminal record", rec ? record.offences + " offence" + (record.offences === 1 ? "" : "s") + (record.owed ? ", " + record.owed + " h owed" : "") : "Clean");

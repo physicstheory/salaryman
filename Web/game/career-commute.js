@@ -196,6 +196,7 @@
     let ki = typeof carKindIndex === "function" ? carKindIndex("hatch") : 0; if (ki < 0) ki = 0;
     const rec = { owned: true, company: true, id: 9001, name: "SOTI company car", kind: ki, kindName: "hatch", price: 0, paint: 0, pos: new THREE.Vector3(x, world.surfaceY(x, z) + 0.04, z), yaw: yaw,
       colour: [0.93, 0.93, 0.91], uv: [0, 0], atGarage: false };
+    const road = world.paveY && world.paveY(x, z, "road"); if (typeof road === "number" && road > rec.pos.y - 0.04) rec.pos.y = road + 0.02;      // on the drawn tarmac, not the soil under it
     if (window.RISE) Object.assign(rec, RISE.carSpec());                  // a better one with each rank (rise.js)
     drive.parked.push(rec);
     return rec;

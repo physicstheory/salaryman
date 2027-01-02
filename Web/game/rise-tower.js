@@ -137,7 +137,7 @@
     for (const s of [-1, 1]) { if (W - c > 3) { H.box(0.9, 1.0, D - back - 3, s * (c + 1.1), 0.55, (D + back) / 2 - 1); H.box(W - c - 2, 1.0, 0.9, s * ((W + c) / 2 + 0.5), 0.55, D - 1.2); } }
     // bands of darker stone across the court, leading to the door
     const B = new Geo(); for (let z = pod + 7; z < D - 1; z += 4) B.box(c * 2 - 1, 0.02, 0.5, 0, 0.075, z); for (const s of [-1, 1]) B.box(0.5, 0.024, D - pod, s * 5.6, 0.075, (D + pod) / 2);
-    const pave = pbrMat("concrete", 0xb9b2a6, { roughness: 0.8 }), grass = pbrMat("leaf", 0x5b7a35, { roughness: 0.95 }), hedge = pbrMat("leaf", 0x33502a, { roughness: 0.95 }), band = pbrMat("stone", 0x5b5750, { roughness: 0.7 });
+    const pave = pbrMat("concrete", 0x8f897e, { roughness: 0.8 }), grass = pbrMat("leaf", 0x46632a, { roughness: 0.95 }), hedge = pbrMat("leaf", 0x33502a, { roughness: 0.95 }), band = pbrMat("stone", 0x5b5750, { roughness: 0.7 });
     [[P, pave], [L, grass], [K, stone], [H, hedge], [B, band]].forEach(([g, m]) => { const q = g.mesh(m, g === H); q.receiveShadow = true; group.add(q); });
     if (typeof world === "object" && world && world.paveAdd) { const y = plot.yaw * Math.PI / 180, cs = Math.cos(y), sn = Math.sin(y), o = []; for (let i = 0; i < P.p.length; i += 3) o.push(plot.centre[0] + P.p[i] * cs + P.p[i + 2] * sn, plot.groundY + lift() + P.p[i + 1], plot.centre[1] - P.p[i] * sn + P.p[i + 2] * cs); try { world.paveAdd(o, "walk"); } catch (e) { /* the soil, 7 cm lower */ } }
   }

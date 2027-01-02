@@ -28,8 +28,8 @@
     { n: 7, rank: "president", name: "President of SOTI", floor: 58, office: "The president's office, 58F", home: "tenjotop", car: "chiron", suit: "rise_7" }
   ];
   const CARS = M.CARS = {
-    hatch: { name: "white hatchback", colour: [0.93, 0.93, 0.91] }, sedan: { name: "silver sedan", colour: [0.62, 0.64, 0.67] }, saloon: { name: "black saloon", colour: [0.03, 0.03, 0.035] },
-    lc500: { name: "deep blue LC 500 coupé", colour: [0.035, 0.07, 0.2] }, p918: { name: "dark green 918 Spyder", colour: [0.03, 0.11, 0.075] }, chiron: { name: "black and bronze Chiron", colour: [0.075, 0.055, 0.045] }
+    hatch: { name: "white hatchback", colour: [0.93, 0.93, 0.91] }, sedan: { name: "silver sedan", colour: [0.3, 0.31, 0.33] }, saloon: { name: "black saloon", colour: [0.008, 0.008, 0.01] },
+    lc500: { name: "blue LC 500 coupé", colour: [0.004, 0.012, 0.06] }, p918: { name: "green 918 Spyder", colour: [0.006, 0.035, 0.022] }, chiron: { name: "graphite Chiron", colour: [0.02, 0.013, 0.01] }
   };
   const HOMES = M.HOMES = {
     first: { name: "Hoshizora Heights 203", size: "One room, 25 m²", floor: 2 },
@@ -116,8 +116,8 @@
   // ---- the company car --------------------------------------------------------------------------------------------------------------------------------
   function swapCar(kind) {
     const s = C.state(); if (!s.car) return false;
-    if ((s.car.kindName || "hatch") === (kind || "") && !s.carGone) return false;
-    const r = K.car(); if (drive.car && drive.car.rec && drive.car.rec === r) return false;           // not out from under him
+    const r = K.car(); if ((s.car.kindName || "hatch") === (kind || "") && !s.carGone && (!r || r.kindName === kind)) return false;
+    if (drive.car && drive.car.rec && drive.car.rec === r) return false;           // not out from under him
     const i = drive.parked.indexOf(r); if (i >= 0) drive.parked.splice(i, 1);
     if (!kind) { s.carWas = s.car; s.car = null; s.carGone = true; return true; }
     s.carGone = false; s.car.kindName = kind; s.car.fuel = Math.max(s.car.fuel || 0, 30); s.car.warned = 0; K.giveCar(null, true); return true;
@@ -166,7 +166,7 @@
     try {
       const c = CROP[s.base], tie = TIES[M.tieOf(id)], dir = "people/real/suits/", [a, k] = await Promise.all([img(dir + id + ".jpg"), img(dir + c[4])]); if (t !== turn) return false;
       const lean = window.GPU_GUARD && GPU_GUARD.on, N = lean ? 1024 : 2048, q = N / 2048, cv = document.createElement("canvas"); cv.width = cv.height = N; const g = cv.getContext("2d"); g.drawImage(a, 0, 0, N, N);
-      const w = c[2] - c[0], h = c[3] - c[1], tc = document.createElement("canvas"); tc.width = w; tc.height = h; const x = tc.getContext("2d"); x.fillStyle = tie.base; x.fillRect(0, 0, w, h); tie.draw(x, w, h); x.globalCompositeOperation = "hard-light"; x.globalAlpha = 0.75; x.drawImage(k, 0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = "destination-in"; x.drawImage(k, 0, 0, w, h);
+      const w = c[2] - c[0], h = c[3] - c[1], tc = document.createElement("canvas"); tc.width = w; tc.height = h; const x = tc.getContext("2d"); x.fillStyle = tie.base; x.fillRect(0, 0, w, h); tie.draw(x, w, h); x.globalCompositeOperation = "hard-light"; x.globalAlpha = 0.3; x.drawImage(k, 0, 0, w, h); x.globalAlpha = 1; x.globalCompositeOperation = "destination-in"; x.drawImage(k, 0, 0, w, h);
       g.drawImage(tc, c[0] * q, c[1] * q, w * q, h * q);
       const T = new THREE.CanvasTexture(cv); T.encoding = THREE.sRGBEncoding; T.flipY = own ? own.flipY : false; if (own) { T.wrapS = own.wrapS; T.wrapT = own.wrapT; T.anisotropy = Math.max(4, own.anisotropy || 1); }
       if (worn && worn !== m.map) worn.dispose(); const old = m.map; m.map = T; m.needsUpdate = true; if (old && old !== own) old.dispose(); worn = T; M.wearing = { id, tie: M.tieOf(id) }; return true;
@@ -244,7 +244,7 @@
     if (!on() || !world || !world.cities || !story.soti) return false;
     const st = M.stage(), r = S(), was = r.n || 1; let moved = false, car = false;
     try { moved = moveHome(st.home); } catch (e) { fail(e, "home"); }
-    try { if (st.fallen ? C.state().car : st.n >= 3) car = swapCar(st.car); } catch (e) { fail(e, "car"); }
+    try { if (st.fallen ? C.state().car : st.n >= 2) car = swapCar(st.car); } catch (e) { fail(e, "car"); }
     if (st.n > (r.best || 1)) r.best = st.n;
     if (r.n !== st.n || !!r.fallen !== st.fallen) { if (st.n > was && st.suit) r.suit = st.suit; r.n = st.n; r.fallen = st.fallen; M.news(st, loud, moved, car); }
     return moved || car;
@@ -252,7 +252,7 @@
   M.news = function (st, loud, moved, car) {
     if (!loud) return; const f = C.state().flat, q = []; const H = st.home && HOMES[st.home];
     if (st.fallen) q.push(["Messages", moved ? "Tenjō Residence, front desk" : "SOTI Fleet", moved ? "Your belongings have been sent on. The keys to your old flat in " + f.area + " still work." : "The company car has been collected. Thank you."]);
-    else { if (st.n >= 3) q.push(["Messages", "SOTI General Affairs", "Your new office is ready: " + st.office.toLowerCase().replace(/(\d+)f$/, "$1F") + ". Use the tower's door."]); if (moved && H) q.push(["Messages", "SOTI Housing", "You have been moved. " + H.name + ", " + ord(H.floor) + " floor. " + H.size + ". Your things are already there."]); if (car) q.push(["Messages", "SOTI Fleet", "Your " + CARS[st.car].name + " is outside the tower. The old one has gone back."]); }
+    else { if (st.n >= 3) q.push(["Messages", "SOTI General Affairs", "Your new office is ready: " + st.office.toLowerCase().replace(/(\d+)f$/, "$1F") + ". Use the tower's door."]); if (moved && H) q.push(["Messages", "SOTI Housing", "You have been moved. " + H.name + ", " + ord(H.floor) + " floor. " + H.size + ". Your things are already there."]); if (car && st.n >= 3) q.push(["Messages", "SOTI Fleet", "Your " + CARS[st.car].name + " is outside the tower. The old one has gone back."]); }
     q.forEach((n, i) => setTimeout(() => notify(n[0], n[1], n[2], 9), 9500 + i * 5200));
   };
   const jumpedWas = G.jumped; G.jumped = function () { const r = jumpedWas.apply(this, arguments); M.sync(false); return r; };      // career.jump wakes him in the right home

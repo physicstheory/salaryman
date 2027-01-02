@@ -25,16 +25,21 @@
     cam.position.set(px, height, pz); cam.lookAt(px + Math.sin(yaw) * 100, height, pz + Math.cos(yaw) * 100); cam.updateMatrixWorld();
     const fr = new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const saved = STREAM.reg.map(e => [e.o, e.o.visible, e.s]), old = renderer.getRenderTarget(), auto = renderer.shadowMap.autoUpdate, w = window.shigoto && shigoto.engine && shigoto.engine.weather, rain = w && w.rain.visible, splash = w && w.splash.visible;
-    const lights = [[typeof sunLight !== "undefined" && sunLight], [typeof hemiLight !== "undefined" && hemiLight]].filter(l => l[0]).map(l => [l[0], l[0].intensity]), me = player.obj && player.obj.visible;
+    const lights = [[typeof sunLight !== "undefined" && sunLight], [typeof hemiLight !== "undefined" && hemiLight]].filter(l => l[0]).map(l => [l[0], l[0].intensity]), me = player.obj && player.obj.visible, sky = typeof skyDome !== "undefined" ? skyDome : null, skyAt = sky && sky.position.clone();
     try {
       if (typeof updateWorldSky === "function") try { updateWorldSky(0, true); } catch (e) { /* the sky as it is */ }
       for (const [o, , s] of saved) o.visible = s.center.distanceTo(cam.position) - s.radius < 5200 && fr.intersectsSphere(s);
       if (w) { w.rain.visible = false; w.splash.visible = false; } if (player.obj) player.obj.visible = false;
+      if (sky) { sky.position.copy(cam.position); sky.updateMatrixWorld(true); }          // the sky goes with whoever is looking
       renderer.shadowMap.autoUpdate = false; renderer.setRenderTarget(v.rt); renderer.clear(); renderer.render(scene, cam); v.hour = hour; v.world = world;
     } catch (e) { M.errors.push(String(e).slice(0, 160)); console.warn("[Rise] the view would not take:", e); }
-    finally { renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = auto; for (const [o, vis] of saved) o.visible = vis; if (w) { w.rain.visible = rain; w.splash.visible = splash; } if (player.obj) player.obj.visible = me; lights.forEach(l => { l[0].intensity = l[1]; }); }
+    finally { if (sky) { sky.position.copy(skyAt); sky.updateMatrixWorld(true); } renderer.setRenderTarget(old); renderer.shadowMap.autoUpdate = auto; for (const [o, vis] of saved) o.visible = vis; if (w) { w.rain.visible = rain; w.splash.visible = splash; } if (player.obj) player.obj.visible = me; lights.forEach(l => { l[0].intensity = l[1]; }); }
     return v.rt.texture;
   }
+
+  // the picture on its pane. By night it is graded the way the street is: the sky deep blue and nearly black, and the lit windows bright
+  const paneMat = () => new T.ShaderMaterial({ uniforms: { map: { value: null }, night: { value: 0 } }, toneMapped: false, fog: false, vertexShader: "varying vec2 vU; void main() { vU = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+    fragmentShader: "#define CLAY_OFF\nuniform sampler2D map; uniform float night; varying vec2 vU; void main() { vec3 c = pow(texture2D(map, vU).rgb, vec3(2.2)); float l = max(c.r, max(c.g, c.b)); vec3 n = c * vec3(0.16, 0.22, 0.42) + c * smoothstep(0.05, 0.3, l) * 2.6; gl_FragColor = vec4(mix(c, n, night), 1.0);\n#include <encodings_fragment>\n}" });
 
   // ---- a room ------------------------------------------------------------------------------------------------------------------------------------
   function Room(key, brand, o) {
@@ -58,7 +63,7 @@
     const H = this.H, B = this.B; B.push(x, 0, z, ry); const k = this.o.frame || "darksteel";
     if (sill) B.box(this.o.wall || "paint", w, sill, 0.16, 0, sill / 2, -0.08, { c: this.o.wallC }); B.box(k, w, 0.07, 0.14, 0, sill + 0.035, -0.07); B.box(k, w, 0.1, 0.14, 0, H - 0.05, -0.07);
     for (let i = 0; i <= n; i++) B.box(k, 0.06, H - sill, 0.13, -w / 2 + w * i / n, sill + (H - sill) / 2, -0.07);
-    B.quad("glass", w, H - sill, 0, sill + (H - sill) / 2, -0.07, null); B.pop();
+    B.quad("glass", w, H - sill, 0, sill + (H - sill) / 2, -0.07, null, { c: 0x26343c }); B.pop();
   };
   // put things at x,z turned by ry; solid(w,d) blocks the floor under them
   P.at = function (x, z, ry, fn) { this.B.push(x, 0, z, ry || 0); this.cur = [x, z, ry || 0]; fn.call(this, this.B); this.B.pop(); this.cur = null; return this; };
@@ -126,8 +131,8 @@
     const R = this.R; this.B.build(this.root, "rise " + R.key); const warm = this.o.warm !== false;
     const hemi = new T.HemisphereLight(warm ? 0xfff6ea : 0xf4f7ff, 0xd8cec0, this.o.light || 1.0), k = new T.DirectionalLight(warm ? 0xffe9cc : 0xfff6ec, 0.5), fl = new T.DirectionalLight(0xe4eeff, 0.28); k.position.set(6, 20, 12); fl.position.set(-4, 8, -16); this.root.add(hemi, k, k.target, fl, fl.target);
     const spec = this.o.view; R.panes = [];
-    [0].concat(this.o.corner ? [PI / 2] : []).forEach(off => { const Z = 20, h = 2 * Z * Math.tan(50 * PI / 180), m = new T.Mesh(new T.PlaneGeometry(h * 2, h), new T.MeshBasicMaterial({ fog: false, toneMapped: false, color: 0xffffff })); m.position.set(off ? -Z : 0, 1.55, off ? 0 : -Z); m.rotation.y = off; m.name = "city view"; m.userData.pbrDone = true; this.root.add(m); R.panes.push([m, off]); });
-    R.look = () => { const v = spec(); if (!v) return; R.panes.forEach(([m, off]) => { const t = view(v.at, v.yaw + off, v.y, v.out); if (m.material.map !== t) { m.material.map = t; m.material.needsUpdate = true; } }); };
+    [0].concat(this.o.corner ? [PI / 2] : []).forEach(off => { const Z = 20, h = 2 * Z * Math.tan(50 * PI / 180), m = new T.Mesh(new T.PlaneGeometry(h * 2, h), paneMat()); m.position.set(off ? -Z : 0, 1.55, off ? 0 : -Z); m.rotation.y = off; m.name = "city view"; m.userData.pbrDone = true; this.root.add(m); R.panes.push([m, off]); });
+    R.look = () => { const v = spec(); if (!v) return; R.panes.forEach(([m, off]) => { const t = view(v.at, v.yaw + off, v.y, v.out); m.material.uniforms.map.value = t; m.material.uniforms.night.value = typeof nightState === "object" ? Math.max(0, Math.min(1, nightState.lit || 0)) : 0; }); };
     R.colliders.forEach(c => { c.x0 = Math.round(c.x0 * 100) / 100; }); scene.add(this.root); return R;
   };
 

@@ -20,6 +20,7 @@ try {
         career.jump(m); const s = RISE.stage(), f = story.career.flat, c = career.commute.car();
         out.stages.push({ m, n: s.n, floor: s.floor, home: f && (f.home || "first"), clear: f && !insideBuilding(f.door[0], f.door[1], 0.35), entrance: !f || !!career.commute.entrance, car: c ? c.kindName : null, cars: drive.parked.filter(q => q.company).length, awake: f ? Math.hypot(player.pos.x - f.door[0], player.pos.z - f.door[1]) : 0, suits: wardrobe.list ? wardrobe.list.filter(o => o.rise && RISE.unlocked(o)).length : -1 });
       }
+      career.jump(5); out.back = career.commute.car().kindName; career.jump(41);              // an earlier save, loaded after a later one
       out.rooms = RISE_ROOMS.keys.office.map(n => ["office " + n, RISE_ROOMS.office(n)]).concat(RISE_ROOMS.keys.home.map(k => ["home " + k, RISE_ROOMS.home(k)])).map(([k, R]) => ({ k, bad: RISE_ROOMS.audit(R), spots: R.spots.length, entry: !R.colliders.some(c => R.entry.x - R.ox > c.x0 - 0.3 && R.entry.x - R.ox < c.x1 + 0.3 && R.entry.z - R.oz > c.z0 - 0.3 && R.entry.z - R.oz < c.z1 + 0.3) }));
       // home, then work through his own office
       const f = story.career.flat; out.home = interiorEnter(career.commute.flatShop()) && interior.room.key; interiorLeave(true);
@@ -35,6 +36,7 @@ try {
   ok(r.tower.at && r.tower.drawn && r.tower.clear && r.tower.alone, "Tenjō Residence stands on its own plot with a clear door");
   const want = [[1, 3, "first", null, 0], [2, 3, "first", "hatch", 1], [3, 12, "court", "sedan", 2], [4, 27, "park", "saloon", 3], [5, 41, "tenjo31", "lc500", 4], [6, 52, "tenjo47", "p918", 5]];
   r.stages.forEach((s, i) => { const w = want[i]; ok(s.n === w[0] && s.floor === w[1] && (s.home || "first") === w[2] && s.car === w[3] && s.cars === (w[3] ? 1 : 0) && (s.suits === w[4] || s.suits === -1), "mission " + s.m + ": stage " + s.n + ", " + s.floor + "F, " + s.home + ", " + (s.car || "no car") + ", " + s.suits + " suits"); if (s.home) ok(s.clear && s.entrance && s.awake < 6, "  its door is clear and he wakes at it (" + s.awake.toFixed(1) + " m)"); });
+  ok(r.back === "hatch", "going back to an earlier mission brings back its car (" + r.back + ")");
   r.rooms.forEach(q => ok(!q.bad.length && q.entry && q.spots, q.k + ": " + (q.bad.length ? "cannot reach " + q.bad.join(", ") : q.spots + " spots, all reachable")));
   ok(r.home === "home:tenjo47", "the door at Tenjō opens on his flat (" + r.home + ")"); ok(r.office === "office6" && r.still === "c:toWork", "SOTI's door opens on his own office first (" + r.office + ")");
   ok(r.late === false && r.step !== "c:toWork", "in at 8:30 is on time, even if he leaves his desk at 9:20"); ok(r.top.home === "tenjotop" && r.top.car === "chiron" && r.top.n === 7, "president: the penthouse and the last car"); ok(r.card, "the pause menu knows it");
