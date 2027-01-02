@@ -5816,6 +5816,7 @@ var SHIGOTO = (() => {
       this.mat.toneMapped = false;
       this.supported = true;
       this.U.rOcc.value = this.target.texture;
+      if (this.U.rOccRes) this.U.rOccRes.value = this.res;
     }
     // Objects that must not count as cover: anything see-through, drawn without depth, sky-sized, skinned people
     // (their pose changes faster than the map), and anything the host or the rain engine marks.
@@ -6120,7 +6121,7 @@ vec3 rOut(vec3 c) {
       uniform float uTime; uniform vec3 uCenter; uniform float uAmount; uniform float uR; uniform float uPix;
       uniform float uGround; uniform float uIntensity; uniform float uSplashK;
       attribute vec4 aSeed;
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         if (aSeed.w > uAmount) { ${COLLAPSE} return; }
         float period = 0.22 + aSeed.z * 0.5;
@@ -6148,13 +6149,14 @@ vec3 rOut(vec3 c) {
         float cover = s / max(s, sPix);
         s = max(s, sPix);
         vUv = position.xy * vec2(1.0, 1.4);
+        vPx = uPix * d / s;         // one pixel, in the card's own units
         vec3 wp = c + side * position.x * s + vec3(0.0, 1.0, 0.0) * position.y * s * 1.4;
         vA = uIntensity * cover * (1.0 - smoothstep(uR * 0.55, uR, d)) * smoothstep(0.3, 1.0, d);
         vCol = rDropLight(c + vec3(0.0, 0.05, 0.0), -toCam / max(d, 1e-4), 1.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
       fragmentShader: RAIN_COMMON + `
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         float ph = clamp(vPh, 0.0, 1.0);
         float x = abs(vUv.x), y = vUv.y;
@@ -6164,11 +6166,14 @@ vec3 rOut(vec3 c) {
         float rim = 0.25 + 0.55 * grow;
         float yy = clamp(y / max(hgt, 1e-3), 0.0, 1.0);
         float cupX = mix(rim * 0.55, rim, yy * yy);
-        float wall = smoothstep(0.07, 0.0, abs(x - cupX)) * step(y, hgt) * (0.25 + 0.75 * yy);
+        // A splash is a dozen pixels across from a few steps away. Lines thinner than a pixel came out as broken white dashes, so each
+        // is drawn at least a pixel and a half wide, and that much fainter.
+        float aw = max(vPx * 1.5, 0.001), wW = max(0.07, aw), wS = max(0.06, aw), wD = max(0.075, aw);
+        float wall = smoothstep(wW, 0.0, abs(x - cupX)) * (0.07 / wW) * step(y, hgt) * (0.25 + 0.75 * yy);
         // spikes along the rim that pinch off into droplets
-        float spikes = smoothstep(0.06, 0.0, abs(y - hgt)) * step(x, rim + 0.04) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId));
+        float spikes = smoothstep(wS, 0.0, abs(y - hgt)) * (0.06 / wS) * smoothstep(rim + 0.04 + aw, rim + 0.04, x) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId) * smoothstep(0.08, 0.03, vPx));
         // the flat spray sheet skimming outwards at the base
-        float base = smoothstep(0.06, 0.0, y) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
+        float base = smoothstep(wS, 0.0, y) * (0.06 / wS) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
         // secondary droplets thrown up and out on ballistic paths
         float drops = 0.0;
         for (int i = 0; i < 6; i++) {
@@ -6177,7 +6182,7 @@ vec3 rOut(vec3 c) {
           float spd = 0.6 + 0.6 * rHash(vId * 1.3 + fi * 7.1);
           vec2 dp = vec2(cos(ang) * spd * ph * 1.3, (1.7 * spd * ph - 1.9 * ph * ph) * 1.1 + 0.15 * ph);
           float dd = length(vUv - dp);
-          drops += smoothstep(0.075, 0.02, dd) * step(0.0, dp.y);
+          drops += smoothstep(wD, min(0.02, wD * 0.27), dd) * (0.075 * 0.075) / (wD * wD) * step(0.0, dp.y);
         }
         float a = (wall * 1.2 + spikes * 0.8 + base * 0.6 + drops * 1.4) * pow(1.0 - ph, 1.2) * vA;
         if (a < 0.003) discard;
@@ -6453,6 +6458,7 @@ vec3 rOut(vec3 c) {
         rOcc: S4.rOcc,
         rOccInfo: S4.rOccInfo,
         rOccOn: S4.rOccOn,
+        rOccRes: S4.rOccRes,
         rAmb: { value: new T2.Vector3(0.2, 0.22, 0.25) },
         rSun: { value: new T2.Vector3() },
         rSunDir: { value: new T2.Vector3(0, 1, 0) },
@@ -7081,6 +7087,7 @@ uniform float shPuddles;
 uniform sampler2D rOcc;
 uniform vec4 rOccInfo;
 uniform float rOccOn;
+uniform float rOccRes;
 varying vec3 vShWorldPos;
 varying vec3 vShWorldN;
 float shHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -7113,19 +7120,28 @@ float shWetAmt;
 float shPuddle;
 float shShel;
 // Under cover? The rain engine's occlusion map holds the highest surface around the camera; a floor below it is
-// sheltered. Four taps soften the edge so the dry patch under an awning fades out where rain blows in.
+// sheltered. The map's texels are 16 cm squares, and asking it straight drew the dry patch under every sign and awning
+// as a staircase of them. So the answer (above or not) is blended over 4x4 texels with a cubic spline, which has no
+// corners left in it, and the place asked about wanders a little, as rain blowing in under an edge does.
+float shCover(vec2 cell, float y) {
+  if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= rOccRes || cell.y >= rOccRes) return 0.0;
+  float h = texture2D(rOcc, (cell + 0.5) / rOccRes).r;
+  return h > -900.0 ? step(y + 0.3, h + rOccInfo.w) : 0.0;
+}
 float shShelter(vec3 wp) {
   if (rOccOn < 0.5) return 0.0;
+  vec2 xz = wp.xz + (vec2(shNoise(wp.xz * 1.9), shNoise(wp.xz * 1.9 + 19.7)) - 0.5) * 0.5;
+  vec2 q = (vec2(xz.x - rOccInfo.x, -(xz.y - rOccInfo.y)) / rOccInfo.z + 0.5) * rOccRes - 0.5;
+  if (q.x < -2.0 || q.y < -2.0 || q.x > rOccRes + 1.0 || q.y > rOccRes + 1.0) return 0.0;
+  vec2 b = floor(q), f = q - b, g = 1.0 - f, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
   float s = 0.0;
-  for (int k = 0; k < 4; k++) {
-    vec2 o = vec2(k == 0 ? 0.35 : k == 1 ? -0.35 : 0.0, k == 2 ? 0.35 : k == 3 ? -0.35 : 0.0);
-    vec2 xz = wp.xz + o;
-    vec2 uv = vec2(xz.x - rOccInfo.x, -(xz.y - rOccInfo.y)) / rOccInfo.z + 0.5;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
-    float h = texture2D(rOcc, uv).r;
-    if (h > -900.0) s += step(wp.y + 0.3, h + rOccInfo.w);
+  for (int j = 0; j < 4; j++) {
+    float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y, y = b.y + float(j) - 1.0;
+    s += wy * (w0.x * shCover(vec2(b.x - 1.0, y), wp.y) + w1.x * shCover(vec2(b.x, y), wp.y)
+             + w2.x * shCover(vec2(b.x + 1.0, y), wp.y) + w3.x * shCover(vec2(b.x + 2.0, y), wp.y));
   }
-  return s * 0.25;
+  return s;
 }
 void shSurface(vec3 wp, vec3 wn) {
   float up = clamp(wn.y, 0.0, 1.0);
@@ -7156,7 +7172,8 @@ void shSurface(vec3 wp, vec3 wn) {
         // the rain engine's occlusion height map (a 1x1 "nothing overhead" until the first pass)
         rOcc: { value: _Surfaces._emptyOcc(T2) },
         rOccInfo: { value: new T2.Vector4(0, 0, 1, 0) },
-        rOccOn: { value: 0 }
+        rOccOn: { value: 0 },
+        rOccRes: { value: 1 }
       };
       this.adopted = /* @__PURE__ */ new WeakSet();
       this.count = 0;
@@ -7218,17 +7235,35 @@ void shSurface(vec3 wp, vec3 wn) {
         }
         if (kind !== "lambert") {
           fs = fs.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  // water lies level: it fills the grain of wet ground (its normal map) and covers it in a puddle. Left in, every grain of
+  // the asphalt caught the sun or a lamp on its own, as a scatter of lone white pixels.
+  float shLost = 0.0;
+  if (shWetAmt > 0.01 && vShWorldN.y > 0.5) {
+    float film = max(shWetAmt * 0.8, shPuddle) * smoothstep(0.5, 0.9, vShWorldN.y);
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(vShWorldN, 0.0)).xyz), film));
+  }
   if (shRain > 0.01 && (shPuddle > 0.01 || shWetAmt > 0.5)) {
     vec2 rg = shRipples(vShWorldPos.xz, shTime) * shRain * mix(0.03, 0.15, shPuddle);
     vec3 nw = normalize(vec3(-rg.x, 1.0, -rg.y));
+    // a ring is about 3 cm across its crest: once a pixel covers more than that, rings are only noise, so they fade out
+    vec2 px = max(abs(dFdx(vShWorldPos.xz)), abs(dFdy(vShWorldPos.xz)));
     float k = max(shPuddle, (shWetAmt - 0.5) * 0.4) * smoothstep(0.9, 0.98, vShWorldN.y) * (1.0 - shShel);
+    float far = smoothstep(0.006, 0.030, max(px.x, px.y)), slope = shRain * mix(0.03, 0.15, shPuddle) * k;
+    shLost = slope * slope * far; k *= 1.0 - far;       // what the rings no longer bend, they still blur
     normal = normalize(mix(normal, normalize((viewMatrix * vec4(nw, 0.0)).xyz), k));
-  }`);
+  }` + (kind === "std" ? `
+  // wet ground is glossy, and the grain of its normal map turned every glint into a lone bright pixel: where the normal
+  // turns within a pixel, the gloss widens to cover the turn instead (Tokuyoshi and Kaplanyan 2019)
+  if (shWetAmt > 0.01) {
+    vec3 ndx = dFdx(normal), ndy = dFdy(normal);
+    float turn = min(dot(ndx, ndx) + dot(ndy, ndy), 0.18) + shLost;
+    roughnessFactor = sqrt(sqrt(pow(roughnessFactor, 4.0) + turn * shWetAmt));
+  }` : ""));
         }
         shader.fragmentShader = fs;
       };
       mat.customProgramCacheKey = function() {
-        return (prevKey ? prevKey.call(this) : "") + "|shigoto-wet2";
+        return (prevKey ? prevKey.call(this) : "") + "|shigoto-wet3";
       };
       mat.needsUpdate = true;
       return true;

@@ -67,6 +67,7 @@ export class RainOcclusion {
     this.mat.toneMapped = false;
     this.supported = true;
     this.U.rOcc.value = this.target.texture;
+    if (this.U.rOccRes) this.U.rOccRes.value = this.res;
   }
 
   // Objects that must not count as cover: anything see-through, drawn without depth, sky-sized, skinned people
