@@ -179,7 +179,7 @@ void main() {
   vec4 s = texture2D(tShore, huv);
 
   // the slope of the water here: every wave a pixel can still hold, and how rough the ones it cannot make it
-  vec2 px = max(abs(dFdx(vRest)), abs(dFdy(vRest))); float fp = max(px.x, px.y);
+  vec2 px = max(abs(dFdx(vRest)), abs(dFdy(vRest))); float fp = clamp(max(px.x, px.y), 0.0, 300.0);
   vec2 sl = vec2(0.0); vec2 bent = seaBend(vRest); float up = 1.0, lost = 0.0, fold = 0.0;
   for (int i = 0; i < SEA_N; i++) {
     vec4 W = uSeaW[i]; float a = uSeaA[i].x * vAmp, ka = a * W.z, keep = 1.0 - smoothstep(0.12, 0.45, fp / uSeaA[i].z);
@@ -238,7 +238,7 @@ void main() {
   cover += (uWind - 0.3) * 0.34 * smoothstep(0.52, 0.8, texture2D(tFoam, vec2(dot(p, uSeaW[0].xy), dot(p, vec2(-uSeaW[0].y, uSeaW[0].x)) * 3.2) / 260.0 + wTime * 0.002).b) * step(0.3, uWind) * vAmp;   // old foam in windrows
   cover += b.z * 1.7;                                                                     // broken water behind a breaker
   cover += (1.0 - smoothstep(0.01, 0.16, depth)) * (0.35 + 0.45 * gust) * smoothstep(-40.0, -8.0, s.x + 12.0);   // the lip of each wave on the sand
-  cover = clamp(cover, 0.0, 1.0);
+  cover = clamp(cover, 0.0, 1.0) * (1.0 - smoothstep(30.0, 90.0, fp)) * (1.0 - smoothstep(2500.0, 5000.0, dist));
   float foam = 0.0, froth = 1.0;
   if (cover > 0.004) {
     vec2 drift = sl * 0.5;

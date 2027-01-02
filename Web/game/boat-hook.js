@@ -716,7 +716,7 @@
       o.phys = new SHIGOTO.Boat(o.kind);
       o.phys.reset({ x: o.pos.x, z: o.pos.z, yaw: o.yaw, y: o.pos.y });
     }
-    o.state = "ride"; ride.boat = o; ride.crank = o.stolen ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
+    o.state = "ride"; o.obj.visible = true; ride.boat = o; ride.crank = o.stolen ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
     ride.look0 = { yaw: yaw, pitch: pitch }; ride.lookIdle = 0; ride.lastYaw = yaw; ride.lastPitch = pitch;
     if (!o.stolen) {
       o.stolen = true;
