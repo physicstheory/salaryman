@@ -269,7 +269,7 @@
     const city = world.cities[0], P3 = l => l.map(p => { const q = wp(ap, p[0], p[1]); return [q[0], ap.y + 0.1, q[1]]; }); city.roads = city.roads.filter(r => !r.airportCity);
     const road = (pts, hw, name, loop) => { const l = P3(pts); city.roads.push({ pts: loop ? l.concat([l[0].slice()]) : l, halfWidth: hw, elevated: false, loop: false, name, airportCity: true }); return l; };
     LIVING.addLoop(road(ringPts, RING.hw, "Airport Loop", true), 11, [1.6, -2.0, -5.6], "apt-loop", 1 / 46); LIVING.addRoad(road(avenue, 10, "Airport Avenue"), 13, [2.6, 7.2], "apt-avenue"); LIVING.addRoad(road(east, 4.6, "Airport East Road"), 11, [2.2], "apt-east"); PARKS.forEach(q => LIVING.addRoad(road(line(q.x, 404, q.x, 548), 4, "P" + q.n), 5, [1.9], "apt-park" + q.n));
-    buildAirportHighway(ap, G);
+    if (typeof buildAirportHighway === "function") buildAirportHighway(ap, G);      // (game/highways.js lays the road itself where it is there)
     // where the car parks' decks go (buildCarparks puts them up)
     city.carparks = (city.carparks || []).filter(c => !c.airportCity).concat(M.sites(ap).map(q => { const c = wp(ap, q.lx, q.lz); return { c: [c[0], c[1]], size: q.size, max: q.max, levels: q.levels, park: q.park, yaw: ap.yaw, groundY: ap.y, city: "Tōkonto Airport", airportCity: true }; }));
     // trees, in the world rather than in the airport's frame: the foliage engine turns the near ones into models
