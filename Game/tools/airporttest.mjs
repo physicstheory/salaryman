@@ -83,8 +83,8 @@ const fly = async (ap, lx, ly, lz, look, name, pitchA) => {
 await fly(0, -1700, 260, -900, [0, 0, 150], "tko_aerial", -0.28);
 await fly(0, -1650, 40, 20, [800, 0, 0], "tko_runway_end", -0.02);
 await fly(0, 40, 30, 80, [0, 14, 290], "tko_terminal_from_apron", 0.0);
-await fly(0, 160, 8, 250, [-40, 8, 290], "tko_gates_closeup", 0.05);
-await fly(0, -300, 60, 480, [-300, 20, 200], "tko_tower_hangars", -0.1);
+await fly(0, 160, 8, 190, [-40, 8, 240], "tko_gates_closeup", 0.05);
+await fly(0, -420, 60, 560, [-280, 50, 284], "tko_tower_hangars", -0.1);
 // a flight
 await ev(() => { const f = world.airports[0].flight; f.state = "landing"; f.s = 0; f.x = undefined; f.mesh.visible = true; });
 for (let k = 0; k < 80; k++) await ev(() => updateAirports(1));
