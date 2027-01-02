@@ -654,7 +654,7 @@
     posesWas(make);
     make("browse", { UpperArmR: [0.62, 0, 0.16], ForearmR: [0, 0, 1.5], UpperArmL: [0.55, 0, -0.14], ForearmL: [0, 0, -1.35], Neck: [-0.22, 0, 0], Spine: [-0.04, 0, 0] });
     make("reach", { UpperArmR: [1.3, 0, 0.1], ForearmR: [0, 0, 0.35], UpperArmL: [0.05, 0, -0.12], ForearmL: [0, 0, -0.3], Spine: [-0.06, 0, 0] });
-    make("dine", { ThighR: [1.52, 0, 0.06], ThighL: [1.52, 0, -0.06], ShinR: [-1.5, 0, 0], ShinL: [-1.5, 0, 0], Spine: [-0.05, 0, 0], Neck: [-0.16, 0, 0], UpperArmR: [0.7, 0, 0.2], ForearmR: [0, 0, 1.75], UpperArmL: [0.5, 0, -0.2], ForearmL: [0, 0, -1.2] });
+    make("dine", { ThighR: [1.52, 0, 0.06], ThighL: [1.52, 0, -0.06], ShinR: [-1.5, 0, 0], ShinL: [-1.5, 0, 0], Spine: [-0.05, 0, 0], Neck: [-0.16, 0, 0], UpperArmR: [0.7, 0, 0.2], ForearmR: [0, 0, 1.75], UpperArmL: [0.5, 0, -0.2], ForearmL: [0, 0, -1.2] }, 0.44);
   };
   const has = (f, n) => f.acts[n] ? n : n === "dine" ? "sit" : "idle";
   function grid(R) {                                      // walkable cells

@@ -8,3 +8,6 @@ Copyright (c) 2020 Microsoft.
 
 Modifications (Salary Man): head grafts and skin-tone matching (Game/tools/build-people.py), texture resizing, and added roughness,
 ambient-occlusion and skin-mask maps derived from the original specular and normal maps (Tools/characters/build_real_people.py).
+
+The way people walk, run, stand, talk and sit (motion.bin, motion.json) is the motion capture of the same library (Assets/Animations, MIT),
+trimmed, resampled and packed by Tools/characters/build_motion.cjs.

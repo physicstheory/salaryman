@@ -35,13 +35,11 @@ Every car on the island exists for good (`Web/game/living-traffic.js`, window.LI
 
 The waves are one set of numbers, worked out in `Engine/src/vehicles/Sea.js` (`TRAINS` = swell and wind waves, `SEA_STATES` = what each weather does, breakers that follow the shore) and used twice: `Web/game/ocean.js` (window.SEA, off `?sea=0`) draws them, `Web/game/boat-hook.js` floats boats on them. The JavaScript sums and `SEA_GLSL` sit side by side and must stay word for word the same. Anything that floats asks `SEA.sea.sample(x, z, out)`; quieter water round a pier or harbour is `SEA.shelter(x, z, radius, 0.3)`; foam on the water uses `SEA.foamMaterial()`. Console: `SEA.force("storm")`, `SEA.force(null)`. Test, in seconds: `node Game/tools/sea-test.mjs [picture folder] [views]`.
 
-<<<<<<< HEAD
+The shoreline is `Web/game/shore.js` (window.SHORE, off `?shore=0`): natural beaches are rounded off between the nineteen-metre height samples, drawn six times finer, and `world.sampleHeight` returns that surface. `SHORE.lift`/`horns` and `SHORE.GLSL` are the same sum and must stay so. The sand's look (wet, damp, tide lines, ripples, pebbles, each coast's tone) is in `TERRAIN_GLSL` in konto.html. Same test.
+
 ## A law-abiding Seiko, and his conscience
 
 Duncan, 2027-01-02: Seiko is a law-abiding citizen; no buying weapons, he can't steal a car, and the story shows his mind and moral decisions degrading through white-collar work. `Web/game/lawful.js` (window.LAWFUL, loaded first, off `?lawful=0`) holds the first part: ask `LAWFUL.on` before adding anything criminal, send anything locked through `LAWFUL.tryCar` or `lockedDoorSound("car"|"bike"|"boat"|"plane")`, and give a drive mission its car with `LAWFUL.poolCar()`. Guns, robberies, boat theft and the yakuza path (`yakuza.js`) are switched off by it, not deleted, and saves keep them. `Web/game/conscience.js` (window.conscience, off `?conscience=0`) holds the second: wear 0 to 100 in `story.career.mind`, five stages, how choices are worded (`sway`), after-work temptations (`ASKS`) and dreams. Endings are still decided by honor. Test: `node Game/tools/lawful-test.mjs`. Probes that need guns open the game with `?lawful=0`.
-=======
-The shoreline is `Web/game/shore.js` (window.SHORE, off `?shore=0`): natural beaches are rounded off between the nineteen-metre height samples, drawn six times finer, and `world.sampleHeight` returns that surface. `SHORE.lift`/`horns` and `SHORE.GLSL` are the same sum and must stay so. The sand's look (wet, damp, tide lines, ripples, pebbles, each coast's tone) is in `TERRAIN_GLSL` in konto.html. Same test.
->>>>>>> 43f8b4143f6ca6d50023fa395261ac954caecd9a
 
 ## Talking, eating, street food
 
@@ -62,6 +60,10 @@ The shoreline is `Web/game/shore.js` (window.SHORE, off `?shore=0`): natural bea
 ## How people look (faces, clothes, weather)
 
 `Web/game/npc-look.js` (window.NPC_LOOK, off `?npclook=0`) gives every passer-by their own face, skin, hair, dyed clothes, coat, hat, bag and umbrella, worked out from their seed, the place (`STYLES`: office wards, shopping streets, docks, farms, Seoul, the islands...) and the day's temperature and rain. Any figure from `pplFigure(e, height, o)` goes through it: pass `{ look: false }` for story people, `{ clothes: false }` for uniforms, `{ keep: true }` to keep the given body, `{ seated: true }` in vehicles. Garment masks for the cast are built by `python3 Tools/characters/build_look_masks.py` (rerun after changing a body in `Web/people/real`). Viewer: `Web/engine/street-cast.html?style=coast&temp=8&rain=0.6`. Test: `node Game/tools/npc-look-test.mjs`.
+
+## How people move and are built (walks, poses, bodies)
+
+`Web/game/motion.js` (window.MOTION, off `?motion=0`) moves everybody, Seiko too, on motion capture made for their own skeletons: `Web/people/real/motion.bin` + `motion.json`, built by `Tools/characters/build_motion.cjs` from the clips named in `motion_clips.json` (Microsoft Rocketbox, MIT; `--all` packs every clip you have checked out, to choose from). Each person has their own walk, stance and gestures by seed; steps are timed to the ground really covered, so move a figure's `holder` and call its `mixer.update(dt)`, and do not set walking speeds by hand. A pose added in code (`storyPeoplePoses`, `storySeikoClips`) is laid over a breathing body by itself. Seiko blends five gaits by `player.speed`. `Web/game/body.js` (window.BODY, off `?body=0`) gives each figure its own stature, legs, shoulders, arms and head by moving joints, and Seiko his slim build (`BODY.SEIKO`); the flesh is `FLESH` in npc-look.js. Viewer: `Web/engine/motion.html?bodies=man_01,woman_03&seiko`. Test, half a minute: `node Game/tools/motion-test.mjs [picture.png]`.
 
 ## Web builds and prototype mode
 

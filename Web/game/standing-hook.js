@@ -116,7 +116,7 @@
     make("nod", { Spine: [-0.18, 0, 0], Neck: [-0.38, 0, 0] });
     make("square", { Spine: [0.08, 0, 0], Chest: [0.06, 0, 0], Neck: [0.1, 0, 0], UpperArmR: [0, 0, 0.14], ForearmR: [0, 0, 0.3], UpperArmL: [0, 0, -0.14], ForearmL: [0, 0, -0.3] });
     make("plead", { UpperArmR: [0.9, 0, 0.35], ForearmR: [0, 0, 1.1], UpperArmL: [0.9, 0, -0.35], ForearmL: [0, 0, -1.1], Spine: [-0.12, 0, 0], Neck: [-0.05, 0, 0] });
-    make("crouch", { Spine: [-0.6, 0, 0], Chest: [-0.2, 0, 0], ThighR: [1.3, 0, 0], ThighL: [1.3, 0, 0], ShinR: [-1.55, 0, 0], ShinL: [-1.55, 0, 0], UpperArmR: [0.4, 0, 0.3], UpperArmL: [0.4, 0, -0.3] });
+    make("crouch", { Spine: [-0.6, 0, 0], Chest: [-0.2, 0, 0], ThighR: [1.3, 0, 0], ThighL: [1.3, 0, 0], ShinR: [-1.55, 0, 0], ShinL: [-1.55, 0, 0], UpperArmR: [0.4, 0, 0.3], UpperArmL: [0.4, 0, -0.3] }, 0.42);
   };
 
   // ---- the people -------------------------------------------------------------------------------------------------------------------------------
