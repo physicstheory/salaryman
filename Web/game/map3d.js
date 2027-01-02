@@ -389,7 +389,9 @@
   const moving = [];                                       // your own things, which move: home's garage, your cars
   function yours() {
     moving.length = 0; if (garage.built) moving.push({ i: "g", x: garage.centre[0], z: garage.centre[1], name: "Your parking space", icon: "garage", cat: "yours", prio: 70, upto: 4200, sort: "Parking", text: "A bay of your own. Rarer than promotion." });
-    (garage.cars || []).forEach((r, i) => { if (!(drive.car && drive.car.rec === r)) moving.push({ i: "c" + i, x: r.pos.x, z: r.pos.z, name: r.name || "Your car", icon: "car", cat: "yours", prio: 72, upto: 7000, sort: "Your car", text: "Parked where you left it, if you are lucky." }); }); return moving;
+    (garage.cars || []).forEach((r, i) => { if (!(drive.car && drive.car.rec === r)) moving.push({ i: "c" + i, x: r.pos.x, z: r.pos.z, name: r.name || "Your car", icon: "car", cat: "yours", prio: 72, upto: 7000, sort: "Your car", text: "Parked where you left it, if you are lucky." }); });
+    if (window.TEMPLES && TEMPLES.pins) TEMPLES.pins().forEach(t => moving.push(t));          // the temples in the countryside you have come across
+    return moving;
   }
   K.search = () => (K.feats || []).concat(yours()).map(f => ({ x: f.x, z: f.z, name: secret(f) ? "Undiscovered" : f.name, kind: f.sort + (f.small || f.shop ? " · " + wardOf(f.x, f.z) : ""), tags: secret(f) ? "" : f.icon + " " + (f.sells || ""), feat: f }));
   const secret = f => !!(f.land && window.country && !(country.found && country.found[f.land]) && !K.seen[f.id]);
