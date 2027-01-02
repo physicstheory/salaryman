@@ -1335,6 +1335,8 @@
 <script src="game/highways.js"></script>
 <!-- the trees: wood that forks and leaves that are geometry (game/foliage.js) -->
 <script src="game/foliage.js"></script>
+<!-- the land outside the towns: photoscanned ground, mountains, meadows, dirt tracks (game/countryside.js) -->
+<script src="game/countryside.js"></script>
 <script>window.SHOP_LIFE_ON = !/[?&]shoplife=0\b/.test(location.search);          // built shopfronts (game/shop-life.js)</script>
 <script>
 /* The post-processing library of three.js r128 (EffectComposer, UnrealBloomPass, SMAAPass and the shaders they use), inlined so the desktop
@@ -2978,6 +2980,21 @@ function smax(a, b, k) {
   return lerp(b, a, h) + k * h * (1 - h);
 }
 function smin(a, b, k) { return -smax(-a, -b, k); }
+// The nearest seed to every cell of a w by d map, by the straight line: each cell asks its neighbours which seed is theirs, down the map and back
+// up it. `from` holds each cell's seed (its own index at a seed, -1 elsewhere) and `dist` the distance in cells (0 at a seed, huge elsewhere).
+function nearestCells(from, dist, w, d) {
+  const ask = (k, x, z, j) => { const f = from[j]; if (f < 0) return; const e = Math.hypot(f % w - x, ((f / w) | 0) - z); if (e < dist[k]) { dist[k] = e; from[k] = f; } };
+  for (let pass = 0; pass < 2; pass++) {
+    for (let z = 0; z < d; z++) {
+      for (let x = 0; x < w; x++) { const k = z * w + x; if (x) ask(k, x, z, k - 1); if (z) { ask(k, x, z, k - w); if (x) ask(k, x, z, k - w - 1); if (x < w - 1) ask(k, x, z, k - w + 1); } }
+      for (let x = w - 2; x >= 0; x--) ask(z * w + x, x, z, z * w + x + 1);
+    }
+    for (let z = d - 1; z >= 0; z--) {
+      for (let x = w - 1; x >= 0; x--) { const k = z * w + x; if (x < w - 1) ask(k, x, z, k + 1); if (z < d - 1) { ask(k, x, z, k + w); if (x) ask(k, x, z, k + w - 1); if (x < w - 1) ask(k, x, z, k + w + 1); } }
+      for (let x = 1; x < w; x++) ask(z * w + x, x, z, z * w + x - 1);
+    }
+  }
+}
 function distToSeg(px, py, ax, ay, bx, by) {
   const abx = bx - ax, aby = by - ay;
   const len = abx * abx + aby * aby;
@@ -3997,12 +4014,14 @@ function makeWorld(seed, report) {
   }
   report("laying the coastal expressway", 0.985);
   planHighway(world);
+  if (window.LAND && LAND.on) { try { LAND.settle(world); } catch (e) { console.warn("[Konto] land: cuttings left as they were:", e); } }     // the railway's and the expressway's cuttings, before a country road is laid along the top of one
   report("joining the towns to the expressway", 0.988);
   planLinks(world);
   planSki(world);
   planAirports(world);
   planCountry(world);
   HIGHWAYS.planAirport(world);        // the road out to it, and the interchange with the coastal expressway: settled before a building is placed
+  if (window.LAND) { try { LAND.plan(world); } catch (e) { console.warn("[Konto] land: no tracks:", e); } }     // dirt tracks and hidden temples, round everything above
   planDestinations(world);
   if (window.SHORE) SHORE.plan(world, roadCorridors(world));      // last: it rounds off the beaches nothing was built on
   return world;
@@ -4358,7 +4377,7 @@ function planCountry(world) {
   ((world.ski && world.ski.resorts) || []).forEach(r => { const x = r.base[0] + r.dir[0] * 40, z = r.base[1] + r.dir[1] * 40; r.road = spur(x, z, r.baseY, r.name + " Ski Road", "ski", 5200); });
   sites.forEach(s => { const x = s.x + Math.sin(s.yaw) * 22, z = s.z + Math.cos(s.yaw) * 22; s.road = !!spur(x, z, s.h, s.name + " Road", "onsen", 4200); });
   const REACH = { lighthouse: 4200, windfarm: 4800, mast: 4200, rest: 900, farm: 2600, lookout: 2200, camp: 1600, shrine: 2600 };
-  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" || m.kind === "camp" ? 20 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
+  marks.forEach(m => { const off = m.kind === "farm" ? 62 : m.kind === "rest" ? 30 : m.kind === "windfarm" ? 20 : m.kind === "camp" ? 25 : 16, a = m.kind === "lighthouse" || m.kind === "lookout" ? m.yaw + Math.PI : m.yaw; m.gate = [m.x + Math.sin(a) * off, m.z + Math.cos(a) * off]; m.road = !!spur(m.gate[0], m.gate[1], m.y, m.name.replace(/ (Lighthouse|Summit Shrine|Lookout|Campground)$/, "") + " Road", m.kind, REACH[m.kind]); });
   console.log("[Konto] the country: " + sites.length + " hot springs, " + marks.length + " landmarks, " + roads + " country roads to them (" + km.toFixed(1) + " km)");
 }
 
@@ -6287,36 +6306,37 @@ function planCity(world, F, seed, report, progressBase) {
       }
     }
     // The city's shoulder. A city is graded flat plot by plot, and where it is built against a hill the hill used to stand on right at the
-    // last plot's kerb: a sawtooth ridge of nineteen-metre cells, fifty metres over the streets, cut off sheer where the city began. So
-    // before anything is graded, the ground round every city is held to a gentle rise away from its nearest plot - twelve in a hundred -
-    // and let go of over the next few hundred metres, so the hills beyond are still the hills. Ground already set by something else (an
-    // airport, a resort's platform) is left alone.
+    // last plot's kerb: a sawtooth ridge of nineteen-metre cells, cut off sheer where the city began. Then it was held down for 700 m and let
+    // go all at once, which put a dead straight wall six hundred metres high behind Tokonto. Mountains do neither. So, before anything is
+    // graded, the ground round every city may rise only so fast away from its nearest plot: twelve in a hundred to begin with, steeper and
+    // steeper after that, as a range does out of its own outwash. How far counts as far wanders by a third either way, so spurs come down
+    // towards the streets and valleys run back between them. Ground already set by something else (an airport, a resort) is left alone.
     (function shoulder() {
-      const N = GRID_X * GRID_Z, src = new Float32Array(N).fill(NaN), dist = new Uint16Array(N).fill(65535), q = [];
-      L.plots.forEach(p => {
+      const FAR = Math.ceil(2300 / CELL); let bx0 = GRID_X, bx1 = 0, bz0 = GRID_Z, bz1 = 0;
+      const boxes = L.plots.map(p => {
         const rad = p.yaw * Math.PI / 180, ex = Math.abs(Math.cos(rad) * p.size[0] * 0.5) + Math.abs(Math.sin(rad) * p.size[1] * 0.5), ez = Math.abs(Math.sin(rad) * p.size[0] * 0.5) + Math.abs(Math.cos(rad) * p.size[1] * 0.5);
-        const x0 = Math.max(0, Math.floor((p.centre[0] - ex) / CELL)), x1 = Math.min(GRID_X - 1, Math.ceil((p.centre[0] + ex) / CELL));
-        const z0 = Math.max(0, Math.floor((p.centre[1] - ez) / CELL)), z1 = Math.min(GRID_Z - 1, Math.ceil((p.centre[1] + ez) / CELL));
-        for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const k = z * GRID_X + x; if (dist[k] === 0) continue; dist[k] = 0; src[k] = H[world.idx(x, z)]; q.push(k); }
+        const r = [Math.max(0, Math.floor((p.centre[0] - ex) / CELL)), Math.min(GRID_X - 1, Math.ceil((p.centre[0] + ex) / CELL)), Math.max(0, Math.floor((p.centre[1] - ez) / CELL)), Math.min(GRID_Z - 1, Math.ceil((p.centre[1] + ez) / CELL))];
+        bx0 = Math.min(bx0, r[0]); bx1 = Math.max(bx1, r[1]); bz0 = Math.min(bz0, r[2]); bz1 = Math.max(bz1, r[3]); return r;
       });
-      const FAR = Math.ceil(700 / CELL);
-      for (let h = 0; h < q.length; h++) {
-        const k = q[h], d = dist[k]; if (d >= FAR) continue;
-        const x = k % GRID_X, z = (k / GRID_X) | 0;
-        if (x > 0 && dist[k - 1] > d + 1) { dist[k - 1] = d + 1; src[k - 1] = src[k]; q.push(k - 1); }
-        if (x < GRID_X - 1 && dist[k + 1] > d + 1) { dist[k + 1] = d + 1; src[k + 1] = src[k]; q.push(k + 1); }
-        if (z > 0 && dist[k - GRID_X] > d + 1) { dist[k - GRID_X] = d + 1; src[k - GRID_X] = src[k]; q.push(k - GRID_X); }
-        if (z < GRID_Z - 1 && dist[k + GRID_X] > d + 1) { dist[k + GRID_X] = d + 1; src[k + GRID_X] = src[k]; q.push(k + GRID_X); }
-      }
+      if (!boxes.length) return;
+      bx0 = Math.max(0, bx0 - FAR); bx1 = Math.min(GRID_X - 1, bx1 + FAR); bz0 = Math.max(0, bz0 - FAR); bz1 = Math.min(GRID_Z - 1, bz1 + FAR);
+      const w = bx1 - bx0 + 1, d = bz1 - bz0 + 1, from = new Int32Array(w * d).fill(-1), dd = new Float32Array(w * d).fill(1e9);
+      boxes.forEach(r => { for (let z = r[2]; z <= r[3]; z++) for (let x = r[0]; x <= r[1]; x++) { const k = (z - bz0) * w + x - bx0; from[k] = k; dd[k] = 0; } });
+      nearestCells(from, dd, w, d);
+      // the height each cell measures from, smoothed: two plots a terrace apart would otherwise run a step all the way up the hill
+      let foot = new Float32Array(w * d), next = new Float32Array(w * d); for (let k = 0; k < w * d; k++) { const f = from[k]; foot[k] = H[world.idx(f % w + bx0, ((f / w) | 0) + bz0)]; }
+      const blur = (n, step, count) => { const R = 7; for (let a = 0; a < n; a++) { let sum = 0; const o = count ? a * w : a; for (let i = -R; i <= R; i++) sum += foot[o + Math.min(Math.max(i, 0), (count ? w : d) - 1) * step]; const m = count ? w : d; for (let i = 0; i < m; i++) { next[o + i * step] = sum / (R * 2 + 1); sum += foot[o + Math.min(i + R + 1, m - 1) * step] - foot[o + Math.max(i - R, 0) * step]; } } const t = foot; foot = next; next = t; };
+      const raw = foot.slice(); for (let it = 0; it < 2; it++) { blur(d, 1, true); blur(w, w, false); }
       let eased = 0;
-      for (let k = 0; k < N; k++) {
-        const d = dist[k]; if (d === 0 || d === 65535) continue;
-        const x = k % GRID_X, z = (k / GRID_X) | 0, i = world.idx(x, z);
-        if (U[i] > 0) continue;
-        const m = d * CELL * 0.75, cap = src[k] + Math.max(2, m * 0.12);         // a four-way walk is longer than the straight line
-        if (H[i] <= cap) continue;
-        const keep = Math.min(1, Math.max(0, (m - 300) / 400)), t = keep * keep * (3 - 2 * keep);
-        H[i] = cap + (H[i] - cap) * t; eased++;
+      for (let z = 0; z < d; z++) for (let x = 0; x < w; x++) {
+        const k = z * w + x, e = dd[k]; if (e === 0 || e > FAR) continue;
+        const i = world.idx(x + bx0, z + bz0); if (U[i] > 0 || H[i] < 6) continue;
+        const px = (x + bx0) * CELL, pz = (z + bz0) * CELL, wq = fbm(px / 700, pz / 700, world.seed + 4401, 2) * 260, far = sstep(200, 900, e * CELL);
+        const m = e * CELL * (1 + ((ridged((px + wq) / 820, (pz - wq) / 820, world.seed + 4431, 4, 1.15) - 0.5) * 0.85 + (ridged(px / 260, pz / 260, world.seed + 4433, 3, 1.2) - 0.5) * 0.22) * far);
+        const rise = m * 0.12 + Math.pow(Math.max(0, m - 260) / 1000, 1.5) * 560;
+        const cap = lerp(raw[k], foot[k], sstep(40, 220, e * CELL)) + Math.max(2, rise);
+        const t = smin(H[i], cap, 4 + 60 * far); if (t >= H[i] - 0.01) continue;
+        H[i] = lerp(t, H[i], sstep(1900, 2300, e * CELL)); eased++;
       }
       L.shoulderEased = eased;
     })();
@@ -7629,6 +7649,7 @@ vec3 terrainGround(vec3 tint) {
   return col;
 }`;
 function terrainMaterial() {
+  if (window.LAND && LAND.usable()) return LAND.terrainMaterial();          // game/countryside.js; what follows is the older ground (low-end browsers, ?land=0)
   const T = terrainTextures(), grain = groundGrain();
   const m = gfx.high ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, metalness: 0 }) : new THREE.MeshLambertMaterial({ vertexColors: true });
   m.onBeforeCompile = shader => {
@@ -12049,6 +12070,7 @@ function eachTreeCard(fn) {
   veg.trees.forEach(g => { if (g && g.visible) for (let i = 0; i < g.children.length; i++) fn(g.children[i]); });
 }
 function foliageTick(dt) {
+  if (window.LAND) LAND.tick(dt);
   if (window.FOLIAGE && scene && camera) FOLIAGE.update(dt, scene, camera, eachTreeCard);
 }
 function impostorLightTick() {
@@ -13643,6 +13665,7 @@ function vegBuild(root) {
     g.computeVertexNormals();
     veg.geo.grass = g;
   }
+  if (window.LAND) { try { LAND.build(world); } catch (e) { console.warn("[Konto] land:", e); } }
 }
 
 // what grows at a point: 0 nothing, 1 woodland, 2 open ground
@@ -46850,6 +46873,7 @@ radioLoadMusic();
 <script src="game/luxury-watch.js"></script>
 <script src="game/luxury.js"></script>
 <script src="game/country-hook.js"></script>
+<script src="game/temples.js"></script>
 <script src="game/soundscape.js"></script>
 <script src="game/barks.js"></script>
 <script src="game/voice-all.js"></script>
