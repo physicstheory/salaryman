@@ -51,7 +51,7 @@
     yield;
     for (const sp of spots) {
       if (out.length >= CAP) break; if (++n % 8 === 0) yield;
-      const i = sp[1], px = pedNet.x[i], pz = pedNet.z[i]; if (out.some(o => Math.hypot(o.x - px, o.z - pz) < 130)) continue;
+      const i = sp[1], px = pedNet.x[i], pz = pedNet.z[i]; if (out.some(o => Math.hypot(o.x - px, o.z - pz) < 90)) continue;
       const e = pedNet.adj[i][0][0], L = Math.hypot(pedNet.x[e] - px, pedNet.z[e] - pz) || 1, tx = (pedNet.x[e] - px) / L, tz = (pedNet.z[e] - pz) / L;
       for (const s of [-1, 1]) {
         const nx = -tz * s, nz = tx * s; let d = 1; while (d < 6 && !insideBuilding(px + nx * d, pz + nz * d, 0.05)) d += 0.2;
