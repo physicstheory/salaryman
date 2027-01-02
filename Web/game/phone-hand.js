@@ -222,6 +222,16 @@
   //   ear:  against his right ear, top of the phone by the ear, the bottom towards his mouth
   function holdFrame(kind, head, fwd, right) {
     const up = new THREE.Vector3(0, 1, 0);
+    if (kind === "eat") {
+      // something to eat or drink (eat.js): held in front of his chest, and brought up to his mouth as H.meal.bite goes 0..1. A drink tips.
+      const M = H.meal || {}, b = M.bite || 0, e = b * b * (3 - 2 * b), t = H.tune.eat, m = t.mouth, c = t.chest, mix = i => c[i] + (m[i] - c[i]) * e;
+      const P = head.clone().addScaledVector(right, mix(0)).addScaledVector(up, mix(1)).addScaledVector(fwd, mix(2) - Math.max(0, 0.024 - (M.radius || 0.024)) * e);
+      const tip = (M.drink ? 1.15 : 0.35) * e, back = fwd.clone().negate();
+      const pu = up.clone().multiplyScalar(Math.cos(tip)).addScaledVector(back, Math.sin(tip)).normalize();          // its top leans towards his face
+      P.addScaledVector(pu, -(M.reach || 0) * e);                                  // it is the top of the thing that meets his mouth
+      const pr = right.clone(), n = new THREE.Vector3().crossVectors(pr, pu).normalize();
+      return { P: P, n: n, up: pu, right: pr, fD: pr.clone().multiplyScalar(-0.9).addScaledVector(back, 0.25).addScaledVector(pu, 0.15).normalize(), grip: [t.grip[0], M.hold === undefined ? t.grip[1] : M.hold, t.grip[2] + (M.radius || 0.02)], pole: new THREE.Vector3(0, -1, 0).addScaledVector(right, 0.7).addScaledVector(fwd, -0.1) };
+    }
     if (kind === "ear") {
       const n = right.clone().negate();                                         // screen faces his cheek
       const pu = up.clone().multiplyScalar(0.72).addScaledVector(fwd, -0.70);    // from his mouth up to his ear
@@ -244,6 +254,8 @@
   //   grip: [wrist to the phone's middle along the fingers, ... along the phone, out of the palm] in metres
   H.tune = {
     face: { grip: [0.085, 0.020, 0.024], curl: [null, [8, 70, 45], [6, 74, 48], [8, 78, 50], [12, 80, 52]] },
+    // eat: where the food is from his head [right, up, forward] at the chest and at the mouth
+    eat: { grip: [0.085, 0.045, 0.012], chest: [0.07, -0.30, 0.29], mouth: [0.01, 0.0, 0.125], curl: [null, [22, 52, 34], [24, 54, 36], [28, 56, 38], [32, 58, 40]] },
     ear: { grip: [0.070, 0.0, 0.024], curl: [null, [6, 50, 30], [6, 54, 32], [8, 58, 34], [12, 62, 36]] }
   };
 
@@ -295,7 +307,8 @@
       for (let j = 1; j < 3; j++) if (th[j]) worldRot(th[j], new THREE.Quaternion().setFromAxisAngle(C2.a, THREE.MathUtils.degToRad(kind === "ear" ? 20 : 12) * w));
     }
     // reading it, his head drops a little; on a call it tips a touch towards the phone
-    if (kind === "face") { const look = F.P.clone().sub(head).normalize(); aim(B.head, fwd, look, 0.6 * w); }
+    if (kind === "eat") { const b = (H.meal && H.meal.bite) || 0; aim(B.head, fwd, fwd.clone().addScaledVector(new THREE.Vector3(0, 1, 0), H.meal && H.meal.drink ? 0.28 * b - 0.05 : 0.02 - 0.16 * b).normalize(), w); }
+    else if (kind === "face") { const look = F.P.clone().sub(head).normalize(); aim(B.head, fwd, look, 0.6 * w); }
     else aim(B.head, new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, 1, 0).addScaledVector(right, 0.12), w);
     B.main.forEach((o, i) => { B.wrote[i] = o.quaternion.clone(); });
     // where the phone actually is, from the hand as posed (so it never floats off his palm)
@@ -320,6 +333,7 @@
     if (!onFoot()) return "none";
     if (onCall()) return "ear";
     if (typeof phone === "object" && phone.open) return "face";
+    if (H.meal && H.meal.mesh) return "eat";
     return "none";
   }
   H.wanted = wanted;
@@ -342,12 +356,19 @@
     H.mode = H.w > 0.01 ? shown : "none";
     if (H.w < 0.01) {
       if (H.w > 0 && bones && bonesFor === player.obj) { relax(bones); bones.main.forEach((o, i) => o.quaternion.copy(bones.snap[i])); bones.wrote = []; }
-      H.w = 0; if (mesh) mesh.visible = false;
+      H.w = 0; if (mesh) mesh.visible = false; if (H.held) { if (H.held.parent) H.held.parent.remove(H.held); H.held = null; }
       if (lit) { const L = ensureLight(); if (L && !(interior && interior.active)) L.intensity = 0; lit = false; }
       return;
     }
     const e = H.w * H.w * (3 - 2 * H.w);                 // smoothstep: the arm accelerates up and settles
     const P = pose(e, shown, fresh); if (!P) return;
+    if (shown === "eat") {
+      if (mesh) mesh.visible = false;
+      const f = H.meal && H.meal.mesh; if (H.held && H.held !== f && H.held.parent) { H.held.parent.remove(H.held); H.held = null; }
+      if (f) { H.held = f; if (f.parent !== scene) scene.add(f); f.position.copy(P.at); f.quaternion.copy(P.q); f.visible = e > 0.35; }
+      return;
+    }
+    if (H.held) { if (H.held.parent) H.held.parent.remove(H.held); H.held = null; }
     const m = handset(); if (!m.parent) scene.add(m);
     m.position.copy(P.at); m.quaternion.copy(P.q);
     m.visible = e > 0.55;
