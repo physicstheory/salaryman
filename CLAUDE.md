@@ -39,6 +39,10 @@ Every car on the island exists for good (`Web/game/living-traffic.js`, window.LI
 
 `Web/game/station-city.js` (window.StationCity, off `?stationcity=0`) builds Tōkonto Central and every city station as a shopping mall with indoor platforms: `central()` and `city()` lay out rooms from `openShop`, `glazedShop`, `island`, `planter`, and `track`/`platformEdge` for trains. Mizuho keeps the small station in `station-mall.js`. Signs go on the station's own sheet (`P(...)`), shop names on the shops' (`shopSign`). Boarding indoors is `seamless.ride(dest)`. Test: `node Game/tools/station-test.cjs [picture folder] [pattern]` (needs `PLAYWRIGHT=<path>` if it is not installed), which checks that every shop, floor and platform door can be walked to.
 
+## How people look (faces, clothes, weather)
+
+`Web/game/npc-look.js` (window.NPC_LOOK, off `?npclook=0`) gives every passer-by their own face, skin, hair, dyed clothes, coat, hat, bag and umbrella, worked out from their seed, the place (`STYLES`: office wards, shopping streets, docks, farms, Seoul, the islands...) and the day's temperature and rain. Any figure from `pplFigure(e, height, o)` goes through it: pass `{ look: false }` for story people, `{ clothes: false }` for uniforms, `{ keep: true }` to keep the given body, `{ seated: true }` in vehicles. Garment masks for the cast are built by `python3 Tools/characters/build_look_masks.py` (rerun after changing a body in `Web/people/real`). Viewer: `Web/engine/street-cast.html?style=coast&temp=8&rain=0.6`. Test: `node Game/tools/npc-look-test.mjs`.
+
 ## Web builds and prototype mode
 
 Every build is also playable as a website (GitHub Pages, `.github/workflows/web.yml`): `/play/` is the polished latest-build, `/prototype/` is unpolished experiments. Put experiments behind `KONTO_PROTO.feature("name", fn)` / `KONTO_PROTO.on` (`Web/game/channel.js`) so they stay out of the polished build, push them to a `prototype/<name>` branch, or run `gh workflow run web.yml -f prototype_ref=<branch>`. Full notes: `docs/WEB_BUILDS.md`.
