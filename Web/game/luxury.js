@@ -93,7 +93,7 @@
   function context() {
     if (L.ctx) return L.ctx;
     try {
-      if (interior.active && interior.shop && interior.shop.brand === "sotifloor") return "office";
+      if (interior.active && interior.shop && /^(sotifloor|riseoffice)$/.test(interior.shop.brand)) return "office";
       if (story.step === "c:floor" || story.step === "c:desk") return "office";
     } catch (e) { /* no story */ }
     const m = mins();
@@ -282,7 +282,7 @@
   const G = { queue: [], check: 0, busy: 0, el: null };
   L.gift = function (id, from, text) { const it = byId[id]; if (!it) return false; G.queue.push({ from: from || "A gift", items: [id], text: text || "" }); return true; };
   L.rank = function (track, n) {
-    if (track === "yakuza") { st.yakuza = Math.max(0, n | 0); G.check = 0; }
+    if (track === "yakuza" && !(window.LAWFUL && LAWFUL.on)) { st.yakuza = Math.max(0, n | 0); G.check = 0; }
     return allow();
   };
   window.addEventListener("salaryman:rank", e => { const d = e.detail || {}; if (d.track === "yakuza") L.rank("yakuza", d.index != null ? d.index : d.rank); else G.check = 0; });
@@ -290,7 +290,8 @@
     const t = performance.now();
     if (t - G.check > 2000) {
       G.check = t;
-      try { const y = story.flags && story.flags.yakuzaRank; if (typeof y === "number" && y > st.yakuza) st.yakuza = y; } catch (e) { /* no story */ }
+      if (window.LAWFUL && LAWFUL.on) st.yakuza = 0;          // no gifts from the family (the rank itself stays in story.flags)
+      else try { const y = story.flags && story.flags.yakuzaRank; if (typeof y === "number" && y > st.yakuza) st.yakuza = y; } catch (e) { /* no story */ }
       const due = (track, upto) => { for (let i = 1; i <= upto; i++) { const g = D.gifts[track][i], key = track + i; if (g && !st.gifts[key]) { st.gifts[key] = 1; G.queue.push(g); } } };
       let started = false; try { started = title.started && player.placed; } catch (e) { /* not yet */ }
       if (started) { due("soti", Math.min(7, rankIndex())); due("yakuza", Math.min(4, st.yakuza)); }

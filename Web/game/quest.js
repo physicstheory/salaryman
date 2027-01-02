@@ -105,8 +105,11 @@
       if (!n) { then && then(ctx); return; }
       const lines = n.lines || [[n.who || head || "", n.say || ""]];
       const body = lines.map(l => (l[0] ? "<b>" + l[0] + ":</b> " : "") + (l[0] ? "“" + l[1] + "”" : "<i>" + l[1] + "</i>")).join("<br>");
-      const opts = (n.opts || [{ t: "…", end: true }]).filter(o => !o.if || ctx.flags[o.if] || saga().flags[o.if]).filter(o => !o.unless || !(ctx.flags[o.unless] || saga().flags[o.unless]));
-      C.menu({ head: head || n.who || "", tag: n.tag || "", body: body, opts: opts.map(o => ({ label: o.t, note: o.note || (o.need ? yenText(o.need) : ""), dim: !!(o.need && purse.yen < o.need), fn: () => {
+      const opts = (n.opts || [{ t: "…", end: true }]).filter(o => !o.if || ctx.flags[o.if] || saga().flags[o.if]).filter(o => !o.unless || !(ctx.flags[o.unless] || saga().flags[o.unless]))
+        .filter(o => !(window.LAWFUL && LAWFUL.on && o.flag === "kurotani_tip"));          // the way to the Kurogane-kai (yakuza.js) is not in the game
+      const felt = window.conscience ? conscience.sway(opts) : opts;                    // how the choices look to the man he has become
+      C.menu({ head: head || n.who || "", tag: n.tag || "", body: body, opts: felt.map(o => ({ label: o.t, note: o.note || (o.need ? yenText(o.need) : ""), faint: o.faint, dim: !!(o.need && purse.yen < o.need), fn: () => {
+        if (o.hold && conscience.hesitate(o)) { setTimeout(step, 1500); return; }
         if (o.need) purse.yen -= o.need;
         Q.effect(o, ctx);
         if (o.fn) try { o.fn(ctx); } catch (e) { console.warn("[Quest] choice:", e); }

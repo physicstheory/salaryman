@@ -14,7 +14,7 @@
   if (!window.SHOP_LIFE_ON || typeof THREE !== "object" || !window.StationMall || !window.ShopRooms) return;
   const SM = StationMall, SR = ShopRooms, T = THREE, PI = Math.PI, M = window.ShopLife = { version: "1.0.0", on: true, cells: new Map(), live: 0, errors: [], built: 0 };
   const tier = () => (typeof gfx === "object" && gfx && gfx.tier) || "high", lean = () => tier() === "low" || !!(window.GPU_GUARD && GPU_GUARD.on);
-  const mix = SR.mix, isDark = SR.isDark, rng = SR.rng, CELL = 64;
+  const signed = SM.signed, mix = SR.mix, isDark = SR.isDark, rng = SR.rng, CELL = 64;
 
   // [trade, mood for the lettering, what is in the window, accent colours, canopy, outside, names (English, Japanese)]
   const TRADES = [
@@ -176,7 +176,7 @@
     let crown = top;
     if (o.sign) {
       const sh = o.signH || 0.62, sw = w - (S.head === "curve" ? 0.3 : 0.12); crown = top + sh + 0.06;
-      box(S.head === "slab" ? "concrete" : S.head === "screen" || S.n === "machiya" ? "wood" : S.pier, w, sh + 0.1, z1 - 0.08, 0, top + sh / 2 + 0.03, (z1 - 0.08) / 2, S.head === "slab" ? "#c8c6c0" : pc); box("darksteel", sw + 0.06, sh + 0.02, 0.1, 0, top + sh / 2 + 0.03, z1 - 0.02, "#dddddd"); B.quad("goodslit", sw, sh - 0.04, 0, top + sh / 2 + 0.03, z1 + 0.035, o.sign(sw, sh - 0.04));
+      box(S.head === "slab" ? "concrete" : S.head === "screen" || S.n === "machiya" ? "wood" : S.pier, w, sh + 0.1, z1 - 0.08, 0, top + sh / 2 + 0.03, (z1 - 0.08) / 2, S.head === "slab" ? "#c8c6c0" : pc); B.plate("darksteel", sw + 0.06, sh + 0.02, 0.1, 0, top + sh / 2 + 0.03, z1 - 0.02, { c: "#dddddd" }); B.quad("goodslit", sw, sh - 0.04, 0, top + sh / 2 + 0.03, z1 + 0.035, o.sign(sw, sh - 0.04));
       const nl = Math.max(2, Math.round(w / 1.6)); if (S.head === "cornice" || S.n === "black steel") for (let i = 0; i < nl; i++) { const x = -w / 2 + (i + 0.5) * w / nl; B.box("darksteel", 0.02, 0.02, 0.3, x, crown + 0.14, z1 + 0.13); rod(B, "darksteel", 0.07, 0.07, x, crown + 0.09, z1 + 0.28); rod(B, "warmled", 0.055, 0.02, x, crown + 0.05, z1 + 0.28); }
     }
     if (S.head === "tiles") { for (let t = 0; t < 4; t++) B.box("tile", w + 0.24, 0.05, 0.26, 0, crown + 0.3 - t * 0.075, 0.12 + t * 0.17, { c: 0x4a4f56, rx: 0.42 }); for (let x = -w / 2; x <= w / 2; x += 0.27) B.box("tile", 0.07, 0.06, 0.74, x, crown + 0.235, 0.38, { c: 0x3e434a, rx: 0.42 }); B.box("wood", w + 0.2, 0.09, 0.07, 0, crown + 0.03, 0.66, { c: 0x4a2e1c }); }
@@ -189,7 +189,7 @@
     if (cn === "lanterns") { const n = Math.max(3, Math.round(w / 0.95)); for (let i = 0; i < n; i++) { const x = -w / 2 + (i + 0.5) * w / n, c = i % 2 && stripe ? 0xfff0d8 : 0xe0442a; blob(B, "paper", x, ay - 0.35, z1 + 0.26, 0.15, 0.2, 0.15, c); for (const k of [-0.19, 0.19]) rod(B, "darksteel", 0.075, 0.035, x, ay - 0.35 + k, z1 + 0.26); } B.box("wood", w, 0.06, 0.06, 0, ay - 0.1, z1 + 0.26, { c: 0x3a2418 }); }
     if (cn === "flat" && S.head !== "slab" && S.head !== "tiles") { box("steel", w - 0.1, 0.07, 0.8, 0, ay, z1 + 0.38, mix(ac, "#ffffff", 0.1)); B.box("warmled", w - 0.5, 0.02, 0.06, 0, ay - 0.045, z1 + 0.5); }
     // a small sign standing out from the wall at one end
-    if (o.blade) { const s = o.doorX > 0 ? -1 : 1, x = s * (hw - 0.16); B.box("darksteel", 0.03, 0.03, 0.5, x, top - 0.25, z1 + 0.25); B.push(x, top - 0.56, z1 + 0.36, s * PI / 2); B.box("wood", 0.44, 0.5, 0.06, 0, 0, 0, { c: ac }); for (const q of [0, PI]) { B.push(0, 0, 0, q); B.quad("goodslit", 0.38, 0.44, 0, 0, 0.034, SR.print("blade|" + o.jp[0] + ac, 72, 84, (g, W, H) => { g.fillStyle = ac; g.fillRect(0, 0, W, H); g.fillStyle = isDark(ac) ? "#fbf3e0" : "#22262b"; g.font = "800 54px 'Konto Kanban',serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(o.jp[0], W / 2, H * 0.53); })); B.pop(); } B.pop(); }
+    if (o.blade) { const s = o.doorX > 0 ? -1 : 1, x = s * (hw - 0.16); B.box("darksteel", 0.03, 0.03, 0.5, x, top - 0.25, z1 + 0.25); B.push(x, top - 0.56, z1 + 0.36, s * PI / 2); B.plate("wood", 0.44, 0.5, 0.06, 0, 0, 0, { c: ac }); for (const q of [0, PI]) { B.push(0, 0, 0, q); B.quad("goodslit", 0.38, 0.44, 0, 0, 0.034, signed(SR.print("blade|" + o.jp[0] + ac, 72, 84, (g, W, H) => { g.fillStyle = ac; g.fillRect(0, 0, W, H); g.fillStyle = isDark(ac) ? "#fbf3e0" : "#22262b"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, o.jp[0], W / 2, H * 0.53, W * 0.76, 54, "800 {}px 'Konto Kanban',serif"); }))); B.pop(); } B.pop(); }
     // things outside, under the windows
     let pi = 0; if (D) bays.forEach(b => { for (let x = b[0] + 0.6; x < b[1] - 0.4 && pi < o.props.length + (w > 8 ? 2 : 0); x += 1.45) { const k = o.props[pi++ % o.props.length]; try { OUT[k](D, k === "pole" ? (o.doorX > 0 ? hw - 0.15 : -hw + 0.15) : x, z1 + 0.26, rd, ac); } catch (e) { M.errors.push(k + " " + e); } } });
   }
@@ -208,16 +208,22 @@
   function plan(q) {                                       // what stands along one ground floor; worked out once, in a fixed order
     const fw = Math.max(q.w, (q.fw || q.w + 1.4) - 0.5), n = Math.max(1, Math.round(fw / 5.6)), uw = fw / n, rx = Math.cos(q.ry), rz = -Math.sin(q.ry), out = [];
     for (let i = 0; i < n; i++) { const u = (i - (n - 1) / 2) * uw, x = q.x + rx * u, z = q.z + rz * u, P = pickFor(x, z, "f" + Math.round(x * 2) + "," + Math.round(z * 2)), t = TRADES[P.t], r = P.r, nm = t[6][P.n]; out.push({ x, y: ground(x + Math.sin(q.ry) * 0.9, z + Math.cos(q.ry) * 0.9, q.y - 1.85), z, ry: q.ry, w: uw - 0.06, trade: t[0], mood: t[1], show: r() < 0.5 ? t[2] : t[2].slice().reverse(), accent: mix(t[3][Math.floor(r() * t[3].length)], r() < 0.5 ? "#ffffff" : "#000000", r() * 0.14), canopy: STYLES[P.s].head === "tiles" && t[4] === "awning" ? "noren" : t[4], props: t[5], name: nm[0], jp: nm[1], sub: WARDS[Math.floor(r() * WARDS.length)], style: STYLES[P.s], doorX: [-1, 1, 0][Math.floor(r() * 3)], top: 2.95 + r() * 0.3, signH: 0.52 + r() * 0.24, blade: r() < 0.5, lead: r() < 0.5, lit: r() < 0.45 }); }
-    return out;
+    return out.map(f => fit(f, q.cap));
   }
   const BRAND = { eleven: [["bento", "boxes"], ["board", "pots"]], petmart: [["toys", "tins"], ["pots", "crates"]], ramen: [["foods", "menu"], ["board", "bench"]], sushi: [["foods", "fish"], ["board", "pots"]], sushiya: [["sake", "pots"], ["pots", "bench"]], pharmacy: [["bottles", "boxes"], ["crates", "board"]], books: [["books", "covers"], ["bookcart", "pots"]], clothes: [["bust", "bags"], ["pots"]], kustoms: [["tins", "boxes"], ["crates"]] };
   const BSTY = { eleven: [2, 3, 6, 11, 9, 4, 8], petmart: [11, 2, 6, 7, 4, 10], ramen: [0, 3, 10, 4, 7, 11, 1], sushi: [0, 11, 2, 10, 6], sushiya: [0, 11, 6], pharmacy: [2, 9, 8, 5, 6], books: [1, 10, 8, 5, 11, 4], clothes: [8, 1, 3, 6, 10, 5], kustoms: [7, 3, 6] };
   // does this shop get a front of ours (and so the automatic doors set in it)?
   M.hasFront = s => !!(s.built && !s.mall && !s.plaza && !s.safe && !s.soti && !s.parent && !s.station && s.size && BRAND[s.brand] && SHOP_BRANDS[s.brand]);
+  // The name board has to end below the first row of windows over it: a lower board first, then a lower front.
+  function fit(q, cap) {
+    const h = q.style.head, over = h === "tiles" ? 0.4 : h === "cornice" || q.style.n === "black steel" ? 0.24 : h === "slab" ? 0.16 : 0.05, max = (cap || 1e9) - q.y - over - 0.1;
+    if (q.top + q.signH > max) { q.signH = Math.max(0.44, Math.min(q.signH, max - q.top)); q.top = Math.max(2.78, Math.min(q.top, max - q.signH)); }
+    return q;
+  }
   function brandPlan(s, k) {
     const b = SHOP_BRANDS[s.brand], D = BRAND[s.brand]; if (!b || !D || !s.size) return null; const fx = Math.sin(s.yaw), fz = Math.cos(s.yaw), face = s.size[1] / 2, r = rng("b" + s.at.map(Math.round).join()), liv = typeof LIVERY_BRANDS === "object" && LIVERY_BRANDS[s.brand], st = STYLES[BSTY[s.brand][k % BSTY[s.brand].length]], col = b.band === "#ffffff" ? b.ink : b.band;
     const ac = ["ramen", "sushi", "sushiya", "books", "clothes"].includes(s.brand) ? mix(col, ["#7a2a1a", "#2a3a4a", "#3a4a30", "#6a4a2a", "#22262b"][k % 5], 0.15 + (k % 4) * 0.13) : col;
-    return { x: s.at[0] + fx * (face + 0.02), y: ground(s.at[0] + fx * (face + 0.9), s.at[1] + fz * (face + 0.9), s.groundY), z: s.at[1] + fz * (face + 0.02), ry: s.yaw, w: Math.min(s.size[0] - 0.3, liv ? 16 : 13 - (k % 3)), trade: s.brand, mood: "shop", show: k % 2 ? D[0] : D[0].slice().reverse(), accent: ac, canopy: { ramen: "lanterns", sushi: k % 2 ? "awning" : "lanterns", sushiya: "flat", kustoms: "flat", eleven: k % 2 ? "flat" : "awning", petmart: k % 2 ? "awning" : "flat" }[s.brand] || (k % 3 ? "awning" : "flat"), props: D[1], name: b.name, jp: b.jp || b.name, sub: shopBranchName(s), style: st, doorX: 0, top: 3.1, signH: 0.8, gap: true, brand: true, signed: liv, lit: true, ink: b.ink, band: b.band, blade: false, lead: true };
+    const X = s.box && s.box.ex; return fit({ x: s.at[0] + fx * (face + 0.02), y: ground(s.at[0] + fx * (face + 0.9), s.at[1] + fz * (face + 0.9), s.groundY), z: s.at[1] + fz * (face + 0.02), ry: s.yaw, w: Math.min(s.size[0] - 0.3, liv ? 16 : 13 - (k % 3)), trade: s.brand, mood: "shop", show: k % 2 ? D[0] : D[0].slice().reverse(), accent: ac, canopy: { ramen: "lanterns", sushi: k % 2 ? "awning" : "lanterns", sushiya: "flat", kustoms: "flat", eleven: k % 2 ? "flat" : "awning", petmart: k % 2 ? "awning" : "flat" }[s.brand] || (k % 3 ? "awning" : "flat"), props: D[1], name: b.name, jp: b.jp || b.name, sub: shopBranchName(s), style: st, doorX: 0, top: 3.1, signH: 0.8, gap: true, brand: true, signed: liv, lit: true, ink: b.ink, band: b.band, blade: false, lead: true }, X && X.n ? s.box.y + X.gh + X.sill * X.fh : 0);
   }
 
   // ---- blocks: built near you, taken down behind you ---------------------------------------------------------------------------------------------
@@ -239,9 +245,21 @@
     if (m === "paper" || m === "backlit") { if (m === "backlit") q.emissive = new T.Color(1, 0.86, 0.66); const was = q.onBeforeCompile; q.onBeforeCompile = function (sh, R) { if (was) was.call(this, sh, R); sh.fragmentShader = sh.fragmentShader.replace("#include <emissivemap_fragment>", "#include <emissivemap_fragment>\n#ifdef USE_COLOR\n totalEmissiveRadiance *= vColor.rgb;\n#endif"); }; q.customProgramCacheKey = () => "shoplife-glow" + (was ? was.toString().length : 0); }
     return q;
   }
+  // Is a point (r wide) in one of the fronts? They stand 0.46 m out from the wall. all: the awnings and the open doorways count too (for the camera).
+  M.hits = (x, z, r, y, all) => {
+    planAll(); const e = 9 + r;
+    for (let i = Math.floor((x - e) / CELL); i <= Math.floor((x + e) / CELL); i++) for (let j = Math.floor((z - e) / CELL); j <= Math.floor((z + e) / CELL); j++) for (const q of plans.get(i + "," + j) || []) {
+      const dx = x - q.x, dz = z - q.z, s = Math.sin(q.ry), c = Math.cos(q.ry), v = dx * s + dz * c; if (v < -0.2 || v > 1.45 + r) continue;
+      const u = Math.abs(dx * c - dz * s), h = y - q.y; if (u > q.w / 2 + r || h > q.top + q.signH + 0.4 || h < -1) continue;
+      if (v < 0.46 + r) { if (all || !(q.gap && u < 1.06 - r)) return true; continue; }
+      // (an awning slopes down to its edge; noren and lanterns hang close to the wall)
+      if (all && h > q.top - r - (q.canopy === "awning" || q.canopy === "flat" ? 0.12 + 0.68 * Math.min(1, (v - 0.46) / 0.9) : v < 0.95 + r ? 0.8 : 0)) return true;
+    }
+    return false;
+  };
   M.lights = (x, z, R, add) => { planAll(); for (let i = Math.floor((x - R) / CELL); i <= Math.floor((x + R) / CELL); i++) for (let j = Math.floor((z - R) / CELL); j <= Math.floor((z + R) / CELL); j++) { const l = shines.get(i + "," + j); if (l) for (const s of l) add(s[0], s[1], s[2], s[3]); } };
   M.fronts = () => { planAll(); const out = []; plans.forEach(l => l.forEach(q => { if (!q.brand) out.push(q); })); return out; };      // for the map (game/map3d.js)
-  const NONE = ["box", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
+  const NONE = ["box", "plate", "quad", "geo", "push", "pop"].reduce((o, k) => { o[k] = () => o; return o; }, {});
   const night = () => { const h = typeof gameMinutes === "function" ? gameMinutes() / 60 : 12; return Math.max(0, Math.min(1, h < 12 ? (6.8 - h) / 1.2 : (h - 16.6) / 1.6)); };
   // a block in two parts: the fronts themselves, and (close to) what is in the windows and out on the pavement
   function buildCell(k, detail) {
@@ -250,10 +268,11 @@
     if (!detail) C.A = SR.ownAtlas(1024, 1536);
     for (const q of list) {
       const seed = Math.round(q.x * 3) + "," + Math.round(q.z * 3), r = rng("v" + seed), lightBoard = q.lit ? false : r() < 0.4, bg = q.brand ? q.band : lightBoard ? mix(q.accent, "#f8f0e0", 0.82) : q.accent, ink = q.brand ? q.ink : isDark(bg) ? (r() < 0.3 ? "#f2cf7a" : "#fdf6e8") : mix(q.accent, "#14161a", 0.68);
-      const sign = (w, h) => detail ? [0, 0, 0, 0] : SR.print("sign" + seed, Math.min(330, Math.round(w * 52)), Math.round(h * 60), (g, W, H) => {
+      const sign = (w, h) => detail ? [0, 0, 0, 0] : signed(SR.print("sign" + seed, Math.min(330, Math.round(w * 52)), Math.round(h * 60), (g, W, H) => {
         const SF = window.SignFonts, jpFirst = q.lead && !q.brand, main = jpFirst ? q.jp : q.name, sub = jpFirst ? q.name : q.jp, st = SF && SF.style("front|" + q.name + Math.round(q.x), Object.assign({ text: main, mood: q.mood, stable: true }, isDark(bg) ? null : { treatment: r() < 0.5 ? "flat" : "shadow" })); if (st && SF.panel) SF.panel(g, 0, 0, W, H, st, bg, ink); else { g.fillStyle = bg; g.fillRect(0, 0, W, H); }
-        g.textAlign = "center"; g.textBaseline = "middle"; const at = W > H * 5 ? 0.38 : 0.5; if (st) SF.text(g, main, W * at, H * (at === 0.5 ? 0.42 : 0.53), st, ink, bg, H * (at === 0.5 ? 0.5 : 0.62), W * (at === 0.5 ? 0.88 : 0.6)); else { g.fillStyle = ink; g.font = "800 " + H * 0.5 + "px sans-serif"; g.fillText(main, W * at, H / 2, W * 0.6); }
-        g.fillStyle = ink; g.globalAlpha = 0.9; g.font = "700 " + Math.round(H * (at === 0.5 ? 0.17 : 0.3)) + "px 'Konto Sans',sans-serif"; if (at === 0.5) g.fillText(sub + "  " + q.sub, W / 2, H * 0.83, W * 0.86); else { g.fillText(sub, W * 0.83, H * 0.4, W * 0.28); g.globalAlpha = 0.7; g.font = "600 " + Math.round(H * 0.17) + "px 'Konto Sans',sans-serif"; g.fillText(q.sub, W * 0.83, H * 0.72, W * 0.28); } g.globalAlpha = 1; });
+        g.textAlign = "center"; g.textBaseline = "middle"; const F = "px 'Konto Sans',sans-serif", long = W > H * 5, at = long ? 0.37 : 0.5, y = H * (long ? 0.52 : 0.4), mw = W * (long ? 0.6 : 0.84);
+        if (st) SF.text(g, main, W * at, y, st, ink, bg, H * (long ? 0.62 : 0.5), mw, H * (long ? 0.66 : 0.5)); else { g.fillStyle = ink; SignShape.text(g, main, W * at, y, mw, H * 0.5, "800 {}px sans-serif"); }
+        g.fillStyle = ink; g.globalAlpha = 0.9; if (!long) SignShape.text(g, sub + "  " + q.sub, W / 2, H * 0.78, W * 0.78, H * 0.17, "700 {}" + F); else { SignShape.text(g, sub, W * 0.82, H * 0.4, W * 0.26, H * 0.3, "700 {}" + F); g.globalAlpha = 0.7; SignShape.text(g, q.sub, W * 0.82, H * 0.71, W * 0.26, H * 0.17, "600 {}" + F); } g.globalAlpha = 1; }));
       const V = detail ? NONE : B, at = b => b.push(q.x - cx, q.y, q.z - cz, q.ry); at(B); try { SR.scope(detail ? null : C.A, () => front(V, Object.assign({}, q, { sign: q.brand && !q.signed ? null : sign }), r, detail ? B : null, detail ? rng("d" + seed) : null)); } catch (e) { if (M.errors.length < 30) M.errors.push(q.trade + " " + (e && e.stack || e)); } while (B.stack.length > 1) B.pop();
     }
     const meshes = B.build(root, "shopfronts"); meshes.forEach(m => { m.castShadow = false; m.matrixAutoUpdate = false; m.updateMatrix(); }); root.updateMatrixWorld(true); scene.add(root);

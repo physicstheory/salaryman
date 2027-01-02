@@ -76,7 +76,7 @@ Every model on the road has a cheat of its own, by its name:
 | SEOUL / KOHANA / RYUJIMA | 5550176-5550178 | go straight there |
 | HEATSEEKER | 5550179 | four stars, helicopters included |
 | FIXCAR | 5550181 | repair the car you are in |
-| TOOLEDUP | 5550180 | every gun, full magazines and spare ammo |
+| TOOLEDUP | 5550180 | every gun, full magazines and spare ammo (only with `?lawful=0`; otherwise Seiko turns it down) |
 | GOPOLICE / GOAIRPORT | 5550173 / 5550174 | the nearest police station / airport |
 | CHEATLIST | 5550190 | show every code |
 | REFRESH | 5550199 | get the latest version of the game (same as F9) |

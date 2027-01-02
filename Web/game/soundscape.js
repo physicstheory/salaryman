@@ -210,7 +210,7 @@
   function census(x, z) {
     let cars = 0, people = 0;
     try { for (const c of traffic.cars) { if (!c.live || !c.at) continue; const d = Math.hypot(c.at.x - x, c.at.z - z); if (d < 160) cars += d < 40 ? 1.6 : d < 90 ? 1 : 0.45; } } catch (e) { /* no traffic */ }
-    try { for (const p of peds.list) { if (p.state === "dead") continue; const d = Math.hypot(p.x - x, p.z - z); if (d < 40) people += d < 12 ? 1.5 : 1; } } catch (e) { /* no people */ }
+    try { for (const p of peds.list) { if (p.state === "dead") continue; const d = Math.hypot(p.x - x, p.z - z); if (d < 40) people += d < 12 ? 1.5 : 1; } if (window.CROWD) people += CROWD.count(x, z, 40); } catch (e) { /* no people */ }
     return { cars, people };
   }
   SS.tick = function (dt) {

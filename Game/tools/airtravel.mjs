@@ -93,10 +93,10 @@ await step("highway", async () => {
 
 // the gate, with a car through it
 await step("gate", async () => {
-  await ev(() => { const a = world.airports.find(x => x.big), g = a.gate; setMode("walk"); const p = fromRectLocal(0, a.sz - 100 + 45, a.cx, a.cz, a.yaw); placeSeiko(new THREE.Vector3(p[0], 0, p[1])); player.yaw = player.targetYaw = (a.yaw * Math.PI / 180) + Math.PI; yaw = player.yaw + Math.PI; pitch = -0.1; });
+  await ev(() => { const a = world.airports.find(x => x.big), g = a.gate; setMode("walk"); const p = fromRectLocal(1290, 240 + 45, a.cx, a.cz, a.yaw); placeSeiko(new THREE.Vector3(p[0], 0, p[1])); player.yaw = player.targetYaw = (a.yaw * Math.PI / 180) + Math.PI; yaw = player.yaw + Math.PI; pitch = -0.1; });
   await wait(5000); await snap("gate_approach");
   await ev(() => cheat("ROADSTER")); await wait(3500);
-  const r = await ev(() => { const a = world.airports.find(x => x.big), g = a.gate; const q0 = fromRectLocal(0, a.sz - 100 + 28, a.cx, a.cz, a.yaw); const hd = Math.atan2(g.x - q0[0], g.z - q0[1]); drive.car.pos.set(q0[0], world.surfaceY(q0[0], q0[1]) + 0.5, q0[1]); drive.car.yaw = hd; drive.car.speed = 16; return { hd, car: !!drive.car }; });
+  const r = await ev(() => { const a = world.airports.find(x => x.big), g = a.gate; const q0 = fromRectLocal(1290, 240 + 28, a.cx, a.cz, a.yaw); const hd = Math.atan2(g.x - q0[0], g.z - q0[1]); drive.car.pos.set(q0[0], world.surfaceY(q0[0], q0[1]) + 0.5, q0[1]); drive.car.yaw = hd; drive.car.speed = 16; return { hd, car: !!drive.car }; });
   console.log("car", JSON.stringify(r));
   for (let i = 0; i < 16; i++) { await wait(1200); if (await ev(() => world.airports.find(x => x.big).gate.broken)) break; await ev(() => { const a = world.airports.find(x => x.big), g = a.gate; if (drive.car && !g.broken) drive.car.speed = 16; }); }
   const st = await ev(() => ({ broken: world.airports.find(x => x.big).gate.broken, stars: wanted.stars, crime: wanted.lastCrime }));
@@ -149,10 +149,7 @@ await step("terminal", async () => {
   const e = await ev(() => { const a = world.airports.find(x => x.big); const ok = interiorEnter(a.shop); return { ok: ok, room: interior.room && interior.room.kind }; });
   ok("terminal entered", e.ok && e.room === "land", e); await wait(2500); await snap("hall_arrive");
   const view = async (x, z, face, name) => { await ev(([x, z, face]) => { const R = interior.room; player.pos.set(R.ox + x, interior.floorY, R.oz + z); player.yaw = player.targetYaw = face; yaw = face + Math.PI; pitch = -0.1; camPos.set(player.pos.x - Math.sin(face) * 3.2, interior.floorY + 2.3, player.pos.z - Math.cos(face) * 3.2); interiorClampCam(camPos); camera.position.copy(camPos); }, [x, z, face]); await wait(2200); await snap(name); };
-  await view(-14, 2, Math.PI, "hall_checkin");
-  await view(8, 5, Math.PI, "hall_shops");
-  await view(14, -3, 0, "ticket_office");
-  await view(14, 4, -Math.PI / 2, "security_lanes");
+  await view(-14, 24, Math.PI, "hall_arrivals");
   // a popup shop
   await ev(() => { const sp = interior.room.spots.find(s => s.act === "store"); interiorSpotAct(sp); }); await wait(3000); await snap("popup_shop_inside");
   await ev(() => interiorLeave()); await wait(2500); await snap("back_in_hall");
@@ -163,7 +160,7 @@ await step("terminal", async () => {
   ok("ticket in hand", !!bought, bought);
   // security
   // walk into the security arch: no button
-  await ev(() => { const R = interior.room, sp = R.spots.find(s => s.act === "security"); player.pos.set(R.ox + sp.x - 2.2, interior.floorY, R.oz + sp.z); player.yaw = player.targetYaw = Math.PI / 2; yaw = player.yaw + Math.PI; });
+  await ev(() => { const R = interior.room, sp = R.spots.find(s => s.act === "security"); R.curY = sp.y || 0; player.pos.set(R.ox + sp.x, interior.floorY + R.curY, R.oz + sp.z + 4); player.yaw = player.targetYaw = Math.PI; yaw = player.yaw + Math.PI; });
   await wait(1200); await ev(() => { keys.KeyW = true; }); for (let i = 0; i < 16; i++) { await wait(1000); if (await ev(() => interior.room && interior.room.kind === "air")) break; } await ev(() => { keys.KeyW = false; }); await snap("security_walked");
   const air1 = await ev(() => interior.room.kind); ok("airside", air1 === "air", air1); await snap("airside");
   await ev(() => { const R = interior.room; const g = R.spots.find(s => s.act === "gate" && s.gate === air.ticket.gate); player.pos.set(R.ox + g.x, interior.floorY, R.oz + g.z + 2.5); player.yaw = player.targetYaw = Math.PI; yaw = 0; camPos.set(player.pos.x, interior.floorY + 2.3, player.pos.z + 3.2); interiorClampCam(camPos); camera.position.copy(camPos); }); await wait(2200); await snap("gate_desk");

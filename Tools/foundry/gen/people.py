@@ -1,12 +1,12 @@
-"""People: Seiko, one particular man in his mid-twenties, on every outfit.
+"""People: Seiko, one particular man in his twenties, on every outfit.
 
 No Blender needed for this one: it is glTF surgery on the Rocketbox cast (they all share one 81-bone Bip01 skeleton and
 one bind pose, so a head is moved between bodies by remapping joint indices by name).
 
-  1. Face: starts from the young Male_Adult_10 head (m024). seiko_look.sculpt gives it his own features.
-  2. Skin: seiko_look.paint evens it into a soft matte coat, takes off stubble and eye bags, adds colour and the beauty mark.
-  3. Hair: seiko_look.locks models a two-block cut with a parted fringe as solid sculpted locks on the head bone, and the
-     brows on the brow bones. Material name 'seiko_hair' gets the character engine's hair shading.
+  1. Face: starts from a library head (DONOR). seiko_look.sculpt moves it onto Duncan's picture of him.
+  2. Skin: seiko_look.paint evens it into a soft matte coat, takes off stubble and eye bags, draws the brows, and match_skin
+     brings the hands on each outfit to the same tone.
+  3. Hair: seiko_look.locks models black side-parted hair as solid sculpted locks on the head bone. Material name 'seiko_hair' gets the character engine's hair shading.
   4. Written over Web/people/real/seiko_*.glb (every outfit), so the wardrobe keeps working unchanged.
 
 Run: python3 Tools/foundry/foundry.py build seiko     Look: Web/engine/characters.html?model=seiko_player&close&light=sun
@@ -104,16 +104,6 @@ class Surface:
         p, n = self.nearest(q)
         # average the normal over a small neighbourhood for smooth strands
         return p + n * lift, n
-
-
-def hairline_z(az, eyes_z):
-    """Height of the hairline around the head (az 0 = front, +-pi = nape)."""
-    a = abs(az)
-    pts = [(0.0, 0.074), (0.45, 0.068), (0.75, 0.052), (1.05, 0.030), (1.3, -0.005), (1.55, 0.012), (1.9, 0.005), (2.4, -0.040), (np.pi, -0.072)]
-    for (a0, z0), (a1, z1) in zip(pts, pts[1:]):
-        if a <= a1:
-            t = (a - a0) / (a1 - a0); return eyes_z + z0 + (z1 - z0) * t
-    return eyes_z + pts[-1][1]
 
 
 # ------------------------------------------------------------------------------------------------------------
@@ -248,9 +238,9 @@ class Parts:
         V0 = self.head["POSITION"]
         self.head["POSITION"], self.head["NORMAL"] = seiko_look.sculpt(V0, self.head["NORMAL"], self.head_idx, self.bind, hair)
         print("  painting the skin")
-        self.alb, self.nor, self.orm = seiko_look.paint(alb, nor, orm, V0, uv, self.head_idx)
+        self.alb, self.nor, self.orm = seiko_look.paint(alb, nor, orm, V0, uv, self.head_idx, self.head["POSITION"])
         print("  hair: modelling the locks")
-        self.hair = seiko_look.locks(self.head["POSITION"], self.head_idx, self.bind, Surface, hairline_z)
+        self.hair = seiko_look.locks(self.head["POSITION"], self.head_idx, self.bind, Surface)
         print("  hair: %d triangles" % (len(self.hair[3]) // 3))
         self.hair_tex = seiko_look.lock_textures()
 
@@ -268,6 +258,11 @@ def graft(parts, src, dst):
         if "head" in nm or "opacity" in nm or "hair" in nm:
             continue
         keep.append(p)
+    for m in j["materials"]:                                      # his hands, the colour of his face
+        pbr = m["pbrMetallicRoughness"]
+        im = seiko_look.match_skin(tex_image(g, pbr["baseColorTexture"]["index"])) if "body" in m["name"] else None
+        if im:
+            pbr["baseColorTexture"] = {"index": g.add_texture(g.add_image(jpeg(im, 93), "image/jpeg", m["name"] + "_albedo"))}
     # the young head
     jmap = np.array([tix.get(n, head_j) for n in parts.names], np.uint16)
     h = parts.head
@@ -296,7 +291,7 @@ def graft(parts, src, dst):
     P, N, U, I, JN, WN = parts.hair
     alb, nor, orm = parts.hair_tex
     hmat = add_material(g, "seiko_hair", jpeg(alb), jpeg(nor), jpeg(orm),
-                        extras={"shigoto": {"kind": "hair", "style": "grown-out two-block, parted fringe, solid locks"}})
+                        extras={"shigoto": {"kind": "hair", "style": "black, parted on his right and swept across, solid locks"}})
     J = np.zeros((len(P), 4), np.uint16); J[:, 0] = head_j
     W = np.zeros((len(P), 4), np.float32); W[:, 0] = 1
     for i, names in enumerate(JN):

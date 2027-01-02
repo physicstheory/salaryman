@@ -125,7 +125,7 @@
   function Mesh() { return { p: [], n: [], t: [], c: [], f: [], i: [], count: 0 }; }
   function vert(M, p, n, u, v, c, flex, leaf) { M.p.push(p[0], p[1], p[2]); M.n.push(n[0], n[1], n[2]); M.t.push(u, v); M.c.push(c[0], c[1], c[2]); M.f.push(flex, leaf); return M.count++; }
   // the sheet: four barks side by side in the left half (each wraps round), one leaf in the right half
-  const barkU = (k, u) => (k + 0.06 + 0.88 * u) / 8, leafU = u => 0.53 + 0.44 * u;
+  const barkU = (k, u) => (k + 0.06 + 0.88 * u) / 8, leafU = u => 0.515 + 0.22 * u, sprigU = u => 0.765 + 0.22 * u;      // (a leaf on its own, and a twig with a dozen on it)
 
   function wood(M, S, N, minR, every) {
     const col = hex(S.wood), flexOf = n => clamp(Math.pow(Math.max(0, n.p[1]), 1.6) * 0.35 + clamp(0.006 - n.r, 0, 0.006) * 60, 0, 0.8);
@@ -169,7 +169,8 @@
     // its own face, leant towards the way the crown swells there: single leaves that still add up to a round tree
     const nn = k => norm([n[0] * 0.45 + L.o[0] * 0.75 + x[0] * k, n[1] * 0.45 + L.o[1] * 0.75 + x[1] * k, n[2] * 0.45 + L.o[2] * 0.75 + x[2] * k]);
     const tipc = [col[0] * 1.14, col[1] * 1.14, col[2] * 1.14], base = [col[0] * 0.80, col[1] * 0.80, col[2] * 0.80], f0 = L.f, f1 = Math.min(1, L.f + 0.2);
-    const v = (along, across, lift, k, c, f) => vert(M, at(along, across, lift), nn(k), leafU(clamp(across / (w || 1) + 0.5, 0, 1)), clamp(along / (s || 1), 0.02, 0.98), c, f, 1);
+    const face = S.shape === "leaf" ? sprigU : leafU;
+    const v = (along, across, lift, k, c, f) => vert(M, at(along, across, lift), nn(k), face(clamp(across / (w || 1) + 0.5, 0, 1)), clamp(along / (s || 1), 0.02, 0.98), c, f, 1);
     if (S.shape === "leaf") {
       if (lod === 0) {
         // two halves folded up from the midrib, the tip bending down
@@ -201,7 +202,7 @@
       // a cedar's spray: a hanging hand of scale-leafed fingers
       const K = lod === 0 ? 4 : lod === 1 ? 3 : 2;
       for (let k = 0; k < K; k++) { const u = K === 1 ? 0 : k / (K - 1) * 2 - 1, a = u * 0.85, R = s * (1 - Math.abs(u) * 0.34), W = w * (lod === 2 ? 1.9 : lod === 1 ? 1.25 : 1) * 0.5, ca = Math.cos(a), sa = Math.sin(a), sg = -R * 0.28;
-        const q = (al, ac, l, c, f) => vert(M, at(ca * al - sa * ac, sa * al + ca * ac, l), nn(u * 0.5), leafU(clamp(ac / (W * 2) + 0.5, 0, 1)), clamp(al / R, 0.02, 0.98), c, f, 1);
+        const q = (al, ac, l, c, f) => vert(M, at(ca * al - sa * ac, sa * al + ca * ac, l), nn(u * 0.5), sprigU(clamp(ac / (W * 2) + 0.5, 0, 1)), clamp(al / R, 0.02, 0.98), c, f, 1);
         const a0 = q(0, 0, 0, base, f0), l = q(R * 0.5, -W, sg * 0.3, col, f0), r = q(R * 0.5, W, sg * 0.3, col, f0), t = q(R, 0, sg, tipc, f1); M.i.push(a0, t, l, a0, r, t); }
     } else {
       // a palm's leaflet: a long blade that bends at its middle and hangs
@@ -305,7 +306,7 @@
   // ---- the surface: bark and leaf on one sheet, each with its colour, its relief and its roughness ------------------------------------------------
   function sheet() {
     if (F.maps) return F.maps;
-    const W = 1024, H = 512, h = new Float32Array(W * H), tone = new Float32Array(W * H), rough = new Float32Array(W * H);
+    const W = 1024, H = 512, h = new Float32Array(W * H), tone = new Float32Array(W * H), rough = new Float32Array(W * H), solid = new Uint8Array(W * H).fill(255);
     const sn = Math.sin, hash = (x, y) => { const s = sn(x * 127.1 + y * 311.7) * 43758.5453; return s - Math.floor(s); };
     const noise = (x, y, px, py) => { const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j, a = f * f * (3 - 2 * f), b = g * g * (3 - 2 * g), m = (q, p) => ((q % p) + p) % p; return lerp(lerp(hash(m(i, px), m(j, py)), hash(m(i + 1, px), m(j, py)), a), lerp(hash(m(i, px), m(j + 1, py)), hash(m(i + 1, px), m(j + 1, py)), a), b); };
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
@@ -316,9 +317,16 @@
         else if (k === 1) { const band = Math.pow(0.5 + 0.5 * sn(v * TAU * 22 + 2.4 * noise(u * 3, v * 9, 3, 9)), 6), b = noise(u * 9, v * 60, 9, 60); hh = 0.4 + band * 0.45 * (b > 0.35 ? 1 : 0.2) + b * 0.15; t = 0.84 + band * 0.22 + b * 0.08; ro = 0.72; }   // cherry: rings of lenticels
         else if (k === 2) { const a = Math.abs(noise(u * 4, v * 9, 4, 9) - 0.5) * 2, b = noise(u * 14, v * 30, 14, 30); hh = Math.min(1, a * 2.6) * 0.8 + b * 0.2; t = 0.52 + 0.5 * Math.min(1, a * 3) + b * 0.12; ro = 0.95; }   // pine: plates with dark cracks between
         else { const a = noise(u * 18, v * 4, 18, 4), b = noise(u * 34, v * 10, 34, 10); hh = a * 0.7 + b * 0.3; t = 0.66 + 0.42 * a + 0.12 * b; ro = 0.93; }                                                     // cedar: long strips
+      } else if (x >= W * 0.75) {
+        // a twig and its leaves: each face in a crown carries a dozen small leaves with daylight between them, so a tree is made of leaves the
+        // size leaves are and not of a few thousand as long as an arm. The gaps are cut by the red of the roughness sheet, which nothing else reads
+        const u = ((x - W * 0.75) / (W / 4) - 0.06) / 0.88 - 0.5, au = Math.abs(u), sd = u < 0 ? 0 : 1; let in0 = 0, q = 0, rib = 0;
+        for (let k = 0; k < 8; k++) { const y0 = (k + sd * 0.5) / 8.4, a = 1.08 - 0.07 * k, dx = au, dy = (v - y0) * 1.9, t = (dx * sn(a) + dy * Math.cos(a)) / (0.52 - k * 0.018), n = Math.abs(dx * Math.cos(a) - dy * sn(a)), e = t > 0 && t < 1 ? 0.084 * Math.pow(sn(Math.PI * Math.pow(t, 0.72)), 0.8) : 0; if (e > 0 && n < e && 1 - n / e > in0) { in0 = 1 - n / e; q = hash(k * 3.1 + sd * 17, 4.7); rib = Math.exp(-n * n * 26000); } }
+        const twig = au < 0.022 ? 1 : 0; solid[i] = in0 > 0 || twig ? 255 : 0;
+        hh = twig ? 0.5 : 0.35 + 0.4 * Math.min(1, in0 * 1.6) - rib * 0.25; t = twig ? 0.72 : 0.80 + q * 0.26 + rib * 0.14; ro = 0.86;
       } else {
         // a leaf: the midrib, the side veins leaving it at an angle, a slight quilting between
-        const u = ((x - W / 2) / (W / 2) - 0.06) / 0.88 - 0.5, au = Math.abs(u), rib = Math.exp(-au * au * 1800), vein = Math.pow(0.5 + 0.5 * Math.cos((v - au * 0.75) * TAU * 9), 14) * (1 - rib) * clamp(1 - au * 1.7, 0, 1);
+        const u = ((x - W / 2) / (W / 4) - 0.06) / 0.88 - 0.5, au = Math.abs(u), rib = Math.exp(-au * au * 1800), vein = Math.pow(0.5 + 0.5 * Math.cos((v - au * 0.75) * TAU * 9), 14) * (1 - rib) * clamp(1 - au * 1.7, 0, 1);
         hh = 0.55 - rib * 0.35 - vein * 0.16 + 0.1 * noise(x / 22, y / 22, 999, 999); t = 0.93 + rib * 0.16 + vein * 0.09 + 0.07 * noise(x / 40, y / 40, 999, 999); ro = 0.86 + vein * 0.08;
       }
       h[i] = hh; tone[i] = t; rough[i] = ro;
@@ -329,7 +337,7 @@
     return (F.maps = {
       map: mk((x, y, i) => { const q = clamp(Math.pow(tone[i] * 0.86, 1 / 2.2) * 255, 0, 255); return [q, q, q]; }, true),
       normal: mk((x, y) => { const k = x < W / 2 ? 5 : 3.2, n = norm([(at(x - 1, y) - at(x + 1, y)) * k, (at(x, y - 1) - at(x, y + 1)) * k, 1]); return [n[0] * 127 + 128, n[1] * 127 + 128, n[2] * 127 + 128]; }),
-      rough: mk((x, y, i) => [255, clamp(rough[i] * 255, 0, 255), 0])
+      rough: mk((x, y, i) => [solid[i], clamp(rough[i] * 255, 0, 255), 0])
     });
   }
 
@@ -368,8 +376,10 @@
       sh.fragmentShader = sh.fragmentShader.replace("#include <common>", "#include <common>\nvarying float vLeaf; uniform vec3 uSunV, uSunC;");
       if (!high) sh.fragmentShader = sh.fragmentShader.replace(/\( gl_FrontFacing \)/g, "( gl_FrontFacing || vLeaf > 0.5 )");      // (the same for the cheap light: the underside of a leaf is not black)
       if (high) sh.fragmentShader = sh.fragmentShader
-        // (a leaf's normal leans the way the crown swells, whichever face of it you see: turning it over for the back would speckle the tree black)
-        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nif ( vLeaf > 0.5 ) { normal = normalize( vNormal ); geometryNormal = normal; }")
+        .replace("#include <roughnessmap_fragment>", "#include <roughnessmap_fragment>\nif ( texelRoughness.r < 0.33 ) discard;")
+        // (a leaf's normal leans the way the crown swells, whichever face of it you see: turning it over for the back would speckle the tree black. One that leans right away from you is brought
+        // round to just short of edge on, or it would mirror the whole sky like a pane of glass and the shaded side of every tree would turn white)
+        .replace("#include <normal_fragment_begin>", "#include <normal_fragment_begin>\nif ( vLeaf > 0.5 ) { normal = normalize( vNormal ); vec3 fV = normalize( vViewPosition ); normal = normalize( normal + fV * max( 0.0, 0.35 - dot( normal, fV ) ) ); geometryNormal = normal; }")
         // the sun behind a leaf comes through it, warmer than it went in
         .replace("#include <lights_fragment_end>", "#include <lights_fragment_end>\n{ float thru = pow( max( dot( - normalize( vViewPosition ), uSunV ), 0.0 ), 2.0 ) * 0.34 + 0.10 * max( - dot( normal, uSunV ), 0.0 ); reflectedLight.directDiffuse += vLeaf * thru * uSunC * diffuseColor.rgb * vec3( 1.10, 1.06, 0.60 ) * ( 1.0 - 0.6 * diffuseColor.r ); }");
     };

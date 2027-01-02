@@ -58,7 +58,7 @@ async function snap(name) {
 async function step(name, fn) { try { await fn(); } catch (e) { console.log("step failed", name, String(e).slice(0, 160)); } }
 
 
-await page.goto(`http://localhost:${port}/konto.html`);
+await page.goto(`http://localhost:${port}/konto.html?lawful=0`);   // these check the guns and thefts of the old game (Web/game/lawful.js)
 for (let i = 0; i < 90; i++) { if (/titleup/.test(await ev(() => document.body.className))) break; await wait(5000); }
 await wait(3000);
 await page.keyboard.press("Enter");

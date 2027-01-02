@@ -108,10 +108,17 @@
     const t = st.upper ? text.toUpperCase() : text;
     return g.measureText(t).width + (st.tracking ? st.tracking * px * Math.max(0, [...t].length - 1) : 0);
   }
-  function fit(g, text, st, px, maxW, minPx) {
-    let s = px; const lo = minPx || 8;
-    while (s > lo && measure(g, text, st, s) > maxW) s *= 0.95;
-    return s;
+  // What the lettering treatment adds to the width and the height of the letters, as a share of their size.
+  const EXTRA = { outline: 0.13, shadow: 0.13, neon: 0.16, emboss: 0.07, inline: 0.17, extrude: 0.18 };
+  // The size at which the ink of a run (swashes, slant, outline and shadow included) is no wider than maxW and, if given, no taller than maxH.
+  function inkBox(g, text, st, px) {
+    const w = measure(g, text, st, px), m = g.measureText(st.upper ? text.toUpperCase() : text), x = EXTRA[st.treatment] || 0;
+    const over = m.actualBoundingBoxLeft === undefined ? 0 : Math.max(0, m.actualBoundingBoxLeft + m.actualBoundingBoxRight - m.width), tall = m.actualBoundingBoxAscent === undefined ? px : m.actualBoundingBoxAscent + m.actualBoundingBoxDescent;
+    return [w + over + (x + Math.abs(st.skew || 0)) * px, tall + x * px];
+  }
+  function fit(g, text, st, px, maxW, maxH) {
+    for (let k = 0; k < 8; k++) { const b = inkBox(g, text, st, px), q = Math.min(maxW / b[0], maxH ? maxH / b[1] : 9); if (q >= 1) break; px *= Math.min(0.985, q); if (px < 2) break; }
+    return px;
   }
 
   // ---- colour helpers ---------------------------------------------------------------------------------------------
@@ -125,21 +132,23 @@
 
   // ---- the board behind the letters --------------------------------------------------------------------------------
   function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+  // The board itself has rounded corners (art/signshape.js), so whatever is painted near its edge follows them.
   function panel(g, x, y, w, h, st, bg, ink) {
-    const m = Math.min(w, h);
+    const m = Math.min(w, h), R = m * (window.SignShape ? SignShape.K : 0.22);
+    const line = (d, lw) => { g.lineWidth = lw; roundRect(g, x + d, y + d, w - d * 2, h - d * 2, Math.max(0, R - d)); g.stroke(); };
+    const inner = d => { roundRect(g, x + d, y + d, w - d * 2, h - d * 2, Math.max(0, R - d)); g.fill(); };
     g.save();
     g.fillStyle = bg; g.fillRect(x, y, w, h);
     switch (st.panel) {
-      case "border": g.strokeStyle = ink; g.globalAlpha = 0.9; g.lineWidth = Math.max(2, m * 0.05); g.strokeRect(x + m * 0.07, y + m * 0.07, w - m * 0.14, h - m * 0.14); break;
-      case "double": g.strokeStyle = ink; g.lineWidth = Math.max(1.5, m * 0.025); g.strokeRect(x + m * 0.05, y + m * 0.05, w - m * 0.1, h - m * 0.1); g.strokeRect(x + m * 0.11, y + m * 0.11, w - m * 0.22, h - m * 0.22); break;
+      case "border": g.strokeStyle = ink; g.globalAlpha = 0.9; line(m * 0.07, Math.max(2, m * 0.04)); break;
+      case "double": g.strokeStyle = ink; line(m * 0.045, Math.max(1.5, m * 0.022)); line(m * 0.095, Math.max(1.5, m * 0.022)); break;
       case "bands": g.fillStyle = shade(bg, lum(bg) > 140 ? -0.35 : 0.3); g.fillRect(x, y, w, h * 0.1); g.fillRect(x, y + h * 0.9, w, h * 0.1); break;
       case "gradient": { const gr = g.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, shade(bg, 0.28)); gr.addColorStop(0.55, bg); gr.addColorStop(1, shade(bg, -0.35)); g.fillStyle = gr; g.fillRect(x, y, w, h); break; }
-      case "rounded": g.fillStyle = shade(bg, -0.45); g.fillRect(x, y, w, h); g.fillStyle = bg; roundRect(g, x + m * 0.06, y + m * 0.06, w - m * 0.12, h - m * 0.12, m * 0.2); g.fill(); break;
-      case "frame": g.fillStyle = "#2a2a2c"; g.fillRect(x, y, w, h); g.fillStyle = bg; g.fillRect(x + m * 0.08, y + m * 0.08, w - m * 0.16, h - m * 0.16);
-        g.fillStyle = "rgba(255,255,255,0.18)"; g.fillRect(x + m * 0.08, y + m * 0.08, w - m * 0.16, Math.max(1, m * 0.03)); break;
-      case "stripe": g.fillStyle = ink; g.globalAlpha = 0.85; if (w > h) { g.fillRect(x, y + h * 0.82, w, h * 0.06); } else { g.fillRect(x + w * 0.82, y, w * 0.06, h); } break;
+      case "rounded": g.fillStyle = shade(bg, -0.45); g.fillRect(x, y, w, h); g.fillStyle = bg; inner(m * 0.06); break;
+      case "frame": g.fillStyle = "#2a2a2c"; g.fillRect(x, y, w, h); g.fillStyle = bg; inner(m * 0.07); break;
+      case "stripe": g.fillStyle = ink; g.globalAlpha = 0.85; if (w > h) g.fillRect(x, y + h * 0.9, w, h * 0.05); else g.fillRect(x + w * 0.9, y, w * 0.05, h); break;
       case "plate": { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, shade(bg, 0.18)); gr.addColorStop(0.5, bg); gr.addColorStop(1, shade(bg, -0.2)); g.fillStyle = gr; g.fillRect(x, y, w, h);
-        g.fillStyle = shade(bg, -0.5); for (const [px, py] of [[0.04, 0.12], [0.96, 0.12], [0.04, 0.88], [0.96, 0.88]]) { g.beginPath(); g.arc(x + w * px, y + h * py, Math.max(1.5, m * 0.035), 0, 7); g.fill(); } break; }
+        g.fillStyle = shade(bg, -0.5); const k = R * 0.62; for (const [px, py] of [[k, k], [w - k, k], [k, h - k], [w - k, h - k]]) { g.beginPath(); g.arc(x + px, y + py, Math.max(1.2, m * 0.028), 0, 7); g.fill(); } break; }
       default: break;
     }
     g.restore();
@@ -156,10 +165,10 @@
     for (const ch of chars) { mode === "stroke" ? g.strokeText(ch, cx, y) : g.fillText(ch, cx, y); cx += g.measureText(ch).width + tr; }
     g.textAlign = align;
   }
-  function text(g, str, x, y, st, ink, bg, px, maxW) {
+  function text(g, str, x, y, st, ink, bg, px, maxW, maxH) {
     if (!str) return px;
     const t = st.upper ? str.toUpperCase() : str;
-    if (maxW) px = fit(g, t, st, px, maxW);
+    if (maxW) px = fit(g, t, st, px, maxW, maxH);
     g.save();
     g.font = font(st, px);
     if (st.skew) { g.translate(x, y); g.transform(1, 0, st.skew, 1, 0, 0); x = 0; y = 0; }
@@ -168,7 +177,7 @@
     switch (st.treatment) {
       case "outline": g.strokeStyle = lum(bg) > 140 === lum(ink) > 140 ? contrast : bg; g.lineWidth = Math.max(2, px * 0.12); run(g, t, x, y, st, px, "stroke"); g.fillStyle = ink; run(g, t, x, y, st, px); break;
       case "shadow": g.fillStyle = "rgba(0,0,0,0.45)"; run(g, t, x + px * 0.06, y + px * 0.07, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break;
-      case "neon": g.shadowColor = ink; g.shadowBlur = px * 0.35; g.fillStyle = ink; run(g, t, x, y, st, px); g.shadowBlur = px * 0.12; g.fillStyle = shade(ink, 0.65); run(g, t, x, y, st, px); break;
+      case "neon": g.shadowColor = ink; g.shadowBlur = px * 0.35; g.fillStyle = ink; run(g, t, x, y, st, px); g.shadowBlur = lum(bg) > 140 ? 0 : px * 0.12; g.fillStyle = lum(bg) > 140 ? ink : shade(ink, 0.65); run(g, t, x, y, st, px); break;
       case "emboss": g.fillStyle = shade(bg, -0.55); run(g, t, x + px * 0.03, y + px * 0.04, st, px); g.fillStyle = shade(bg, 0.5); run(g, t, x - px * 0.02, y - px * 0.025, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break;
       case "inline": g.strokeStyle = ink; g.lineWidth = Math.max(2, px * 0.16); run(g, t, x, y, st, px, "stroke"); g.fillStyle = bg; run(g, t, x, y, st, px); g.strokeStyle = ink; g.lineWidth = Math.max(1, px * 0.03); run(g, t, x, y, st, px, "stroke"); break;
       case "extrude": { const d = shade(ink, -0.6); g.fillStyle = d; for (let k = Math.max(2, Math.round(px * 0.08)); k > 0; k--) run(g, t, x + k * 0.8, y + k, st, px); g.fillStyle = ink; run(g, t, x, y, st, px); break; }
@@ -179,12 +188,13 @@
   }
   // Japanese blade signs read top to bottom; long-vowel marks and dashes turn on their side, as they do in print.
   const TURN = /[ーー〜～—―…‥\-–()（）「」『』【】〈〉《》]/;
-  function vertical(g, str, cx, top, bottom, st, ink, bg, px) {
+  function vertical(g, str, cx, top, bottom, st, ink, bg, px, maxW) {
     const chars = [...(str || "")];
     if (!chars.length) return px;
     const step = (bottom - top) / chars.length;
     px = Math.min(px, step * 0.92);
     const st1 = Object.assign({}, st, { tracking: 0, skew: 0 });
+    chars.forEach(ch => { px = TURN.test(ch) ? fit(g, ch, st1, px, step, maxW) : fit(g, ch, st1, px, maxW || 1e9, step); });      // one size for the column: the widest and the tallest letter both fit
     g.save(); g.textAlign = "center"; g.textBaseline = "middle";
     chars.forEach((ch, i) => {
       const y = top + step * (i + 0.5);

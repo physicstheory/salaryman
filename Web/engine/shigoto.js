@@ -61,8 +61,12 @@ var SHIGOTO = (() => {
     RealismEngine: () => RealismEngine,
     ResidentSet: () => ResidentSet,
     Respect: () => Respect,
+    SEA_GLSL: () => SEA_GLSL,
+    SEA_STATES: () => SEA_STATES,
+    SEA_TRAINS: () => SEA_TRAINS,
     SLOT_MATERIALS: () => SLOT_MATERIALS,
     STANDING_ICONS: () => STANDING_ICONS,
+    Sea: () => Sea,
     Skydiver: () => Skydiver,
     StandingHud: () => StandingHud,
     TEMPERS: () => TEMPERS,
@@ -74,6 +78,7 @@ var SHIGOTO = (() => {
     WindField: () => WindField,
     airDensity: () => airDensity,
     bipedNames: () => bipedNames,
+    buildField: () => buildField,
     buildHull: () => buildHull,
     characters: () => characters,
     createEngine: () => createEngine,
@@ -92,6 +97,7 @@ var SHIGOTO = (() => {
     retailTemperature: () => retailTemperature,
     scanScene: () => scanScene,
     shaderFailures: () => shaderFailures,
+    shelter: () => shelter,
     stepCarDynamics: () => stepCarDynamics,
     subdivideGeometry: () => subdivideGeometry,
     sunTimes: () => sunTimes,
@@ -231,45 +237,45 @@ var SHIGOTO = (() => {
       const I2 = A.rawbroadphase_new();
       return this.__wbg_ptr = I2 >>> 0, L.register(this, this.__wbg_ptr, this), this;
     }
-    castRay(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3) {
+    castRay(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3) {
       try {
         k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, WA);
-        const y2 = A.rawbroadphase_castRay(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G5), o(G5) ? 0 : G5, !o(U2), o(U2) ? 0 : U2, h(J3));
+        const y2 = A.rawbroadphase_castRay(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G6), o(G6) ? 0 : G6, !o(U2), o(U2) ? 0 : U2, h(J3));
         return 0 === y2 ? void 0 : aA.__wrap(y2);
       } finally {
         I[K++] = void 0;
       }
     }
-    castRayAndGetNormal(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3) {
+    castRayAndGetNormal(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3) {
       try {
         k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, WA);
-        const y2 = A.rawbroadphase_castRayAndGetNormal(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G5), o(G5) ? 0 : G5, !o(U2), o(U2) ? 0 : U2, h(J3));
+        const y2 = A.rawbroadphase_castRayAndGetNormal(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G6), o(G6) ? 0 : G6, !o(U2), o(U2) ? 0 : U2, h(J3));
         return 0 === y2 ? void 0 : RA.__wrap(y2);
       } finally {
         I[K++] = void 0;
       }
     }
-    intersectionsWithRay(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3, y2) {
+    intersectionsWithRay(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3, y2) {
       try {
-        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, WA), A.rawbroadphase_intersectionsWithRay(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, h(w2), S4, o(G5) ? 4294967297 : G5 >>> 0, !o(U2), o(U2) ? 0 : U2, !o(J3), o(J3) ? 0 : J3, h(y2));
+        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, WA), A.rawbroadphase_intersectionsWithRay(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2, h(w2), S4, o(G6) ? 4294967297 : G6 >>> 0, !o(U2), o(U2) ? 0 : U2, !o(J3), o(J3) ? 0 : J3, h(y2));
       } finally {
         I[K++] = void 0, I[K++] = void 0;
       }
     }
-    intersectionWithShape(g2, C2, B2, Q2, E2, i2, D2, w2, G5, U2, J3) {
+    intersectionWithShape(g2, C2, B2, Q2, E2, i2, D2, w2, G6, U2, J3) {
       try {
         const N3 = A.__wbindgen_add_to_stack_pointer(-16);
-        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, HA), k(i2, OA), A.rawbroadphase_intersectionWithShape(N3, this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2, o(w2) ? 4294967297 : w2 >>> 0, !o(G5), o(G5) ? 0 : G5, !o(U2), o(U2) ? 0 : U2, h(J3));
+        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, HA), k(i2, OA), A.rawbroadphase_intersectionWithShape(N3, this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2, o(w2) ? 4294967297 : w2 >>> 0, !o(G6), o(G6) ? 0 : G6, !o(U2), o(U2) ? 0 : U2, h(J3));
         var y2 = S().getInt32(N3 + 0, true), M2 = S().getFloat64(N3 + 8, true);
         return 0 === y2 ? void 0 : M2;
       } finally {
         A.__wbindgen_add_to_stack_pointer(16), I[K++] = void 0;
       }
     }
-    projectPoint(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5) {
+    projectPoint(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6) {
       try {
         k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA);
-        const U2 = A.rawbroadphase_projectPoint(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2, i2, o(D2) ? 4294967297 : D2 >>> 0, !o(w2), o(w2) ? 0 : w2, !o(S4), o(S4) ? 0 : S4, h(G5));
+        const U2 = A.rawbroadphase_projectPoint(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2, i2, o(D2) ? 4294967297 : D2 >>> 0, !o(w2), o(w2) ? 0 : w2, !o(S4), o(S4) ? 0 : S4, h(G6));
         return 0 === U2 ? void 0 : yA.__wrap(U2);
       } finally {
         I[K++] = void 0;
@@ -278,31 +284,31 @@ var SHIGOTO = (() => {
     projectPointAndGetFeature(g2, C2, B2, Q2, E2, i2, D2, w2, S4) {
       try {
         k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA);
-        const G5 = A.rawbroadphase_projectPointAndGetFeature(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2, o(i2) ? 4294967297 : i2 >>> 0, !o(D2), o(D2) ? 0 : D2, !o(w2), o(w2) ? 0 : w2, h(S4));
-        return 0 === G5 ? void 0 : yA.__wrap(G5);
+        const G6 = A.rawbroadphase_projectPointAndGetFeature(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2, o(i2) ? 4294967297 : i2 >>> 0, !o(D2), o(D2) ? 0 : D2, !o(w2), o(w2) ? 0 : w2, h(S4));
+        return 0 === G6 ? void 0 : yA.__wrap(G6);
       } finally {
         I[K++] = void 0;
       }
     }
-    intersectionsWithPoint(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5) {
+    intersectionsWithPoint(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6) {
       try {
-        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), A.rawbroadphase_intersectionsWithPoint(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, h(E2), i2, o(D2) ? 4294967297 : D2 >>> 0, !o(w2), o(w2) ? 0 : w2, !o(S4), o(S4) ? 0 : S4, h(G5));
+        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), A.rawbroadphase_intersectionsWithPoint(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, h(E2), i2, o(D2) ? 4294967297 : D2 >>> 0, !o(w2), o(w2) ? 0 : w2, !o(S4), o(S4) ? 0 : S4, h(G6));
       } finally {
         I[K++] = void 0, I[K++] = void 0;
       }
     }
-    castShape(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3, y2, M2, N3) {
+    castShape(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3, y2, M2, N3) {
       try {
         k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, HA), k(i2, WA), k(D2, OA);
-        const F2 = A.rawbroadphase_castShape(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2.__wbg_ptr, w2, S4, G5, U2, o(J3) ? 4294967297 : J3 >>> 0, !o(y2), o(y2) ? 0 : y2, !o(M2), o(M2) ? 0 : M2, h(N3));
+        const F2 = A.rawbroadphase_castShape(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2.__wbg_ptr, w2, S4, G6, U2, o(J3) ? 4294967297 : J3 >>> 0, !o(y2), o(y2) ? 0 : y2, !o(M2), o(M2) ? 0 : M2, h(N3));
         return 0 === F2 ? void 0 : d.__wrap(F2);
       } finally {
         I[K++] = void 0;
       }
     }
-    intersectionsWithShape(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3) {
+    intersectionsWithShape(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3) {
       try {
-        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, HA), k(i2, OA), A.rawbroadphase_intersectionsWithShape(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, h(D2), w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G5), o(G5) ? 0 : G5, !o(U2), o(U2) ? 0 : U2, h(J3));
+        k(g2, GA), k(C2, lA), k(B2, O), k(Q2, WA), k(E2, HA), k(i2, OA), A.rawbroadphase_intersectionsWithShape(this.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, h(D2), w2, o(S4) ? 4294967297 : S4 >>> 0, !o(G6), o(G6) ? 0 : G6, !o(U2), o(U2) ? 0 : U2, h(J3));
       } finally {
         I[K++] = void 0, I[K++] = void 0;
       }
@@ -702,10 +708,10 @@ var SHIGOTO = (() => {
     contains(I2) {
       return 0 !== A.rawcolliderset_contains(this.__wbg_ptr, I2);
     }
-    createCollider(I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, G5, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2) {
+    createCollider(I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, G6, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2) {
       try {
         const H2 = A.__wbindgen_add_to_stack_pointer(-16);
-        k(g2, OA), k(C2, WA), k(B2, HA), k(i2, WA), k(D2, WA), k(o2, HA), k(q2, lA), A.rawcolliderset_createCollider(H2, this.__wbg_ptr, I2, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2, E2, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2, G5, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2.__wbg_ptr);
+        k(g2, OA), k(C2, WA), k(B2, HA), k(i2, WA), k(D2, WA), k(o2, HA), k(q2, lA), A.rawcolliderset_createCollider(H2, this.__wbg_ptr, I2, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2, E2, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2, G6, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2.__wbg_ptr);
         var l2 = S().getInt32(H2 + 0, true), L3 = S().getFloat64(H2 + 8, true);
         return 0 === l2 ? void 0 : L3;
       } finally {
@@ -1591,9 +1597,9 @@ var SHIGOTO = (() => {
     snapToGroundEnabled() {
       return 0 !== A.rawkinematiccharactercontroller_snapToGroundEnabled(this.__wbg_ptr);
     }
-    computeColliderMovement(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G5, U2, J3) {
+    computeColliderMovement(g2, C2, B2, Q2, E2, i2, D2, w2, S4, G6, U2, J3) {
       try {
-        k(C2, H), k(B2, GA), k(Q2, lA), k(E2, O), k(D2, WA), A.rawkinematiccharactercontroller_computeColliderMovement(this.__wbg_ptr, g2, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2.__wbg_ptr, w2, o(S4) ? 4294967297 : Math.fround(S4), G5, o(U2) ? 4294967297 : U2 >>> 0, h(J3));
+        k(C2, H), k(B2, GA), k(Q2, lA), k(E2, O), k(D2, WA), A.rawkinematiccharactercontroller_computeColliderMovement(this.__wbg_ptr, g2, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2, D2.__wbg_ptr, w2, o(S4) ? 4294967297 : Math.fround(S4), G6, o(U2) ? 4294967297 : U2 >>> 0, h(J3));
       } finally {
         I[K++] = void 0;
       }
@@ -1801,8 +1807,8 @@ var SHIGOTO = (() => {
     step(I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2) {
       k(I2, WA), k(g2, BA), k(C2, EA), k(B2, H), k(Q2, GA), k(E2, lA), k(i2, O), k(D2, gA), k(o2, wA), k(w2, p), A.rawphysicspipeline_step(this.__wbg_ptr, I2.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2.__wbg_ptr);
     }
-    stepWithEvents(I2, g2, C2, Q2, E2, i2, D2, o2, w2, S4, G5, K2, h2, U2) {
-      k(I2, WA), k(g2, BA), k(C2, EA), k(Q2, H), k(E2, GA), k(i2, lA), k(D2, O), k(o2, gA), k(w2, wA), k(S4, p), k(G5, v), A.rawphysicspipeline_stepWithEvents(this.__wbg_ptr, I2.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2.__wbg_ptr, S4.__wbg_ptr, G5.__wbg_ptr, B(K2), B(h2), B(U2));
+    stepWithEvents(I2, g2, C2, Q2, E2, i2, D2, o2, w2, S4, G6, K2, h2, U2) {
+      k(I2, WA), k(g2, BA), k(C2, EA), k(Q2, H), k(E2, GA), k(i2, lA), k(D2, O), k(o2, gA), k(w2, wA), k(S4, p), k(G6, v), A.rawphysicspipeline_stepWithEvents(this.__wbg_ptr, I2.__wbg_ptr, g2.__wbg_ptr, C2.__wbg_ptr, Q2.__wbg_ptr, E2.__wbg_ptr, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2.__wbg_ptr, S4.__wbg_ptr, G6.__wbg_ptr, B(K2), B(h2), B(U2));
     }
   };
   var hA = "undefined" == typeof FinalizationRegistry ? { register: () => {
@@ -2250,9 +2256,9 @@ var SHIGOTO = (() => {
       const I2 = A.rawrigidbodyset_new();
       return this.__wbg_ptr = I2 >>> 0, qA.register(this, this.__wbg_ptr, this), this;
     }
-    createRigidBody(I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G5, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2) {
+    createRigidBody(I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G6, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2) {
       k(g2, WA), k(C2, HA), k(i2, WA), k(D2, WA), k(o2, WA), k(w2, WA), k(S4, HA);
-      return A.rawrigidbodyset_createRigidBody(this.__wbg_ptr, I2, g2.__wbg_ptr, C2.__wbg_ptr, B2, Q2, E2, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2.__wbg_ptr, S4.__wbg_ptr, G5, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2);
+      return A.rawrigidbodyset_createRigidBody(this.__wbg_ptr, I2, g2.__wbg_ptr, C2.__wbg_ptr, B2, Q2, E2, i2.__wbg_ptr, D2.__wbg_ptr, o2.__wbg_ptr, w2.__wbg_ptr, S4.__wbg_ptr, G6, K2, h2, U2, J3, y2, M2, N3, F2, a2, s2, R2, Y2, c2, q2);
     }
     remove(I2, g2, C2, B2, Q2) {
       k(g2, EA), k(C2, O), k(B2, gA), k(Q2, wA), A.rawrigidbodyset_remove(this.__wbg_ptr, I2, g2.__wbg_ptr, C2.__wbg_ptr, B2.__wbg_ptr, Q2.__wbg_ptr);
@@ -3743,20 +3749,20 @@ var SHIGOTO = (() => {
       this.raw && this.raw.free(), this.raw = void 0;
     }
     castRay(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2) {
-      let S4 = mA.intoRaw(C2.origin), G5 = mA.intoRaw(C2.dir), k2 = jI.fromRaw(g2, this.raw.castRay(A2.raw, I2.raw, g2.raw, S4, G5, B2, Q2, E2, i2, D2, o2, w2));
-      return S4.free(), G5.free(), k2;
+      let S4 = mA.intoRaw(C2.origin), G6 = mA.intoRaw(C2.dir), k2 = jI.fromRaw(g2, this.raw.castRay(A2.raw, I2.raw, g2.raw, S4, G6, B2, Q2, E2, i2, D2, o2, w2));
+      return S4.free(), G6.free(), k2;
     }
     castRayAndGetNormal(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2) {
-      let S4 = mA.intoRaw(C2.origin), G5 = mA.intoRaw(C2.dir), k2 = ZI.fromRaw(g2, this.raw.castRayAndGetNormal(A2.raw, I2.raw, g2.raw, S4, G5, B2, Q2, E2, i2, D2, o2, w2));
-      return S4.free(), G5.free(), k2;
+      let S4 = mA.intoRaw(C2.origin), G6 = mA.intoRaw(C2.dir), k2 = ZI.fromRaw(g2, this.raw.castRayAndGetNormal(A2.raw, I2.raw, g2.raw, S4, G6, B2, Q2, E2, i2, D2, o2, w2));
+      return S4.free(), G6.free(), k2;
     }
     intersectionsWithRay(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4) {
-      let G5 = mA.intoRaw(C2.origin), k2 = mA.intoRaw(C2.dir);
-      this.raw.intersectionsWithRay(A2.raw, I2.raw, g2.raw, G5, k2, B2, Q2, ((A3) => E2(ZI.fromRaw(g2, A3))), i2, D2, o2, w2, S4), G5.free(), k2.free();
+      let G6 = mA.intoRaw(C2.origin), k2 = mA.intoRaw(C2.dir);
+      this.raw.intersectionsWithRay(A2.raw, I2.raw, g2.raw, G6, k2, B2, Q2, ((A3) => E2(ZI.fromRaw(g2, A3))), i2, D2, o2, w2, S4), G6.free(), k2.free();
     }
     intersectionWithShape(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2) {
-      let S4 = mA.intoRaw(C2), G5 = PA.intoRaw(B2), k2 = Q2.intoRaw(), K2 = this.raw.intersectionWithShape(A2.raw, I2.raw, g2.raw, S4, G5, k2, E2, i2, D2, o2, w2);
-      return S4.free(), G5.free(), k2.free(), K2;
+      let S4 = mA.intoRaw(C2), G6 = PA.intoRaw(B2), k2 = Q2.intoRaw(), K2 = this.raw.intersectionWithShape(A2.raw, I2.raw, g2.raw, S4, G6, k2, E2, i2, D2, o2, w2);
+      return S4.free(), G6.free(), k2.free(), K2;
     }
     projectPoint(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2) {
       let w2 = mA.intoRaw(C2), S4 = WI.fromRaw(g2, this.raw.projectPoint(A2.raw, I2.raw, g2.raw, w2, B2, Q2, E2, i2, D2, o2));
@@ -3770,13 +3776,13 @@ var SHIGOTO = (() => {
       let w2 = mA.intoRaw(C2);
       this.raw.intersectionsWithPoint(A2.raw, I2.raw, g2.raw, w2, B2, Q2, E2, i2, D2, o2), w2.free();
     }
-    castShape(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G5, k2, K2) {
-      let h2 = mA.intoRaw(C2), U2 = PA.intoRaw(B2), J3 = mA.intoRaw(Q2), y2 = E2.intoRaw(), M2 = fI.fromRaw(g2, this.raw.castShape(A2.raw, I2.raw, g2.raw, h2, U2, J3, y2, i2, D2, o2, w2, S4, G5, k2, K2));
+    castShape(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G6, k2, K2) {
+      let h2 = mA.intoRaw(C2), U2 = PA.intoRaw(B2), J3 = mA.intoRaw(Q2), y2 = E2.intoRaw(), M2 = fI.fromRaw(g2, this.raw.castShape(A2.raw, I2.raw, g2.raw, h2, U2, J3, y2, i2, D2, o2, w2, S4, G6, k2, K2));
       return h2.free(), U2.free(), J3.free(), y2.free(), M2;
     }
     intersectionsWithShape(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4) {
-      let G5 = mA.intoRaw(C2), k2 = PA.intoRaw(B2), K2 = Q2.intoRaw();
-      this.raw.intersectionsWithShape(A2.raw, I2.raw, g2.raw, G5, k2, K2, E2, i2, D2, o2, w2, S4), G5.free(), k2.free(), K2.free();
+      let G6 = mA.intoRaw(C2), k2 = PA.intoRaw(B2), K2 = Q2.intoRaw();
+      this.raw.intersectionsWithShape(A2.raw, I2.raw, g2.raw, G6, k2, K2, E2, i2, D2, o2, w2, S4), G6.free(), k2.free(), K2.free();
     }
     collidersWithAabbIntersectingAabb(A2, I2, g2, C2, B2, Q2) {
       let E2 = mA.intoRaw(C2), i2 = mA.intoRaw(B2);
@@ -3915,8 +3921,8 @@ var SHIGOTO = (() => {
           return new Qg(w2, S4);
         case l.TriMesh:
           Q2 = A2.coVertices(I2), E2 = A2.coIndices(I2);
-          const G5 = A2.coTriMeshFlags(I2);
-          return new Eg(Q2, E2, G5);
+          const G6 = A2.coTriMeshFlags(I2);
+          return new Eg(Q2, E2, G6);
         case l.HeightField:
           const k2 = A2.coHeightfieldScale(I2), K2 = A2.coHeightfieldHeights(I2), h2 = A2.coHeightfieldNRows(I2), U2 = A2.coHeightfieldNCols(I2), J3 = A2.coHeightFieldFlags(I2);
           return new og(h2, U2, K2, k2, J3);
@@ -3937,16 +3943,16 @@ var SHIGOTO = (() => {
       }
     }
     castShape(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2) {
-      let w2 = mA.intoRaw(A2), S4 = PA.intoRaw(I2), G5 = mA.intoRaw(g2), k2 = mA.intoRaw(B2), K2 = PA.intoRaw(Q2), h2 = mA.intoRaw(E2), U2 = this.intoRaw(), J3 = C2.intoRaw(), y2 = xI.fromRaw(null, U2.castShape(w2, S4, G5, J3, k2, K2, h2, i2, D2, o2));
-      return w2.free(), S4.free(), G5.free(), k2.free(), K2.free(), h2.free(), U2.free(), J3.free(), y2;
+      let w2 = mA.intoRaw(A2), S4 = PA.intoRaw(I2), G6 = mA.intoRaw(g2), k2 = mA.intoRaw(B2), K2 = PA.intoRaw(Q2), h2 = mA.intoRaw(E2), U2 = this.intoRaw(), J3 = C2.intoRaw(), y2 = xI.fromRaw(null, U2.castShape(w2, S4, G6, J3, k2, K2, h2, i2, D2, o2));
+      return w2.free(), S4.free(), G6.free(), k2.free(), K2.free(), h2.free(), U2.free(), J3.free(), y2;
     }
     intersectsShape(A2, I2, g2, C2, B2) {
       let Q2 = mA.intoRaw(A2), E2 = PA.intoRaw(I2), i2 = mA.intoRaw(C2), D2 = PA.intoRaw(B2), o2 = this.intoRaw(), w2 = g2.intoRaw(), S4 = o2.intersectsShape(Q2, E2, w2, i2, D2);
       return Q2.free(), E2.free(), i2.free(), D2.free(), o2.free(), w2.free(), S4;
     }
     contactShape(A2, I2, g2, C2, B2, Q2) {
-      let E2 = mA.intoRaw(A2), i2 = PA.intoRaw(I2), D2 = mA.intoRaw(C2), o2 = PA.intoRaw(B2), w2 = this.intoRaw(), S4 = g2.intoRaw(), G5 = VI.fromRaw(w2.contactShape(E2, i2, S4, D2, o2, Q2));
-      return E2.free(), i2.free(), D2.free(), o2.free(), w2.free(), S4.free(), G5;
+      let E2 = mA.intoRaw(A2), i2 = PA.intoRaw(I2), D2 = mA.intoRaw(C2), o2 = PA.intoRaw(B2), w2 = this.intoRaw(), S4 = g2.intoRaw(), G6 = VI.fromRaw(w2.contactShape(E2, i2, S4, D2, o2, Q2));
+      return E2.free(), i2.free(), D2.free(), o2.free(), w2.free(), S4.free(), G6;
     }
     containsPoint(A2, I2, g2) {
       let C2 = mA.intoRaw(A2), B2 = PA.intoRaw(I2), Q2 = mA.intoRaw(g2), E2 = this.intoRaw(), i2 = E2.containsPoint(C2, B2, Q2);
@@ -4134,8 +4140,8 @@ var SHIGOTO = (() => {
       this.raw && this.raw.free(), this.raw = void 0;
     }
     step(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4) {
-      let G5 = mA.intoRaw(A2);
-      w2 ? this.raw.stepWithEvents(G5, I2.raw, g2.raw, C2.raw, B2.raw, Q2.raw, E2.raw, i2.raw, D2.raw, o2.raw, w2.raw, S4, S4 ? S4.filterContactPair : null, S4 ? S4.filterIntersectionPair : null) : this.raw.step(G5, I2.raw, g2.raw, C2.raw, B2.raw, Q2.raw, E2.raw, i2.raw, D2.raw, o2.raw), G5.free();
+      let G6 = mA.intoRaw(A2);
+      w2 ? this.raw.stepWithEvents(G6, I2.raw, g2.raw, C2.raw, B2.raw, Q2.raw, E2.raw, i2.raw, D2.raw, o2.raw, w2.raw, S4, S4 ? S4.filterContactPair : null, S4 ? S4.filterIntersectionPair : null) : this.raw.step(G6, I2.raw, g2.raw, C2.raw, B2.raw, Q2.raw, E2.raw, i2.raw, D2.raw, o2.raw), G6.free();
     }
   };
   var hg = class {
@@ -4481,8 +4487,8 @@ var SHIGOTO = (() => {
     }
   };
   var ag = class _ag {
-    constructor(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G5) {
-      this.gravity = A2, this.integrationParameters = new UI(I2), this.islands = new OI(g2), this.broadPhase = new mI(C2), this.narrowPhase = new XI(B2), this.bodies = new hI(Q2), this.colliders = new qg(E2), this.impulseJoints = new qI(i2), this.multibodyJoints = new eI(D2), this.ccdSolver = new TI(o2), this.physicsPipeline = new Kg(w2), this.serializationPipeline = new hg(S4), this.debugRenderPipeline = new Jg(G5), this.characterControllers = /* @__PURE__ */ new Set(), this.pidControllers = /* @__PURE__ */ new Set(), this.vehicleControllers = /* @__PURE__ */ new Set(), this.impulseJoints.finalizeDeserialization(this.bodies), this.bodies.finalizeDeserialization(this.colliders), this.colliders.finalizeDeserialization(this.bodies);
+    constructor(A2, I2, g2, C2, B2, Q2, E2, i2, D2, o2, w2, S4, G6) {
+      this.gravity = A2, this.integrationParameters = new UI(I2), this.islands = new OI(g2), this.broadPhase = new mI(C2), this.narrowPhase = new XI(B2), this.bodies = new hI(Q2), this.colliders = new qg(E2), this.impulseJoints = new qI(i2), this.multibodyJoints = new eI(D2), this.ccdSolver = new TI(o2), this.physicsPipeline = new Kg(w2), this.serializationPipeline = new hg(S4), this.debugRenderPipeline = new Jg(G6), this.characterControllers = /* @__PURE__ */ new Set(), this.pidControllers = /* @__PURE__ */ new Set(), this.vehicleControllers = /* @__PURE__ */ new Set(), this.impulseJoints.finalizeDeserialization(this.bodies), this.bodies.finalizeDeserialization(this.colliders), this.colliders.finalizeDeserialization(this.bodies);
     }
     free() {
       this.integrationParameters.free(), this.islands.free(), this.broadPhase.free(), this.narrowPhase.free(), this.bodies.free(), this.colliders.free(), this.impulseJoints.free(), this.multibodyJoints.free(), this.ccdSolver.free(), this.physicsPipeline.free(), this.serializationPipeline.free(), this.debugRenderPipeline.free(), this.characterControllers.forEach(((A2) => A2.free())), this.pidControllers.forEach(((A2) => A2.free())), this.vehicleControllers.forEach(((A2) => A2.free())), this.integrationParameters = void 0, this.islands = void 0, this.broadPhase = void 0, this.narrowPhase = void 0, this.bodies = void 0, this.colliders = void 0, this.ccdSolver = void 0, this.impulseJoints = void 0, this.multibodyJoints = void 0, this.physicsPipeline = void 0, this.serializationPipeline = void 0, this.debugRenderPipeline = void 0, this.characterControllers = void 0, this.pidControllers = void 0, this.vehicleControllers = void 0;
@@ -4971,8 +4977,8 @@ var SHIGOTO = (() => {
       return g2.free(), C2.free(), B2;
     }
     castShape(A2, I2, g2, C2, B2, Q2, E2, i2) {
-      let D2 = mA.intoRaw(A2), o2 = mA.intoRaw(g2), w2 = PA.intoRaw(C2), S4 = mA.intoRaw(B2), G5 = I2.intoRaw(), k2 = xI.fromRaw(this.colliderSet, this.colliderSet.raw.coCastShape(this.handle, D2, G5, o2, w2, S4, Q2, E2, i2));
-      return D2.free(), o2.free(), w2.free(), S4.free(), G5.free(), k2;
+      let D2 = mA.intoRaw(A2), o2 = mA.intoRaw(g2), w2 = PA.intoRaw(C2), S4 = mA.intoRaw(B2), G6 = I2.intoRaw(), k2 = xI.fromRaw(this.colliderSet, this.colliderSet.raw.coCastShape(this.handle, D2, G6, o2, w2, S4, Q2, E2, i2));
+      return D2.free(), o2.free(), w2.free(), S4.free(), G6.free(), k2;
     }
     castCollider(A2, I2, g2, C2, B2, Q2) {
       let E2 = mA.intoRaw(A2), i2 = mA.intoRaw(g2), D2 = fI.fromRaw(this.colliderSet, this.colliderSet.raw.coCastCollider(this.handle, E2, I2.handle, i2, C2, B2, Q2));
@@ -5157,8 +5163,8 @@ var SHIGOTO = (() => {
       if (C2 && isNaN(g2)) throw Error("Cannot create a collider with a parent rigid-body handle that is not a number.");
       let B2 = I2.shape.intoRaw(), Q2 = mA.intoRaw(I2.translation), E2 = PA.intoRaw(I2.rotation), i2 = mA.intoRaw(I2.centerOfMass), D2 = mA.intoRaw(I2.principalAngularInertia), o2 = PA.intoRaw(I2.angularInertiaLocalFrame), w2 = this.raw.createCollider(I2.enabled, B2, Q2, E2, I2.massPropsMode, I2.mass, i2, D2, o2, I2.density, I2.friction, I2.restitution, I2.frictionCombineRule, I2.restitutionCombineRule, I2.isSensor, I2.collisionGroups, I2.solverGroups, I2.activeCollisionTypes, I2.activeHooks, I2.activeEvents, I2.contactForceEventThreshold, I2.contactSkin, C2, C2 ? g2 : 0, A2.raw);
       B2.free(), Q2.free(), E2.free(), i2.free(), D2.free(), o2.free();
-      let S4 = C2 ? A2.get(g2) : null, G5 = new Yg(this, w2, S4, I2.shape);
-      return this.map.set(w2, G5), G5;
+      let S4 = C2 ? A2.get(g2) : null, G6 = new Yg(this, w2, S4, I2.shape);
+      return this.map.set(w2, G6), G6;
     }
     remove(A2, I2, g2, C2) {
       this.raw.remove(A2, I2.raw, g2.raw, C2), this.unmap(A2);
@@ -5816,6 +5822,7 @@ var SHIGOTO = (() => {
       this.mat.toneMapped = false;
       this.supported = true;
       this.U.rOcc.value = this.target.texture;
+      if (this.U.rOccRes) this.U.rOccRes.value = this.res;
     }
     // Objects that must not count as cover: anything see-through, drawn without depth, sky-sized, skinned people
     // (their pose changes faster than the map), and anything the host or the rain engine marks.
@@ -6120,7 +6127,7 @@ vec3 rOut(vec3 c) {
       uniform float uTime; uniform vec3 uCenter; uniform float uAmount; uniform float uR; uniform float uPix;
       uniform float uGround; uniform float uIntensity; uniform float uSplashK;
       attribute vec4 aSeed;
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         if (aSeed.w > uAmount) { ${COLLAPSE} return; }
         float period = 0.22 + aSeed.z * 0.5;
@@ -6148,13 +6155,14 @@ vec3 rOut(vec3 c) {
         float cover = s / max(s, sPix);
         s = max(s, sPix);
         vUv = position.xy * vec2(1.0, 1.4);
+        vPx = uPix * d / s;         // one pixel, in the card's own units
         vec3 wp = c + side * position.x * s + vec3(0.0, 1.0, 0.0) * position.y * s * 1.4;
         vA = uIntensity * cover * (1.0 - smoothstep(uR * 0.55, uR, d)) * smoothstep(0.3, 1.0, d);
         vCol = rDropLight(c + vec3(0.0, 0.05, 0.0), -toCam / max(d, 1e-4), 1.0);
         gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
       }`,
       fragmentShader: RAIN_COMMON + `
-      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA;
+      varying vec2 vUv; varying float vPh; varying float vId; varying vec3 vCol; varying float vA; varying float vPx;
       void main() {
         float ph = clamp(vPh, 0.0, 1.0);
         float x = abs(vUv.x), y = vUv.y;
@@ -6164,11 +6172,14 @@ vec3 rOut(vec3 c) {
         float rim = 0.25 + 0.55 * grow;
         float yy = clamp(y / max(hgt, 1e-3), 0.0, 1.0);
         float cupX = mix(rim * 0.55, rim, yy * yy);
-        float wall = smoothstep(0.07, 0.0, abs(x - cupX)) * step(y, hgt) * (0.25 + 0.75 * yy);
+        // A splash is a dozen pixels across from a few steps away. Lines thinner than a pixel came out as broken white dashes, so each
+        // is drawn at least a pixel and a half wide, and that much fainter.
+        float aw = max(vPx * 1.5, 0.001), wW = max(0.07, aw), wS = max(0.06, aw), wD = max(0.075, aw);
+        float wall = smoothstep(wW, 0.0, abs(x - cupX)) * (0.07 / wW) * step(y, hgt) * (0.25 + 0.75 * yy);
         // spikes along the rim that pinch off into droplets
-        float spikes = smoothstep(0.06, 0.0, abs(y - hgt)) * step(x, rim + 0.04) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId));
+        float spikes = smoothstep(wS, 0.0, abs(y - hgt)) * (0.06 / wS) * smoothstep(rim + 0.04 + aw, rim + 0.04, x) * (0.5 + 0.5 * sin(vUv.x * 40.0 + vId) * smoothstep(0.08, 0.03, vPx));
         // the flat spray sheet skimming outwards at the base
-        float base = smoothstep(0.06, 0.0, y) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
+        float base = smoothstep(wS, 0.0, y) * (0.06 / wS) * smoothstep(rim + 0.35, rim, x) * (1.0 - ph);
         // secondary droplets thrown up and out on ballistic paths
         float drops = 0.0;
         for (int i = 0; i < 6; i++) {
@@ -6177,7 +6188,7 @@ vec3 rOut(vec3 c) {
           float spd = 0.6 + 0.6 * rHash(vId * 1.3 + fi * 7.1);
           vec2 dp = vec2(cos(ang) * spd * ph * 1.3, (1.7 * spd * ph - 1.9 * ph * ph) * 1.1 + 0.15 * ph);
           float dd = length(vUv - dp);
-          drops += smoothstep(0.075, 0.02, dd) * step(0.0, dp.y);
+          drops += smoothstep(wD, min(0.02, wD * 0.27), dd) * (0.075 * 0.075) / (wD * wD) * step(0.0, dp.y);
         }
         float a = (wall * 1.2 + spikes * 0.8 + base * 0.6 + drops * 1.4) * pow(1.0 - ph, 1.2) * vA;
         if (a < 0.003) discard;
@@ -6453,6 +6464,7 @@ vec3 rOut(vec3 c) {
         rOcc: S4.rOcc,
         rOccInfo: S4.rOccInfo,
         rOccOn: S4.rOccOn,
+        rOccRes: S4.rOccRes,
         rAmb: { value: new T2.Vector3(0.2, 0.22, 0.25) },
         rSun: { value: new T2.Vector3() },
         rSunDir: { value: new T2.Vector3(0, 1, 0) },
@@ -7081,6 +7093,7 @@ uniform float shPuddles;
 uniform sampler2D rOcc;
 uniform vec4 rOccInfo;
 uniform float rOccOn;
+uniform float rOccRes;
 varying vec3 vShWorldPos;
 varying vec3 vShWorldN;
 float shHash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -7113,19 +7126,28 @@ float shWetAmt;
 float shPuddle;
 float shShel;
 // Under cover? The rain engine's occlusion map holds the highest surface around the camera; a floor below it is
-// sheltered. Four taps soften the edge so the dry patch under an awning fades out where rain blows in.
+// sheltered. The map's texels are 16 cm squares, and asking it straight drew the dry patch under every sign and awning
+// as a staircase of them. So the answer (above or not) is blended over 4x4 texels with a cubic spline, which has no
+// corners left in it, and the place asked about wanders a little, as rain blowing in under an edge does.
+float shCover(vec2 cell, float y) {
+  if (cell.x < 0.0 || cell.y < 0.0 || cell.x >= rOccRes || cell.y >= rOccRes) return 0.0;
+  float h = texture2D(rOcc, (cell + 0.5) / rOccRes).r;
+  return h > -900.0 ? step(y + 0.3, h + rOccInfo.w) : 0.0;
+}
 float shShelter(vec3 wp) {
   if (rOccOn < 0.5) return 0.0;
+  vec2 xz = wp.xz + (vec2(shNoise(wp.xz * 1.9), shNoise(wp.xz * 1.9 + 19.7)) - 0.5) * 0.5;
+  vec2 q = (vec2(xz.x - rOccInfo.x, -(xz.y - rOccInfo.y)) / rOccInfo.z + 0.5) * rOccRes - 0.5;
+  if (q.x < -2.0 || q.y < -2.0 || q.x > rOccRes + 1.0 || q.y > rOccRes + 1.0) return 0.0;
+  vec2 b = floor(q), f = q - b, g = 1.0 - f, f2 = f * f, f3 = f2 * f;
+  vec2 w0 = g * g * g / 6.0, w1 = (4.0 - 6.0 * f2 + 3.0 * f3) / 6.0, w3 = f3 / 6.0, w2 = 1.0 - w0 - w1 - w3;
   float s = 0.0;
-  for (int k = 0; k < 4; k++) {
-    vec2 o = vec2(k == 0 ? 0.35 : k == 1 ? -0.35 : 0.0, k == 2 ? 0.35 : k == 3 ? -0.35 : 0.0);
-    vec2 xz = wp.xz + o;
-    vec2 uv = vec2(xz.x - rOccInfo.x, -(xz.y - rOccInfo.y)) / rOccInfo.z + 0.5;
-    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) continue;
-    float h = texture2D(rOcc, uv).r;
-    if (h > -900.0) s += step(wp.y + 0.3, h + rOccInfo.w);
+  for (int j = 0; j < 4; j++) {
+    float wy = j == 0 ? w0.y : j == 1 ? w1.y : j == 2 ? w2.y : w3.y, y = b.y + float(j) - 1.0;
+    s += wy * (w0.x * shCover(vec2(b.x - 1.0, y), wp.y) + w1.x * shCover(vec2(b.x, y), wp.y)
+             + w2.x * shCover(vec2(b.x + 1.0, y), wp.y) + w3.x * shCover(vec2(b.x + 2.0, y), wp.y));
   }
-  return s * 0.25;
+  return s;
 }
 void shSurface(vec3 wp, vec3 wn) {
   float up = clamp(wn.y, 0.0, 1.0);
@@ -7156,7 +7178,8 @@ void shSurface(vec3 wp, vec3 wn) {
         // the rain engine's occlusion height map (a 1x1 "nothing overhead" until the first pass)
         rOcc: { value: _Surfaces._emptyOcc(T2) },
         rOccInfo: { value: new T2.Vector4(0, 0, 1, 0) },
-        rOccOn: { value: 0 }
+        rOccOn: { value: 0 },
+        rOccRes: { value: 1 }
       };
       this.adopted = /* @__PURE__ */ new WeakSet();
       this.count = 0;
@@ -7218,17 +7241,35 @@ void shSurface(vec3 wp, vec3 wn) {
         }
         if (kind !== "lambert") {
           fs = fs.replace("#include <normal_fragment_maps>", `#include <normal_fragment_maps>
+  // water lies level: it fills the grain of wet ground (its normal map) and covers it in a puddle. Left in, every grain of
+  // the asphalt caught the sun or a lamp on its own, as a scatter of lone white pixels.
+  float shLost = 0.0;
+  if (shWetAmt > 0.01 && vShWorldN.y > 0.5) {
+    float film = max(shWetAmt * 0.8, shPuddle) * smoothstep(0.5, 0.9, vShWorldN.y);
+    normal = normalize(mix(normal, normalize((viewMatrix * vec4(vShWorldN, 0.0)).xyz), film));
+  }
   if (shRain > 0.01 && (shPuddle > 0.01 || shWetAmt > 0.5)) {
     vec2 rg = shRipples(vShWorldPos.xz, shTime) * shRain * mix(0.03, 0.15, shPuddle);
     vec3 nw = normalize(vec3(-rg.x, 1.0, -rg.y));
+    // a ring is about 3 cm across its crest: once a pixel covers more than that, rings are only noise, so they fade out
+    vec2 px = max(abs(dFdx(vShWorldPos.xz)), abs(dFdy(vShWorldPos.xz)));
     float k = max(shPuddle, (shWetAmt - 0.5) * 0.4) * smoothstep(0.9, 0.98, vShWorldN.y) * (1.0 - shShel);
+    float far = smoothstep(0.006, 0.030, max(px.x, px.y)), slope = shRain * mix(0.03, 0.15, shPuddle) * k;
+    shLost = slope * slope * far; k *= 1.0 - far;       // what the rings no longer bend, they still blur
     normal = normalize(mix(normal, normalize((viewMatrix * vec4(nw, 0.0)).xyz), k));
-  }`);
+  }` + (kind === "std" ? `
+  // wet ground is glossy, and the grain of its normal map turned every glint into a lone bright pixel: where the normal
+  // turns within a pixel, the gloss widens to cover the turn instead (Tokuyoshi and Kaplanyan 2019)
+  if (shWetAmt > 0.01) {
+    vec3 ndx = dFdx(normal), ndy = dFdy(normal);
+    float turn = min(dot(ndx, ndx) + dot(ndy, ndy), 0.18) + shLost;
+    roughnessFactor = sqrt(sqrt(pow(roughnessFactor, 4.0) + turn * shWetAmt));
+  }` : ""));
         }
         shader.fragmentShader = fs;
       };
       mat.customProgramCacheKey = function() {
-        return (prevKey ? prevKey.call(this) : "") + "|shigoto-wet2";
+        return (prevKey ? prevKey.call(this) : "") + "|shigoto-wet3";
       };
       mat.needsUpdate = true;
       return true;
@@ -8195,7 +8236,7 @@ void shSurface(vec3 wp, vec3 wn) {
           signs.blade(slot, x2, y2, z2, tx, tz, 0.12, h2, 1);
           lights.push({ pos: [x2 + ox + nx * 0.6, y2 + oy, z2 + oz + nz * 0.6], colour: new T2.Color(col).getHex(), range: 9, intensity: 0.6, sign: true });
         } else {
-          const w2 = Math.min(len * 0.8, s2.width || len - 1), t2 = s2.at != null ? s2.at : 0.5;
+          const w2 = Math.min(len * 0.8, s2.width || len - 1, 7.2), t2 = s2.at != null ? s2.at : 0.5;
           const x2 = p0[0] + ex * t2 + nx * 0.18, z2 = p0[1] + ez * t2 + nz * 0.18, y2 = y0 + groundH - 0.55;
           const slot = signs.fascia(text, col, key2 + "|" + (b2.id || b2.c) + "|f");
           signs.panel(slot, x2, y2, z2, tx, tz, nx, nz, w2, 0.9);
@@ -8257,7 +8298,7 @@ void shSurface(vec3 wp, vec3 wn) {
       if (SF) {
         const st = SF.style("cell|" + (seed || "") + "|" + text, { text }), ink = light ? "#141414" : "#ffffff";
         SF.panel(c2, s2.x, s2.y, s2.w, s2.h, st, col, ink);
-        SF.vertical(c2, text, s2.x + s2.w / 2, s2.y + 10, s2.y + s2.h - 6, st, ink, col, 48);
+        SF.vertical(c2, text, s2.x + s2.w / 2, s2.y + 12, s2.y + s2.h - 12, st, ink, col, 48, s2.w * 0.72);
         return s2;
       }
       c2.fillStyle = col;
@@ -8282,7 +8323,7 @@ void shSurface(vec3 wp, vec3 wn) {
         SF.panel(c2, s2.x, s2.y, s2.w, s2.h, st, col, ink);
         c2.textAlign = "center";
         c2.textBaseline = "middle";
-        SF.text(c2, text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, st, ink, col, 50, s2.w - 40);
+        SF.text(c2, text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, st, ink, col, 50, s2.w - 56, s2.h * 0.72);
         return s2;
       }
       c2.fillStyle = col;
@@ -8291,38 +8332,42 @@ void shSurface(vec3 wp, vec3 wn) {
       c2.font = this._font(50);
       c2.textAlign = "center";
       c2.textBaseline = "middle";
-      c2.fillText(text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2);
+      c2.fillText(text, s2.x + s2.w / 2, s2.y + s2.h / 2 + 2, s2.w - 56);
       return s2;
     }
-    _quad(slot, corners, n2) {
+    // a board w x h with round corners (Web/art/signshape.js); at(a, b) is the place a across and b up from its middle
+    _board(slot, w2, h2, at, n2) {
       if (!slot) return;
-      const S4 = this.size, u0 = slot.x / S4, u1 = (slot.x + slot.w) / S4, v1 = 1 - slot.y / S4, v0 = 1 - (slot.y + slot.h) / S4;
-      const uvs = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
-      for (const k2 of [0, 1, 2, 0, 2, 3]) {
-        this.pos.push(...corners[k2]);
-        this.uv.push(...uvs[k2]);
+      const S4 = this.size, SS = globalThis.SignShape, O2 = SS ? SS.points(w2, h2) : [[w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2], [-w2 / 2, -h2 / 2]];
+      const put = (q2) => {
+        this.pos.push(...at(q2[0], q2[1]));
+        this.uv.push((slot.x + slot.w * (q2[0] / w2 + 0.5)) / S4, 1 - (slot.y + slot.h * (0.5 - q2[1] / h2)) / S4);
         this.nor.push(...n2);
+      };
+      for (let i2 = 1; i2 < O2.length - 1; i2++) {
+        put(O2[0]);
+        put(O2[i2]);
+        put(O2[i2 + 1]);
       }
     }
     // a blade sign sticking out from the wall: text on both faces
     blade(slot, x2, y2, z2, tx, tz, thick, h2, w2) {
       const nx = -tz, nz = tx;
-      const cx = (a2, b2) => [x2 + nx * a2 + tx * b2, 0, z2 + nz * a2 + tz * b2];
-      const face = (side) => {
-        const off = side * thick / 2;
-        const c2 = [[-w2 / 2, -h2 / 2], [w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2]].map(([a2, yy]) => {
-          const p2 = cx(side > 0 ? a2 : -a2, off);
-          p2[1] = y2 + yy;
-          return p2;
-        });
-        this._quad(slot, c2, [tx * side, 0, tz * side]);
-      };
-      face(1);
-      face(-1);
+      const at = (a2, b2, t2) => [x2 - nx * a2 + tx * t2, y2 + b2, z2 - nz * a2 + tz * t2], e2 = thick / 2;
+      for (const s2 of [1, -1]) this._board(slot, w2, h2, (a2, b2) => at(a2 * s2, b2, e2 * s2), [tx * s2, 0, tz * s2]);
+      if (!slot || !globalThis.SignShape) return;
+      const O2 = SignShape.points(w2, h2), S4 = this.size, uv = (q2) => [(slot.x + slot.w * (q2[0] / w2 * 0.97 + 0.5)) / S4, 1 - (slot.y + slot.h * (0.5 - q2[1] / h2 * 0.97)) / S4];
+      O2.forEach((p2, i2) => {
+        const q2 = O2[(i2 + 1) % O2.length];
+        for (const [c2, t2] of [[p2, e2], [p2, -e2], [q2, -e2], [p2, e2], [q2, -e2], [q2, e2]]) {
+          this.pos.push(...at(c2[0], c2[1], t2));
+          this.uv.push(...uv(c2));
+          this.nor.push(-nx * c2[2], c2[3], -nz * c2[2]);
+        }
+      });
     }
     panel(slot, x2, y2, z2, tx, tz, nx, nz, w2, h2) {
-      const c2 = [[-w2 / 2, -h2 / 2], [w2 / 2, -h2 / 2], [w2 / 2, h2 / 2], [-w2 / 2, h2 / 2]].map(([a2, yy]) => [x2 + tx * a2, y2 + yy, z2 + tz * a2]);
-      this._quad(slot, c2, [nx, 0, nz]);
+      this._board(slot, w2, h2, (a2, b2) => [x2 + tx * a2, y2 + b2, z2 + tz * a2], [nx, 0, nz]);
     }
     mesh() {
       if (!this.pos.length) return null;
@@ -11082,16 +11127,20 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         g2.fillRect(pad, H2 * 0.19, Math.max(3, W3 * 3e-3), H2 * 0.62);
         g2.globalAlpha = 1;
         const family = fonts?.style ? fonts.style("interior:" + text, { text, stable: true, prefer: ["gothic", "corporate"], avoid: ["pixel", "cute"] }).family : "'Konto Sans','Yu Gothic',sans-serif";
-        let size = Math.round(H2 * 0.43);
-        g2.font = `600 ${size}px ${family}`;
-        while (g2.measureText(text).width > W3 - pad * 4 && size > H2 * 0.2) {
-          size--;
-          g2.font = `600 ${size}px ${family}`;
-        }
+        const room = W3 - pad * 5, ink = () => {
+          const m2 = g2.measureText(text);
+          return Math.max(m2.width, (m2.actualBoundingBoxLeft || 0) + (m2.actualBoundingBoxRight || 0));
+        };
         g2.textAlign = "center";
         g2.textBaseline = "middle";
         g2.fillStyle = fg;
-        g2.fillText(text, W3 * 0.52, H2 * 0.52, W3 - pad * 4);
+        let size = Math.round(H2 * 0.43);
+        g2.font = `600 ${size}px ${family}`;
+        for (let k2 = 0; k2 < 6 && ink() > room; k2++) {
+          size = Math.max(1, Math.floor(size * Math.min(0.98, room / ink()) * 10) / 10);
+          g2.font = `600 ${size}px ${family}`;
+        }
+        g2.fillText(text, W3 * 0.51, H2 * 0.52);
         const map = new T2.CanvasTexture(c2);
         map.encoding = T2.sRGBEncoding;
         map.anisotropy = 4;
@@ -11099,12 +11148,15 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         mat.userData.shDry = true;
         this.signs.set(key2, mat);
       }
-      const mesh = new T2.Mesh(new T2.PlaneGeometry(w2, h2), mat);
+      const SS = globalThis.SignShape, face = SS ? SS.geo(w2, h2) : new T2.PlaneGeometry(w2, h2), mesh = new T2.Mesh(face, mat);
       mesh.name = "Architectural sign \xB7 " + text;
-      this.box(mesh, w2 + 0.035, h2 + 0.035, 0.045, 0, 0, -0.028, "metal", 7832458);
-      this.box(mesh, 0.012, h2 + 0.018, 0.012, -w2 / 2 - 8e-3, 0, 1e-3, "metal", 12108486);
-      this.box(mesh, 0.012, h2 + 0.018, 0.012, w2 / 2 + 8e-3, 0, 1e-3, "metal", 12108486);
-      const back = new T2.Mesh(new T2.PlaneGeometry(w2, h2), mat);
+      if (SS) {
+        const board = new T2.Mesh(SS.geo(w2 + 0.035, h2 + 0.035, 0.045), this.material("metal", 7832458));
+        board.position.z = -0.028;
+        board.userData.shDry = true;
+        mesh.add(board);
+      } else this.box(mesh, w2 + 0.035, h2 + 0.035, 0.045, 0, 0, -0.028, "metal", 7832458);
+      const back = new T2.Mesh(face, mat);
       back.position.z = -0.054;
       back.rotation.y = Math.PI;
       mesh.add(back);
@@ -12856,9 +12908,354 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     }
   };
 
+  // src/vehicles/Sea.js
+  var TAU = Math.PI * 2;
+  var G4 = 9.81;
+  var deg = (a2) => [Math.cos(a2 * Math.PI / 180), Math.sin(a2 * Math.PI / 180)];
+  var FROM = 192;
+  var TRAINS = [
+    [18, 152, 0.62, 0.1],
+    [27, 121, 0.46, 0.14],
+    [4, 88, 0.27, 0.22],
+    [-16, 54, 0.08, 0.46],
+    [38, 35, 0.04, 0.44],
+    [8, 23, 0.02, 0.36],
+    [-37, 15.5, 0.01, 0.26],
+    [61, 10.4, 0, 0.18],
+    [-8, 7.1, 0, 0.125],
+    [84, 4.7, 0, 0.08]
+  ];
+  var SEA_TRAINS = TRAINS.length;
+  var SEA_STATES = {
+    // what the weather does to it (swell, wind)
+    clear: [1, 0.36],
+    cloudy: [1.1, 0.46],
+    drizzle: [1.1, 0.42],
+    rain: [1.3, 0.62],
+    storm: [1.95, 1.08],
+    fog: [0.7, 0.16]
+  };
+  var SEA_GLSL = `
+uniform vec4 uSeaW[SEA_N]; uniform vec4 uSeaA[SEA_N]; uniform vec4 uSeaB; uniform vec2 uSeaS;
+// the crests wander a little: no wave is a ruled line, and the trains never weave a pattern
+vec2 seaBend(vec2 p) { return p + vec2(7.0 * sin(p.y * 0.019 + 1.0) + 3.1 * sin(p.y * 0.047 - p.x * 0.013), 6.0 * sin(p.x * 0.016 + 2.0) + 2.7 * sin(p.x * 0.053 + p.y * 0.021)); }
+float seaOpen(float depth, vec4 s) {
+  float q = 0.34 * max(depth, 0.0) / max(uSeaS.x, 1e-3);
+  return q / pow(1.0 + q * q * q, 1.0 / 3.0) * (0.22 + 0.78 * smoothstep(20.0, 170.0, s.x)) * smoothstep(-2.0, 12.0, s.x) * s.w;
+}
+// breakers: x height, y its slope in the seaward direction, z how freshly broken the water is (fray: how ragged its front edge, in radians), w shoreward push
+vec4 seaShore(vec2 p, float depth, vec4 s, float fray) {
+  if (s.x > 190.0 || s.x < -34.0 || uSeaB.x <= 0.0) return vec4(0.0);
+  float open = min(length(s.yz), 1.0);
+  float jit = 1.3 * sin(p.x * 0.013 + p.y * 0.004) + 1.1 * sin(p.y * 0.017 - p.x * 0.006 + 2.0);
+  float f = uSeaB.y * s.x + uSeaB.z + jit;
+  float set = 0.66 + 0.34 * sin(p.x * 0.021 + p.y * 0.016 + uSeaS.y * 0.11) * sin(p.y * 0.019 - p.x * 0.009 - uSeaS.y * 0.07 + 1.0);
+  float rear = 1.0 - smoothstep(58.0, 185.0, s.x);
+  float A = uSeaB.x * open * set * s.w * rear * mix(0.22, 1.0, smoothstep(2.0, 38.0, s.x));
+  A = min(A, 0.74 * max(depth, 0.0) + 0.02);
+  float lean = 0.62 * rear, g = f - lean * (1.0 - cos(f));
+  float c = 0.5 + 0.5 * cos(g), h = A * (c * c * c - 0.3125);
+  float dh = -A * 1.5 * c * c * sin(g) * (1.0 - lean * sin(f)) * uSeaB.y;
+  float run = (1.0 - smoothstep(6.0, 34.0, abs(s.x))) * open * set * s.w;
+  float r = uSeaB.w * run * (0.35 + 0.65 * sin(uSeaB.z + jit - 0.9));
+  float q = fract((f + 0.55 + fray) / 6.2831853);
+  float fresh = (1.0 - smoothstep(50.0, 92.0, s.x)) * smoothstep(-30.0, -4.0, s.x) * exp(-2.0 * q) * smoothstep(0.0, 0.035, q) * open * set * s.w;
+  return vec4(h + r, dh, fresh, max(h, 0.0) * 0.9 * rear);
+}
+`;
+  var clamp01 = (v2) => v2 < 0 ? 0 : v2 > 1 ? 1 : v2;
+  var smooth2 = (a2, b2, x2) => {
+    const t2 = clamp01((x2 - a2) / (b2 - a2));
+    return t2 * t2 * (3 - 2 * t2);
+  };
+  var Sea = class {
+    constructor(opts = {}) {
+      this.level = opts.level || 0;
+      this.time = 0;
+      this.field = opts.field || null;
+      this.still = false;
+      this.waves = TRAINS.map((w2, i2) => {
+        const d2 = deg(FROM + w2[0]), k2 = TAU / w2[1];
+        return { dx: d2[0], dz: d2[1], k: k2, w: Math.sqrt(G4 * k2), a: 0, q: 1, L: w2[1], ph0: i2 * 2.399 % TAU, ph: 0 };
+      });
+      this.breaker = { A: 0, k: TAU / 36, w: TAU / 8.2, ph: 0, run: 0 };
+      this.sum = 0;
+      this._s = [0, 0, 0, 1];
+      this._b = {};
+      this._d = {};
+      this._h = {};
+      this.setState({ swell: 1, wind: 0.36 });
+      this.advance();
+    }
+    setState(s2) {
+      this.swell = s2.swell;
+      this.wind = s2.wind;
+      let sum = 0, steep = 0;
+      this.waves.forEach((W3, i2) => {
+        W3.a = TRAINS[i2][2] * s2.swell + TRAINS[i2][3] * s2.wind;
+        sum += W3.a;
+        steep += W3.a * W3.k;
+      });
+      const q2 = Math.min(1.25, 0.92 / Math.max(steep, 1e-3));
+      this.waves.forEach((W3) => {
+        W3.q = q2;
+      });
+      this.sum = sum;
+      this.breaker.A = 0.85 + 0.85 * s2.swell;
+      this.breaker.run = 0.2 + 0.2 * s2.swell;
+    }
+    // the phases for the clock as it stands (kept small, so the shader's floats stay exact however long the game has run)
+    advance() {
+      const t2 = this.time;
+      for (const W3 of this.waves) W3.ph = (W3.ph0 - W3.w * t2) % TAU;
+      this.breaker.ph = this.breaker.w * t2 % TAU;
+      this._t = t2;
+    }
+    _field(x2, z2, out) {
+      const F2 = this.field;
+      if (!F2) {
+        out[0] = 400;
+        out[1] = out[2] = 0;
+        out[3] = 1;
+        return 60;
+      }
+      const fx = Math.min(F2.w - 1, Math.max(0, x2 / F2.cell)), fz = Math.min(F2.h - 1, Math.max(0, z2 / (F2.cellZ || F2.cell)));
+      const x0 = Math.min(F2.w - 2, fx | 0), z0 = Math.min(F2.h - 2, fz | 0), tx = fx - x0, tz = fz - z0;
+      const a2 = (1 - tx) * (1 - tz), b2 = tx * (1 - tz), c2 = (1 - tx) * tz, d2 = tx * tz;
+      const i2 = (z0 * F2.w + x0) * 4, j2 = i2 + F2.w * 4, S4 = F2.shore, H2 = F2.ground;
+      for (let k2 = 0; k2 < 4; k2++) out[k2] = S4[i2 + k2] * a2 + S4[i2 + 4 + k2] * b2 + S4[j2 + k2] * c2 + S4[j2 + 4 + k2] * d2;
+      return this.level - (H2[i2] * a2 + H2[i2 + 4] * b2 + H2[j2] * c2 + H2[j2 + 4] * d2);
+    }
+    _open(depth, s2) {
+      const q2 = 0.34 * Math.max(depth, 0) / Math.max(this.sum, 1e-3);
+      return q2 / Math.cbrt(1 + q2 * q2 * q2) * (0.22 + 0.78 * smooth2(20, 170, s2[0])) * smooth2(-2, 12, s2[0]) * s2[3];
+    }
+    _shore(x2, z2, depth, s2, o2) {
+      const B2 = this.breaker;
+      o2.h = o2.dh = o2.push = o2.vy = 0;
+      if (s2[0] > 190 || s2[0] < -34 || B2.A <= 0) return o2;
+      const open = Math.min(Math.hypot(s2[1], s2[2]), 1), T2 = this._t;
+      const jit = 1.3 * Math.sin(x2 * 0.013 + z2 * 4e-3) + 1.1 * Math.sin(z2 * 0.017 - x2 * 6e-3 + 2);
+      const f2 = B2.k * s2[0] + B2.ph + jit;
+      const set = 0.66 + 0.34 * Math.sin(x2 * 0.021 + z2 * 0.016 + T2 * 0.11) * Math.sin(z2 * 0.019 - x2 * 9e-3 - T2 * 0.07 + 1);
+      const rear = 1 - smooth2(58, 185, s2[0]);
+      let A2 = B2.A * open * set * s2[3] * rear * (0.22 + 0.78 * smooth2(2, 38, s2[0]));
+      A2 = Math.min(A2, 0.74 * Math.max(depth, 0) + 0.02);
+      const lean = 0.62 * rear, g2 = f2 - lean * (1 - Math.cos(f2)), sg2 = Math.sin(g2);
+      const c2 = 0.5 + 0.5 * Math.cos(g2), h2 = A2 * (c2 * c2 * c2 - 0.3125), slope = -A2 * 1.5 * c2 * c2 * sg2 * (1 - lean * Math.sin(f2));
+      const run = (1 - smooth2(6, 34, Math.abs(s2[0]))) * open * set * s2[3];
+      o2.h = h2 + B2.run * run * (0.35 + 0.65 * Math.sin(B2.ph + jit - 0.9));
+      o2.dh = slope * B2.k;
+      o2.vy = slope * B2.w + B2.run * run * 0.65 * Math.cos(B2.ph + jit - 0.9) * B2.w;
+      o2.push = Math.max(h2, 0) * 0.9 * rear;
+      return o2;
+    }
+    // where the bit of water that rests at (px, pz) is now, how it moves, and the slope there
+    _at(px, pz, o2) {
+      const s2 = this._s, depth = this._field(px, pz, s2), A2 = this._open(depth, s2);
+      let ox = 0, oy = 0, oz = 0, vx = 0, vy = 0, vz = 0, sx = 0, sz = 0, sy = 1;
+      const bx = px + 7 * Math.sin(pz * 0.019 + 1) + 3.1 * Math.sin(pz * 0.047 - px * 0.013), bz = pz + 6 * Math.sin(px * 0.016 + 2) + 2.7 * Math.sin(px * 0.053 + pz * 0.021);
+      if (A2 > 1e-4) for (let i2 = 0; i2 < this.waves.length; i2++) {
+        const W3 = this.waves[i2], a2 = W3.a * A2, f2 = W3.k * (W3.dx * bx + W3.dz * bz) + W3.ph, c2 = Math.cos(f2), n2 = Math.sin(f2), q2 = W3.q * a2;
+        ox += W3.dx * q2 * c2;
+        oy += a2 * n2;
+        oz += W3.dz * q2 * c2;
+        vx += W3.dx * q2 * W3.w * n2;
+        vy -= a2 * W3.w * c2;
+        vz += W3.dz * q2 * W3.w * n2;
+        sx += W3.dx * W3.k * a2 * c2;
+        sz += W3.dz * W3.k * a2 * c2;
+        sy -= W3.k * q2 * n2;
+      }
+      const b2 = this._shore(px, pz, depth, s2, this._b);
+      if (b2.h !== 0 || b2.dh !== 0) {
+        const L3 = Math.hypot(s2[1], s2[2]) || 1, tx = s2[1] / L3, tz = s2[2] / L3;
+        ox += tx * b2.push;
+        oz += tz * b2.push;
+        oy += b2.h;
+        vy += b2.vy;
+        vx += tx * b2.push * this.breaker.w;
+        vz += tz * b2.push * this.breaker.w;
+        sx -= tx * b2.dh;
+        sz -= tz * b2.dh;
+      }
+      o2.ox = ox;
+      o2.oy = oy;
+      o2.oz = oz;
+      o2.vx = vx;
+      o2.vy = vy;
+      o2.vz = vz;
+      o2.sx = sx;
+      o2.sz = sz;
+      o2.sy = sy;
+      return o2;
+    }
+    sample(x2, z2, out) {
+      out = out || {};
+      if (this.still) {
+        out.y = this.level;
+        out.vx = out.vy = out.vz = 0;
+        out.nx = 0;
+        out.ny = 1;
+        out.nz = 0;
+        return out;
+      }
+      if (this._t !== this.time) this.advance();
+      const d2 = this._d;
+      this._at(x2, z2, d2);
+      for (let k2 = 0; k2 < 2; k2++) this._at(x2 - d2.ox, z2 - d2.oz, d2);
+      out.y = this.level + d2.oy;
+      out.vx = d2.vx;
+      out.vy = d2.vy;
+      out.vz = d2.vz;
+      const ny = Math.max(d2.sy, 0.05), L3 = Math.hypot(d2.sx, ny, d2.sz);
+      out.nx = -d2.sx / L3;
+      out.ny = ny / L3;
+      out.nz = -d2.sz / L3;
+      return out;
+    }
+    height(x2, z2) {
+      return this.sample(x2, z2, this._h).y;
+    }
+    // The uniforms of SEA_GLSL, as flat arrays the host keeps and hands to its materials.
+    uniforms(u2) {
+      u2 = u2 || { W: new Float32Array(SEA_TRAINS * 4), A: new Float32Array(SEA_TRAINS * 4), B: [0, 0, 0, 0], S: [0, 0] };
+      this.waves.forEach((w2, i2) => {
+        u2.W.set([w2.dx, w2.dz, w2.k, w2.q], i2 * 4);
+        u2.A.set([w2.a, w2.ph, w2.L, 0], i2 * 4);
+      });
+      const B2 = this.breaker;
+      u2.B[0] = B2.A;
+      u2.B[1] = B2.k;
+      u2.B[2] = B2.ph;
+      u2.B[3] = B2.run;
+      u2.S[0] = this.sum;
+      u2.S[1] = this._t % 62831.853;
+      return u2;
+    }
+  };
+  function buildField(ground, w2, h2, cell, isSea, cellZ) {
+    const N3 = w2 * h2, shore = new Float32Array(N3 * 4), R2 = 420;
+    const px = new Float32Array(N3).fill(NaN), pz = new Float32Array(N3);
+    const seed = (i2, x2, z2) => {
+      const gx = i2 % w2 * cell, gz = (i2 / w2 | 0) * cell;
+      if (px[i2] !== px[i2] || Math.hypot(px[i2] - gx, pz[i2] - gz) > Math.hypot(x2 - gx, z2 - gz)) {
+        px[i2] = x2;
+        pz[i2] = z2;
+      }
+    };
+    const cross2 = (i2, j2, dx, dz) => {
+      const a2 = ground[i2 * 4], b2 = ground[j2 * 4];
+      if (a2 < 0 === b2 < 0 || !isSea(a2 < 0 ? i2 : j2)) return;
+      const t2 = a2 / (a2 - b2), x2 = (i2 % w2 + dx * t2) * cell, z2 = ((i2 / w2 | 0) + dz * t2) * cell;
+      seed(i2, x2, z2);
+      seed(j2, x2, z2);
+    };
+    for (let z2 = 0; z2 < h2; z2++) for (let x2 = 0; x2 < w2; x2++) {
+      const i2 = z2 * w2 + x2;
+      if (x2 < w2 - 1) cross2(i2, i2 + 1, 1, 0);
+      if (z2 < h2 - 1) cross2(i2, i2 + w2, 0, 1);
+    }
+    const take = (i2, j2, x2, z2) => {
+      if (px[j2] !== px[j2]) return;
+      const gx = x2 * cell, gz = z2 * cell, d3 = Math.hypot(px[j2] - gx, pz[j2] - gz);
+      if (px[i2] !== px[i2] || d3 < Math.hypot(px[i2] - gx, pz[i2] - gz)) {
+        px[i2] = px[j2];
+        pz[i2] = pz[j2];
+      }
+    };
+    for (let pass = 0; pass < 2; pass++) {
+      for (let z2 = 0; z2 < h2; z2++) {
+        for (let x2 = 0; x2 < w2; x2++) {
+          const i2 = z2 * w2 + x2;
+          if (x2) take(i2, i2 - 1, x2, z2);
+          if (z2) {
+            take(i2, i2 - w2, x2, z2);
+            if (x2) take(i2, i2 - w2 - 1, x2, z2);
+            if (x2 < w2 - 1) take(i2, i2 - w2 + 1, x2, z2);
+          }
+        }
+        for (let x2 = w2 - 2; x2 >= 0; x2--) take(z2 * w2 + x2, z2 * w2 + x2 + 1, x2, z2);
+      }
+      for (let z2 = h2 - 1; z2 >= 0; z2--) {
+        for (let x2 = w2 - 1; x2 >= 0; x2--) {
+          const i2 = z2 * w2 + x2;
+          if (x2 < w2 - 1) take(i2, i2 + 1, x2, z2);
+          if (z2 < h2 - 1) {
+            take(i2, i2 + w2, x2, z2);
+            if (x2) take(i2, i2 + w2 - 1, x2, z2);
+            if (x2 < w2 - 1) take(i2, i2 + w2 + 1, x2, z2);
+          }
+        }
+        for (let x2 = 1; x2 < w2; x2++) take(z2 * w2 + x2, z2 * w2 + x2 - 1, x2, z2);
+      }
+    }
+    let d2 = new Float32Array(N3);
+    for (let i2 = 0; i2 < N3; i2++) {
+      const v2 = px[i2] === px[i2] ? Math.min(R2, Math.hypot(px[i2] - i2 % w2 * cell, pz[i2] - (i2 / w2 | 0) * cell)) : R2;
+      d2[i2] = isSea(i2) && ground[i2 * 4] < 0 ? v2 : -v2;
+    }
+    const raw = d2;
+    for (let pass = 0; pass < 2; pass++) {
+      const e2 = new Float32Array(N3);
+      for (let z2 = 0; z2 < h2; z2++) for (let x2 = 0; x2 < w2; x2++) {
+        let s2 = 0, n2 = 0;
+        for (let b2 = -1; b2 <= 1; b2++) for (let a2 = -1; a2 <= 1; a2++) {
+          const xx = x2 + a2, zz = z2 + b2;
+          if (xx < 0 || zz < 0 || xx >= w2 || zz >= h2) continue;
+          const k2 = (2 - Math.abs(a2)) * (2 - Math.abs(b2));
+          s2 += d2[zz * w2 + xx] * k2;
+          n2 += k2;
+        }
+        e2[z2 * w2 + x2] = s2 / n2;
+      }
+      d2 = e2;
+    }
+    const st = 4, ow = Math.ceil(w2 / st) + 1, oh = Math.ceil(h2 / st) + 1, op = new Float32Array(ow * oh), main = deg(FROM + 17);
+    for (let z2 = 0; z2 < oh; z2++) for (let x2 = 0; x2 < ow; x2++) {
+      let sum = 0, all = 0;
+      for (let k2 = -3; k2 <= 3; k2++) {
+        const a2 = Math.atan2(-main[1], -main[0]) + k2 * 0.24, wt = 1 - Math.abs(k2) * 0.2, ux = Math.cos(a2), uz = Math.sin(a2);
+        let clear = 1;
+        for (let r2 = 3; r2 < 110; r2 += 3) {
+          const gx = Math.round(x2 * st + ux * r2), gz = Math.round(z2 * st + uz * r2);
+          if (gx < 0 || gz < 0 || gx >= w2 || gz >= h2) break;
+          if (raw[gz * w2 + gx] < -cell) {
+            clear = r2 / 160;
+            break;
+          }
+        }
+        sum += clear * wt;
+        all += wt;
+      }
+      op[z2 * ow + x2] = 0.45 + 0.55 * sum / all;
+    }
+    const openAt = (x2, z2) => {
+      const fx = x2 / st, fz = z2 / st, a2 = fx | 0, b2 = fz | 0, u2 = fx - a2, v2 = fz - b2, c2 = Math.min(ow - 1, a2 + 1), e2 = Math.min(oh - 1, b2 + 1);
+      return (op[b2 * ow + a2] * (1 - u2) + op[b2 * ow + c2] * u2) * (1 - v2) + (op[e2 * ow + a2] * (1 - u2) + op[e2 * ow + c2] * u2) * v2;
+    };
+    for (let z2 = 0; z2 < h2; z2++) for (let x2 = 0; x2 < w2; x2++) {
+      const i2 = z2 * w2 + x2, x0 = x2 ? i2 - 1 : i2, x1 = x2 < w2 - 1 ? i2 + 1 : i2, z0 = z2 ? i2 - w2 : i2, z1 = z2 < h2 - 1 ? i2 + w2 : i2;
+      const gx = d2[x0] - d2[x1], gz = d2[z0] - d2[z1], L3 = Math.hypot(gx, gz), o2 = openAt(x2, z2);
+      const k2 = L3 > 1e-3 ? o2 * smooth2(0.25, 1.2, L3 / cell) / L3 : 0;
+      shore[i2 * 4] = d2[i2];
+      shore[i2 * 4 + 1] = gx * k2;
+      shore[i2 * 4 + 2] = gz * k2;
+      shore[i2 * 4 + 3] = 0.55 + 0.45 * (o2 - 0.45) / 0.55;
+    }
+    return { ground, shore, w: w2, h: h2, cell, cellZ: cellZ || cell };
+  }
+  function shelter(F2, x2, z2, r2, k2) {
+    const c2 = F2.cell, e2 = F2.cellZ, x0 = Math.max(0, Math.floor((x2 - r2) / c2)), x1 = Math.min(F2.w - 1, Math.ceil((x2 + r2) / c2)), z0 = Math.max(0, Math.floor((z2 - r2) / e2)), z1 = Math.min(F2.h - 1, Math.ceil((z2 + r2) / e2));
+    for (let j2 = z0; j2 <= z1; j2++) for (let i2 = x0; i2 <= x1; i2++) {
+      const m2 = k2 + (1 - k2) * smooth2(0.35, 1, Math.hypot(i2 * c2 - x2, j2 * e2 - z2) / r2), a2 = (j2 * F2.w + i2) * 4 + 3;
+      F2.shore[a2] = Math.min(F2.shore[a2], m2);
+    }
+  }
+
   // src/ragdoll/Ragdoll.js
   var clamp7 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
-  var smooth2 = (t2) => {
+  var smooth3 = (t2) => {
     t2 = clamp7(t2, 0, 1);
     return t2 * t2 * (3 - 2 * t2);
   };
@@ -13492,7 +13889,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     _getUp(rd, dt) {
       const step = rd.seq[rd.seqI], P3 = rd.P;
       rd.seqT += dt;
-      const k2 = smooth2(rd.seqT / step.T);
+      const k2 = smooth3(rd.seqT / step.T);
       for (let i2 = 0; i2 < N2; i2++) for (let c2 = 0; c2 < 3; c2++) {
         const o2 = i2 * 3 + c2, target = rd.from[o2] + (step.pose[i2][c2] - rd.from[o2]) * k2;
         P3[o2] += (target - P3[o2]) * 0.7;
@@ -13538,7 +13935,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     _blendOut(rd, dt) {
       const B2 = rd.blend, T2 = this.T;
       B2.t += dt;
-      const w2 = smooth2(B2.t / B2.T);
+      const w2 = smooth3(B2.t / B2.T);
       const pq = this._q[0], lq = this._q[1];
       for (const e2 of B2.bones) {
         if (e2.wq) {
@@ -13625,9 +14022,9 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
   };
 
   // src/skydive/Wind.js
-  var TAU = Math.PI * 2;
+  var TAU2 = Math.PI * 2;
   var clamp8 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
-  var smooth3 = (t2) => t2 * t2 * (3 - 2 * t2);
+  var smooth4 = (t2) => t2 * t2 * (3 - 2 * t2);
   var WIND_PRESETS = {
     clear: { u10: 3.2, gust: 0.22, veer: 0.35 },
     cloudy: { u10: 4.6, gust: 0.28, veer: 0.35 },
@@ -13645,7 +14042,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
   }
   function noise3(x2, y2, z2, seed) {
     const i2 = Math.floor(x2), j2 = Math.floor(y2), k2 = Math.floor(z2);
-    const fx = smooth3(x2 - i2), fy = smooth3(y2 - j2), fz = smooth3(z2 - k2);
+    const fx = smooth4(x2 - i2), fy = smooth4(y2 - j2), fz = smooth4(z2 - k2);
     const L3 = (a2, b2, t2) => a2 + (b2 - a2) * t2;
     const c00 = L3(hash3(i2, j2, k2, seed), hash3(i2 + 1, j2, k2, seed), fx), c10 = L3(hash3(i2, j2 + 1, k2, seed), hash3(i2 + 1, j2 + 1, k2, seed), fx);
     const c01 = L3(hash3(i2, j2, k2 + 1, seed), hash3(i2 + 1, j2, k2 + 1, seed), fx), c11 = L3(hash3(i2, j2 + 1, k2 + 1, seed), hash3(i2 + 1, j2 + 1, k2 + 1, seed), fx);
@@ -13722,15 +14119,15 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
           if (a2 > D2) {
             const s2 = a2 - D2, Lw = Math.min(H2, 2.5 * W3) * 3.2, wid = W3 * (1 + s2 / (Lw * 0.6));
             if (s2 < Lw * 1.6 && Math.abs(c2) < wid) {
-              const def = 0.78 * Math.exp(-s2 / Lw) * (1 - smooth3(clamp8((Math.abs(c2) - W3 * 0.6) / (wid - W3 * 0.6 + 1e-3), 0, 1))) * (rel > 0.85 ? 1 - (rel - 0.85) / 0.15 : 1);
+              const def = 0.78 * Math.exp(-s2 / Lw) * (1 - smooth4(clamp8((Math.abs(c2) - W3 * 0.6) / (wid - W3 * 0.6 + 1e-3), 0, 1))) * (rel > 0.85 ? 1 - (rel - 0.85) / 0.15 : 1);
               res.k *= 1 - def;
               res.kt *= 1 + 2.4 * def;
-              const fs = 0.2 * U2 / Math.max(4, 2 * W3), ph = Math.sin(TAU * fs * t2 - s2 / Math.max(6, W3) * 1.7);
+              const fs = 0.2 * U2 / Math.max(4, 2 * W3), ph = Math.sin(TAU2 * fs * t2 - s2 / Math.max(6, W3) * 1.7);
               res.x += dz * ph * def * U2 * 0.45;
               res.z += -dx * ph * def * U2 * 0.45;
             }
           } else if (a2 > -D2 - H2 * 0.55 && Math.abs(c2) < W3 + 4) {
-            const gap = Math.max(0, -D2 - a2), near = 1 - smooth3(clamp8(gap / (H2 * 0.55), 0, 1));
+            const gap = Math.max(0, -D2 - a2), near = 1 - smooth4(clamp8(gap / (H2 * 0.55), 0, 1));
             if (Math.abs(c2) < W3) {
               res.k *= 1 - 0.85 * near;
               const vert = rel > 0.7 ? (rel - 0.7) / 0.3 * 0.65 : -(0.7 - rel) / 0.7 * 0.4;
@@ -13759,10 +14156,10 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
   };
 
   // src/skydive/Skydiver.js
-  var G4 = 9.81;
+  var G5 = 9.81;
   var clamp9 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
   var lerp = (a2, b2, t2) => a2 + (b2 - a2) * t2;
-  var smooth4 = (t2) => {
+  var smooth5 = (t2) => {
     t2 = clamp9(t2, 0, 1);
     return t2 * t2 * (3 - 2 * t2);
   };
@@ -13863,7 +14260,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       this.lastAir.z = w2.z;
       const ax0 = v2.x - w2.x, ay0 = v2.y - w2.y, az0 = v2.z - w2.z;
       const V2 = Math.hypot(ax0, ay0, az0) || 1e-6, rho = airDensity(p2.y), q2 = 0.5 * rho * V2 * V2;
-      let fx = 0, fy = -this.mass * G4, fz = 0;
+      let fx = 0, fy = -this.mass * G5, fz = 0;
       if (this.phase === "freefall") {
         this.ffTime += dt;
         if (inp.deploy && first) this.startDeploy(ev);
@@ -13894,9 +14291,9 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         }
         if (this.fill > 0) {
           this.fill = Math.min(1, this.fill + dt * Math.max(V2, 4) / this.spec.fill);
-          const e2 = smooth4(this.fill);
-          const frac = this.spec.slider ? this.fill < 0.55 ? 0.085 * smooth4(this.fill / 0.55) : 0.085 + 0.915 * Math.pow(smooth4((this.fill - 0.55) / 0.45), 1.6) : Math.pow(e2, 1.6);
-          this.slider = this.spec.slider ? 1 - smooth4((this.fill - 0.35) / 0.65) : 0;
+          const e2 = smooth5(this.fill);
+          const frac = this.spec.slider ? this.fill < 0.55 ? 0.085 * smooth5(this.fill / 0.55) : 0.085 + 0.915 * Math.pow(smooth5((this.fill - 0.55) / 0.45), 1.6) : Math.pow(e2, 1.6);
+          this.slider = this.spec.slider ? 1 - smooth5((this.fill - 0.35) / 0.65) : 0;
           const cda = this.spec.area * 1.25 * frac;
           const k2 = q2 * cda / V2;
           fx -= k2 * ax0;
@@ -13921,7 +14318,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
         fz -= k2 * az0;
       }
       const axx = fx / this.mass, ayy = fy / this.mass, azz = fz / this.mass;
-      this.gload = Math.hypot(axx, ayy + G4, azz) / G4;
+      this.gload = Math.hypot(axx, ayy + G5, azz) / G5;
       if (this.phase === "deploy" || this.phase === "canopy" && this.t < 4) this.maxG = Math.max(this.maxG, this.gload);
       v2.x += axx * dt;
       v2.y += ayy * dt;
@@ -14080,7 +14477,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       const accel = (along - (this.prevAlong === void 0 ? along : this.prevAlong)) / Math.max(dt, 1e-4);
       this.prevAlong = along;
       const Lp = S4.lines;
-      this.swingPV += (-G4 / Lp * this.swingP - 1.4 * this.swingPV - clamp9(accel, -25, 25) / Lp) * dt;
+      this.swingPV += (-G5 / Lp * this.swingP - 1.4 * this.swingPV - clamp9(accel, -25, 25) / Lp) * dt;
       this.swingP = clamp9(this.swingP + this.swingPV * dt, -1.1, 1.1);
       return {
         x: L3 * lx - D2 * vx + sideF * hzz,
@@ -14131,7 +14528,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
     sakura: { cells: ["#f2efe8", "#e8a0b4", "#f2efe8", "#b8325a", "#f2efe8", "#b8325a", "#f2efe8", "#e8a0b4", "#f2efe8"], accent: "#b8325a", under: "#e5d9d6" }
   };
   var clamp10 = (v2, a2, b2) => v2 < a2 ? a2 : v2 > b2 ? b2 : v2;
-  var smooth5 = (t2) => {
+  var smooth6 = (t2) => {
     t2 = clamp10(t2, 0, 1);
     return t2 * t2 * (3 - 2 * t2);
   };
@@ -14321,7 +14718,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       const cf = (s2 + 1) / 2 * this.cells, cu = cf - Math.floor(cf), pillow = Math.sin(Math.PI * cu) * 0.045 * c2 * (0.4 + Math.sqrt(Math.max(v2, 0)) * 0.6) * (1 - v2 * 0.7);
       let yy = camber + (top ? t2 + pillow : -t2 * 0.35 - pillow * 0.6);
       const side = s2 < 0 ? st.brakeL : st.brakeR, tipW = 0.35 + 0.65 * Math.abs(s2);
-      const tail = smooth5((v2 - 0.62) / 0.38), defl = (side * 0.62 + st.flutter * Math.sin(st.t * 23 + s2 * 9) * 0.02) * tail * tipW;
+      const tail = smooth6((v2 - 0.62) / 0.38), defl = (side * 0.62 + st.flutter * Math.sin(st.t * 23 + s2 * 9) * 0.02) * tail * tipW;
       yy -= Math.sin(defl) * (v2 - 0.62) * c2 * 1.15;
       z2 += (1 - Math.cos(defl)) * (v2 - 0.62) * c2 * 0.5;
       const pit = -0.06 * st.risers;
@@ -14477,7 +14874,7 @@ body.titleup #stndg, body.paused #stndg, body.cutscene #stndg, body.titleup #stn
       const fill = st.phase === "canopy" ? 1 : st.phase === "deploy" ? clamp10(st.fill || 0, 0, 1) : 1;
       const stretch = st.phase === "deploy" ? clamp10(st.linesOut || 0, 0, 1) : 1;
       const H2 = S4.lines + 0.55;
-      const cellFill = (s2) => smooth5((fill - Math.abs(s2) * 0.45) / 0.55);
+      const cellFill = (s2) => smooth6((fill - Math.abs(s2) * 0.45) / 0.55);
       const P3 = (s2, v2, top) => {
         const f2 = cellFill(s2), q2 = this.shape(s2, v2, top, st);
         if (f2 >= 0.999) return q2;

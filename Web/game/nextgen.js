@@ -6,7 +6,8 @@
 //   reflections    screen-space reflections on every surface that faces up: roads, pavements, plazas, roofs. Dry asphalt and stone
 //                  give a faint grazing sheen; in the rain the ground darkens, puddles open up in world space (they stay put as you walk)
 //                  and turn to mirrors, so headlights, shop signs, lit windows and the sky all lie on the street. Rays that leave the
-//                  picture fall back to the sky they were heading for.
+//                  picture fall back to the sky they were heading for. They are drawn into a picture of their own first and smoothed
+//                  there (a 4x4 ordered pattern and a blur exactly as wide), so a wet street is smooth and not grainy.
 //   light in air   the sun scattered through the air on the far city (warmer towards the sun), a paler, hazier horizon on the sky,
 //                  and lite light shafts where towers and trees cut the sun out of the sky.
 //   street lamps   the lamp heads nearest the camera become real lights after dark: warm pools on road, walls, cars and coats, and a
@@ -32,7 +33,7 @@
   try { saved = localStorage.getItem("konto.nextgen"); } catch (e) { /* none */ }
 
   const NG = window.NEXTGEN = {
-    version: "1.1.0",
+    version: "1.2.0",
     on: saved !== "0", forced: /[?&]nextgen=1\b/.test(QS),
     level: 0, why: "",
     k: {
@@ -52,20 +53,30 @@
 
   // ------------------------------------------------------------------ the main pass
   const LAMPS = 14;
-  const FRAG = `#define LAMPS 14
+  const HEAD = `#define LAMPS 14
 precision highp float;
 varying vec2 vUv;
-uniform sampler2D tDiffuse, tDepth, tAdapt;
+uniform sampler2D tDiffuse, tDepth, tAdapt, tRefl, tShade;
+uniform vec2 uRRes;
 uniform mat4 uProj, uProjInv, uViewInv;
 uniform vec2 uRes, uSun;
 uniform vec3 uSunCol, uHaze, uSunDirW;
 uniform float uEdge, uShN, uShK;
+uniform sampler2D tSeaBed, tSeaShore; uniform vec4 uSeaGrid; uniform float uSeaOn;
+// the sand under the sea, the way it is drawn (the same sum as in game/ocean.js)
+${window.SEA ? SEA.groundGLSL : "float shoreGround(sampler2D t, vec2 p, vec2 n) { return -99.0; }"}
+float seaBed(vec2 p) { return shoreGround(tSeaBed, p * uSeaGrid.xy, uSeaGrid.zw); }
 uniform float uSteps, uDry, uWet, uPuddles, uPScale, uShafts, uShaftN, uMie, uHorizon, uDay, uTime, uAdaptOn, uAdaptKey, uAdaptMin, uAdaptMax, uAdaptPow, uFar, uCloud, uKnee, uLampK, uLampAir;
 uniform vec4 uL[LAMPS];
 uniform int uLN;
 uniform vec3 uLampCol, uDownV;
 
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233)) + uTime) * 43758.5453); }
+// An ordered 4x4 pattern instead of random noise. The marches below start each pixel at a different offset to hide their steps; with random
+// offsets that showed as grain crawling over every wet street. This one repeats every 4 pixels, so the 4-pixel blur in SMOOTH_FRAG takes it
+// out completely, and it stands still.
+float b2(vec2 a) { a = floor(a); return fract(a.x * 0.5 + a.y * a.y * 0.75); }
+float bayer(vec2 a) { return b2(a * 0.5) * 0.25 + b2(a) + 0.03125; }
+float ign(vec2 p) { return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
 float h2(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -122,7 +133,7 @@ vec4 trace(vec3 P, vec3 R, float jit, float rough) {
   if (ds.y > 0.0) m = min(m, (1.0 - s0.y) / ds.y); else if (ds.y < 0.0) m = min(m, -s0.y / ds.y);
   m = clamp(m, 0.0, 1.0);
   float zPrev = P.z, fPrev = 0.0;
-  for (int i = 1; i <= 40; i++) {
+  for (int i = 1; i <= 48; i++) {
     if (float(i) > uSteps) break;
     float f = pow((float(i) + jit * 0.7) / uSteps, 1.35) * m;              // closer together near the start
     if (f > m) break;
@@ -162,7 +173,7 @@ float lampSeen(vec3 P, vec3 N, vec3 l, float dl, float jit) {
 vec3 shafts(vec2 uv) {
   if (uShafts <= 0.001) return vec3(0.0);
   vec2 d = (uSun - uv) / uShaftN * 0.9;
-  vec2 p = uv + d * hash(uv * uRes);
+  vec2 p = uv + d * ign(gl_FragCoord.xy);
   float acc = 0.0, decay = 1.0;
   for (int i = 0; i < 24; i++) {
     if (float(i) >= uShaftN) break;
@@ -174,6 +185,95 @@ vec3 shafts(vec2 uv) {
   float r = length((uv - uSun) * vec2(uRes.x / uRes.y, 1.0));
   return uSunCol * acc / uShaftN * uShafts * 0.5 * exp(-r * 1.6);
 }
+// one lamp's (or shop window's) light on a point: how strong, and which of the two it is
+float lampOn(int i, vec3 P, vec3 N, out vec3 l, out float dl, out float lamp) {
+  l = uL[i].xyz - P; float d2 = dot(l, l); dl = sqrt(d2); l /= dl;
+  // a lamp's shade throws it downwards and a little outwards (w > 0); a shop window lights the pavement and the road before it, and little of the wall above (w < 0)
+  lamp = step(0.0, uL[i].w);
+  float ca = dot(-l, uDownV), cone = mix(mix(0.05, 0.50, smoothstep(-0.25, 0.55, ca)), smoothstep(0.06, 0.50, ca) * mix(1.45, 1.0, ca), lamp);
+  float win = clamp(1.0 - d2 * d2 / 2.6e6, 0.0, 1.0);
+  // the square law, scaled to 1 straight under a 7 m lamp; a shopfront is a wide window, so it eases off near the glass
+  float fall = mix(1.0 / (1.0 + d2 * 0.065), min(49.0 / (d2 + 6.0), 2.5), lamp);
+  return abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.9 + 0.1, 0.0) * fall;
+}
+// how a point of ground reflects: x how much, y how rough, z puddle, w how far it faces up
+vec4 ground(vec3 P, vec3 V, vec3 N, vec3 Nw, vec3 W, float dist) {
+  float up = smoothstep(0.86, 0.97, Nw.y);
+  // the sea reflects for itself (game/ocean.js): taken for wet ground, it turned to a sheet of glass in the rain
+  if (uSeaOn > 0.5 && W.y < 9.0 && up > 0.0 && texture2D(tSeaShore, (W.xz * uSeaGrid.xy + 0.5) / uSeaGrid.zw).r > -34.0) up *= 1.0 - smoothstep(0.02, 0.09, W.y - seaBed(W.xz)) * step(seaBed(W.xz), 0.4);
+  if (up <= 0.0 || uSteps < 0.5 || dist >= 420.0) return vec4(0.0);
+  float pud = smoothstep(0.42, 0.68, vnoise(W.xz * uPScale) * 0.65 + vnoise(W.xz * uPScale * 3.1) * 0.35) * uPuddles;
+  // the rough part of a wet road scatters its reflection; puddles are glass
+  float rough = mix(mix(0.40, 0.09, uWet), 0.0, pud);
+  float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 5.0);
+  float k = mix(uDry * F, mix(0.08 + 0.55 * F, 0.55 + 0.45 * F, pud), uWet);   // dry: a grazing sheen only
+  return vec4(k * up * (1.0 - smoothstep(240.0, 420.0, dist)), rough, pud, up);
+}
+// the smoothed reflection (or lamp shadow) here: its four nearest texels, leaving out those on another level (a kerb, a car roof)
+vec4 resolve(sampler2D t, vec2 uv, float h, float dist) {
+  vec2 q = uv * uRRes - 0.5, b = floor(q), f = q - b; vec4 a = vec4(0.0); float w = 0.0;
+  for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+    vec2 o = vec2(float(i), float(j)), s = (clamp(b + o, vec2(0.0), uRRes - 1.0) + 0.5) / uRRes;
+    vec4 v = texture2D(t, s);
+    if (v.a <= 0.0) continue;
+    float g = (mix(1.0 - f.x, f.x, o.x) * mix(1.0 - f.y, f.y, o.y) + 1e-3) * exp(-abs(dot(viewPos(s, texture2D(tDepth, s).x), -uDownV) - h) / (0.04 + 0.003 * dist));
+    a += v * g; w += g;
+  }
+  return w > 1e-5 ? a / w : vec4(0.0);
+}
+`;
+  // The reflections on their own, before the main pass, so they can be smoothed: colour x trust, trust (0 = not ground).
+  const REFL_FRAG = HEAD + `
+void main() {
+  gl_FragColor = vec4(0.0);
+  float d = texture2D(tDepth, vUv).x;
+  if (d >= 0.99999) return;
+  vec3 P = viewPos(vUv, d), V = normalize(P), N = depthNormal(vUv, P);
+  float dist = length(P);
+  vec4 g = ground(P, V, N, mat3(uViewInv) * N, (uViewInv * vec4(P, 1.0)).xyz, dist);
+  if (g.x <= 0.004) return;
+  // the ground is flat: its own up is steadier than the depth buffer's normal, and keeps the reflection still
+  vec3 R = reflect(V, normalize(mix(N, -uDownV, smoothstep(0.93, 0.985, (mat3(uViewInv) * N).y))));
+  vec4 r = trace(P, R, bayer(gl_FragCoord.xy) - 0.5, g.y);
+  float a = max(r.a, 0.004);
+  gl_FragColor = vec4(min(r.rgb, vec3(24.0)) * a, a);
+}`;
+  // The lamps' shadows on the ground the same way: how much of the nearest lamps' light arrives.
+  const SHADE_FRAG = HEAD + `
+void main() {
+  gl_FragColor = vec4(0.0);
+  float d = texture2D(tDepth, vUv).x;
+  if (d >= 0.99999) return;
+  vec3 P = viewPos(vUv, d), N = depthNormal(vUv, P);
+  if ((mat3(uViewInv) * N).y <= 0.8) return;
+  float all = 0.0, got = 0.0;
+  for (int i = 0; i < 5; i++) {
+    if (float(i) >= uShN || i >= uLN) break;
+    vec3 l; float dl, lamp, e = lampOn(i, P, N, l, dl, lamp);
+    if (e <= 0.02) continue;
+    all += e; got += e * lampSeen(P, N, l, dl, bayer(gl_FragCoord.xy + float(i) * vec2(1.0, 2.0)));
+  }
+  gl_FragColor = vec4(vec3(all > 0.0 ? got / all : 1.0), 1.0);
+}`;
+  // Takes the 4x4 pattern out of either: a 5x5 window whose outer ring counts half is exactly 4 pixels wide, and centred. Only neighbours at
+  // the same height count, so nothing leaks over a kerb or round a shoe.
+  const SMOOTH_FRAG = HEAD + `
+void main() {
+  vec4 c0 = texture2D(tRefl, vUv);
+  if (c0.a <= 0.0) { gl_FragColor = vec4(0.0); return; }
+  vec3 P = viewPos(vUv, texture2D(tDepth, vUv).x);
+  float h = dot(P, -uDownV), lim = 0.04 + 0.003 * length(P), w = 0.0; vec4 a = vec4(0.0);
+  for (int j = -2; j <= 2; j++) for (int i = -2; i <= 2; i++) {
+    vec2 s = vUv + vec2(float(i), float(j)) / uRRes;
+    if (s.x < 0.0 || s.y < 0.0 || s.x > 1.0 || s.y > 1.0) continue;
+    vec4 v = texture2D(tRefl, s);
+    if (v.a <= 0.0) continue;
+    float g = (abs(float(i)) > 1.5 ? 0.5 : 1.0) * (abs(float(j)) > 1.5 ? 0.5 : 1.0) * exp(-abs(dot(viewPos(s, texture2D(tDepth, s).x), -uDownV) - h) / lim);
+    a += v * g; w += g;
+  }
+  gl_FragColor = a / max(w, 1e-5);
+}`;
+  const FRAG = HEAD + `
 void main() {
   vec2 uv = vUv;
   vec3 c = texture2D(tDiffuse, uv).rgb;
@@ -197,23 +297,20 @@ void main() {
     // ----- street lamps: a real light under every lamp head near the camera, on whatever is there (road, coat, car, wall)
     if (uLN > 0) {
       vec3 g = vec3(0.0);
+      float seen = 1.0;
+      if (uShN > 0.5 && Nw.y > 0.8) { vec4 sh = resolve(tShade, uv, dot(P, -uDownV), dist); if (sh.a > 0.0) seen = 1.0 - uShK * (1.0 - sh.r); }
       for (int i = 0; i < LAMPS; i++) {
         if (i >= uLN) break;
-        vec3 l = uL[i].xyz - P; float d2 = dot(l, l), dl = sqrt(d2); l /= dl;
-        // a lamp's shade throws it downwards and a little outwards (w > 0); a shop window lights the pavement and the road before it, and little of the wall above (w < 0)
-        float lamp = step(0.0, uL[i].w), ca = dot(-l, uDownV), cone = mix(mix(0.05, 0.50, smoothstep(-0.25, 0.55, ca)), smoothstep(0.06, 0.50, ca) * mix(1.45, 1.0, ca), lamp);
-        float win = clamp(1.0 - d2 * d2 / 2.6e6, 0.0, 1.0);
-        // the square law, scaled to 1 straight under a 7 m lamp; a shopfront is a wide window, so it eases off near the glass
-        float fall = mix(1.0 / (1.0 + d2 * 0.065), min(49.0 / (d2 + 6.0), 2.5), lamp);
-        float e = abs(uL[i].w) * cone * win * win * max(dot(N, l) * 0.9 + 0.1, 0.0) * fall;
-        if (e > 0.02 && float(i) < uShN && Nw.y > 0.8) e *= 1.0 - uShK * (1.0 - lampSeen(P, N, l, dl, hash(uv * uRes + float(i) * 3.7)));
+        vec3 l; float dl, lamp, e = lampOn(i, P, N, l, dl, lamp);
+        if (float(i) < uShN) e *= seen;
         g += (lamp > 0.5 ? uLampCol : vec3(1.0, 0.80, 0.60)) * e;
       }
       // the picture stands in for the surface's own colour; what already glows (signs, windows) is not lit a second time
       c += (c * exp(-lum(c) * 7.0) + 0.0035) * g * uLampK;
     }
     // ----- pressed edges: how far the surface either side falls away from (or rises above) this point's own plane
-    if (uEdge > 0.0 && dist < 90.0) {
+    // (near things only: on a building across the street it drew a pale outline round every window)
+    if (uEdge > 0.0 && dist < 34.0) {
       float w = 0.08 + dist * 0.0026;                                  // metres; never under a pixel or two
       vec2 o = clamp(vec2(uProj[0][0], uProj[1][1]) * 0.5 * w / dist, 1.3 / uRes, vec2(0.02));
       vec3 a0 = viewPos(uv + vec2(o.x, 0.0), texture2D(tDepth, uv + vec2(o.x, 0.0)).x) - P, a1 = viewPos(uv - vec2(o.x, 0.0), texture2D(tDepth, uv - vec2(o.x, 0.0)).x) - P;
@@ -222,28 +319,17 @@ void main() {
       float lim = w * 5.0, ka = step(length(a0), lim) * step(length(a1), lim), kb = step(length(b0), lim) * step(length(b1), lim);
       float bend = (dot(N, a0 + a1) * ka + dot(N, b0 + b1) * kb) / w;   // under 0: an outer edge; over 0: an inner corner
       bend = sign(bend) * smoothstep(0.10, 0.9, abs(bend));
-      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(55.0, 90.0, dist));
+      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(14.0, 34.0, dist)) * smoothstep(2.5, 7.0, dist);   // (not on a face held close: it drew the facets of the cheek and jaw as lines)
     }
     // ----- reflections on what faces up
-    float up = smoothstep(0.86, 0.97, Nw.y);
-    if (up > 0.0 && uSteps > 0.5 && dist < 420.0) {
-      float pud = smoothstep(0.42, 0.68, vnoise(W.xz * uPScale) * 0.65 + vnoise(W.xz * uPScale * 3.1) * 0.35) * uPuddles;
-      float wet = uWet;
-      // the rough part of a wet road scatters its reflection; puddles are glass
-      float rough = mix(mix(0.40, 0.09, wet), 0.0, pud);
-      // the ground is flat: its own up is steadier than the depth buffer's normal, and keeps the reflection still
-      vec3 R = reflect(V, normalize(mix(N, -uDownV, smoothstep(0.93, 0.985, Nw.y))));
-      float ndv = clamp(dot(-V, N), 0.0, 1.0);
-      float F = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
-      float k = uDry * F;                                   // dry: a grazing sheen only
-      k = mix(k, mix(0.08 + 0.55 * F, 0.55 + 0.45 * F, pud), wet);
-      k *= up * (1.0 - smoothstep(240.0, 420.0, dist));
-      if (k > 0.004) {
-        vec4 r = trace(P, R, hash(uv * uRes + 4.1) - 0.5, rough);
-        c *= 1.0 - wet * mix(0.3, 0.55, pud) * up;          // wet stone and asphalt darken
-        c = mix(c, min(r.rgb, vec3(mix(1.6, 6.0, wet))), k * r.a);
+    vec4 G = ground(P, V, N, Nw, W, dist);
+    if (G.w > 0.0) {
+      if (G.x > 0.004) {
+        vec4 r = resolve(tRefl, uv, dot(P, -uDownV), dist);
+        c *= 1.0 - uWet * mix(0.3, 0.55, G.z) * G.w;        // wet stone and asphalt darken
+        if (r.a > 0.0) c = mix(c, min(r.rgb / r.a, vec3(mix(1.6, 6.0, uWet))), G.x * r.a);
       } else {
-        c *= 1.0 - wet * 0.3 * up;
+        c *= 1.0 - uWet * 0.3 * G.w;
       }
     }
     // ----- the sun in the air over distance
@@ -272,6 +358,8 @@ void main() {
   if (over > 0.0) c *= (uKnee + over / (1.0 + over * 0.45)) / mx;
   gl_FragColor = vec4(max(c, 0.0), 1.0);
 }`;
+
+  NG.glsl = { main: FRAG, refl: REFL_FRAG, shade: SHADE_FRAG, smooth: SMOOTH_FRAG };      // for Game/tools/wet-ground-test.mjs
 
   // the frame's average brightness (a log average over a 12x8 grid), blended into last frame's
   const ADAPT_FRAG = `
@@ -336,7 +424,8 @@ void main() {
     try { if (window.GPU_GUARD && GPU_GUARD.on) return 1; } catch (e) { /* none */ }
     return gfx.tier === "ultra" ? 3 : 2;
   }
-  const STEPS = [0, 12, 20, 30], SHAFT_N = [0, 0, 12, 20];
+  const STEPS = [0, 16, 28, 40], RSCALE = [0, 0.6, 0.75, 1],      // steps per reflected ray, and the size of the reflection picture
+    SHAFT_N = [0, 0, 12, 20];
 
   // ------------------------------------------------------------------ build
   let adaptA = null, adaptB = null, adaptQ = null, adaptMat = null;
@@ -344,11 +433,11 @@ void main() {
     if (NG.pass || typeof fx !== "object" || !fx.composer || !THREE.ShaderPass || !fx.p || !fx.p.ssao) return NG.pass;
     const pass = new THREE.ShaderPass({
       uniforms: {
-        tDiffuse: { value: null }, tDepth: { value: null }, tAdapt: { value: null },
+        tDiffuse: { value: null }, tDepth: { value: null }, tAdapt: { value: null }, tRefl: { value: null }, tShade: { value: null }, uRRes: { value: new THREE.Vector2(2, 2) },
         uProj: { value: new THREE.Matrix4() }, uProjInv: { value: new THREE.Matrix4() }, uViewInv: { value: new THREE.Matrix4() },
         uRes: { value: new THREE.Vector2(2, 2) }, uSun: { value: new THREE.Vector2(0.5, 0.5) },
         uSunCol: { value: new THREE.Color(1, 0.9, 0.8) }, uHaze: { value: new THREE.Color(0.7, 0.75, 0.8) }, uSunDirW: { value: new THREE.Vector3(0, 1, 0) },
-        uEdge: { value: 0 }, uShN: { value: 0 }, uShK: { value: 0 }, uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 },
+        uEdge: { value: 0 }, uShN: { value: 0 }, uShK: { value: 0 }, uSteps: { value: 0 }, uDry: { value: 0 }, uWet: { value: 0 }, uPuddles: { value: 0 }, uPScale: { value: 0.09 }, tSeaBed: { value: null }, tSeaShore: { value: null }, uSeaGrid: { value: new THREE.Vector4(1, 1, 1, 1) }, uSeaOn: { value: 0 },
         uShafts: { value: 0 }, uShaftN: { value: 12 }, uMie: { value: 0 }, uHorizon: { value: 0 }, uDay: { value: 1 }, uTime: { value: 0 },
         uAdaptOn: { value: 0 }, uAdaptKey: { value: 0.3 }, uAdaptMin: { value: 0.8 }, uAdaptMax: { value: 1.7 }, uAdaptPow: { value: 0.5 }, uFar: { value: 1000 },
         uCloud: { value: 0 }, uKnee: { value: 1.6 }, uLampK: { value: 0 }, uLampAir: { value: 0 }, uLN: { value: 0 }, uLampCol: { value: new THREE.Color(1.0, 0.76, 0.48) }, uDownV: { value: new THREE.Vector3(0, -1, 0) },
@@ -373,6 +462,27 @@ void main() {
     adaptA = rt(); adaptB = rt();
     adaptMat = new THREE.ShaderMaterial({ uniforms: { tSrc: { value: null }, tPrev: { value: null }, tDepth: { value: null }, uBlend: { value: 1 } }, vertexShader: VERT, fragmentShader: ADAPT_FRAG, depthTest: false, depthWrite: false });
     adaptQ = new THREE.FullScreenQuad(adaptMat);
+    // the reflections and lamp shadows, drawn and smoothed just before the main pass; they read the same uniforms (by reference)
+    const reader = {}; for (const k in pass.uniforms) reader[k] = pass.uniforms[k];
+    const fsq = (frag, u) => new THREE.FullScreenQuad(new THREE.ShaderMaterial({ uniforms: u, vertexShader: VERT, fragmentShader: frag, depthTest: false, depthWrite: false }));
+    const reflQ = fsq(REFL_FRAG, reader), shadeQ = fsq(SHADE_FRAG, reader), smoothQ = fsq(SMOOTH_FRAG, Object.assign({}, reader, { tRefl: { value: null } }));
+    const buf = type => new THREE.WebGLRenderTarget(2, 2, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, format: THREE.RGBAFormat, type, depthBuffer: false, stencilBuffer: false });
+    const raw = buf(THREE.HalfFloatType), refl = buf(THREE.HalfFloatType), shade = buf(THREE.UnsignedByteType);
+    NG.quads = [reflQ, shadeQ, smoothQ];
+    function before(r, readBuffer) {
+      const u = pass.uniforms, S = RSCALE[NG.level] || 0.75, w = Math.max(2, Math.round(u.uRes.value.x * S)), h = Math.max(2, Math.round(u.uRes.value.y * S));
+      if (raw.width !== w || raw.height !== h) [raw, refl, shade].forEach(t => t.setSize(w, h));
+      u.uRRes.value.set(w, h); u.tDiffuse.value = readBuffer.texture; u.tRefl.value = u.tShade.value = null;
+      const was = r.getRenderTarget(), draw = (q, out) => {
+        r.setRenderTarget(raw); q.render(r);
+        smoothQ.material.uniforms.tRefl.value = raw.texture;
+        r.setRenderTarget(out); smoothQ.render(r);
+      };
+      draw(reflQ, refl);
+      if (u.uLN.value > 0 && u.uShN.value > 0) draw(shadeQ, shade);
+      u.tRefl.value = refl.texture; u.tShade.value = shade.texture;
+      r.setRenderTarget(was);
+    }
     // measure the frame just before the main pass reads it: the pass's own render is wrapped
     const render = pass.render.bind(pass);
     pass.render = function (r, writeBuffer, readBuffer, dt, mask) {
@@ -384,6 +494,7 @@ void main() {
         const t = adaptA; adaptA = adaptB; adaptB = t;
         pass.uniforms.tAdapt.value = adaptA.texture;
       }
+      before(r, readBuffer);
       return render(r, writeBuffer, readBuffer, dt, mask);
     };
     NG.pass = pass; NG.blurPass = blur;
@@ -448,6 +559,8 @@ void main() {
     u.uSteps.value = STEPS[L];
     u.uDry.value = K.dry * (indoor ? 2.5 : 1);           // polished indoor floors get more of it
     u.uWet.value = wet * K.wet; u.uPuddles.value = Math.max(pud, wet * 0.6); u.uPScale.value = K.puddleScale;
+    const SU = window.SEA && SEA.patch && !indoor ? SEA.patch.U : null; u.uSeaOn.value = SU ? 1 : 0;
+    if (SU) { u.tSeaBed.value = SU.tHeightF.value; u.tSeaShore.value = SU.tShore.value; u.uSeaGrid.value.set(SU.gridK.value.x, SU.gridK.value.y, SU.gridN.value.x, SU.gridN.value.y); }
     // the sun
     let on = 0, day = 0;
     try {
@@ -523,7 +636,7 @@ void main() {
     if (NG.level > 0 && !NG.checked && NG.frames > 2) {
       NG.checked = true;
       const bad = m => { const q = renderer.properties.get(m).program || renderer.properties.get(m).currentProgram; return !!(q && q.diagnostics && q.diagnostics.runnable === false); };
-      if (bad(pass.material) || bad(adaptMat)) { NG.on = NG.forced = false; NG.why = "shader"; console.warn("[NextGen] this graphics driver cannot build the light pass; it is off"); }
+      if (bad(pass.material) || bad(adaptMat) || NG.quads.some(q => bad(q.material))) { NG.on = NG.forced = false; NG.why = "shader"; console.warn("[NextGen] this graphics driver cannot build the light pass; it is off"); }
     }
   }
 

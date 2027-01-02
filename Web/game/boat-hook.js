@@ -1,12 +1,12 @@
-// Piers, and the boats tied up at them that Seiko can steal and drive (the Shigoto boat dynamics: SHIGOTO.Boat, SHIGOTO.Ocean).
+// Piers, and the boats tied up at them that Seiko can hire and drive (with ?lawful=0, steal: lawful.js) (the Shigoto boat dynamics: SHIGOTO.Boat, SHIGOTO.Ocean).
 //
 // Piers: timber jetties on tarred piles, built out from the shore round the capital's waterfront, every coastal town and the three holiday
 // islands, out to water deep enough to float a boat. Each has a plank deck you walk on, a ramp up from the shore, lamps, bollards, a life
 // ring, ladders, and a T-head at the end. Boats lie alongside on either side: a sport runabout, a rigid inflatable, jet skis, an open
 // fishing skiff and the white fibreglass gyosen you see in every Japanese harbour.
 //
-// Stealing one: walk up to it on the pier and press F / Y. Seiko climbs in and starts it; that is a crime (a wanted star and lost honor),
-// the first time. After that the boat is the one you took and you can come back to it.
+// Taking one: walk up to it on the pier and press F / Y. Seiko pays the day's hire (LAWFUL.hire) and climbs in, and can come back to it.
+// With ?lawful=0 he steals it instead: a crime (a wanted star and lost honor) the first time.
 //
 // Driving: the hull is simulated, not animated (Engine/src/vehicles/Boat.js): it floats at its real draft on the swell the water shader
 // draws, climbs onto the plane, banks into turns, ventilates its prop off a crest, runs aground on a beach and bumps off a quay.
@@ -30,16 +30,22 @@
   const tmpV = new THREE.Vector3(), tmpQ = new THREE.Quaternion();
 
   // ---- the sea, as the water shader draws it ---------------------------------------------------------------------------------------
-  // The swell is the water material's own: wAmp (0 on tiers without the wave patch, so a flat sea there), faded in the shallows the way
-  // the shader fades it, and timed by the same clock (water.t).
+  // game/ocean.js owns it: the very waves on screen, in the same place at the same moment (flat on a machine that draws it flat). Without
+  // it (?sea=0) the older six waves: the water material's wAmp, faded in the shallows the way that shader fades it, on the same clock.
+  const shared = window.SEA && SEA.on ? SEA.sea : null;
   function seaAmp() {
     try { for (const U of water.mats) if (U.wAmp && U.wAmp.value > 0) return U.wAmp.value; } catch (e) { /* no water yet */ }
     return 0;
   }
   const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-  const sea = new SHIGOTO.Ocean({ amp: (x, z) => seaAmpNow * smooth(0.3, 7.0, -world.sampleHeight(x, z)) });
+  const sea = shared || new SHIGOTO.Ocean({ amp: (x, z) => seaAmpNow * smooth(0.3, 7.0, -world.sampleHeight(x, z)) });
   let seaAmpNow = 0;
-  function seaSync() { seaAmpNow = seaAmp(); sea.time = (typeof water !== "undefined" && water.t) || 0; }
+  function seaSync() {
+    if (shared) { shared.still = !SEA.patch; return; }
+    seaAmpNow = seaAmp(); sea.time = (typeof water !== "undefined" && water.t) || 0;
+  }
+  // a pier is built where the water is quiet, and a moored boat has to stay under its deck
+  function quiet(p) { if (shared) { SEA.shelter(p.x0 + p.ux * p.len * 0.7, p.z0 + p.uz * p.len * 0.7, p.len * 0.6 + 75, 0.3); } }
   const W = {
     sea: sea,
     ground: (x, z) => world.sampleHeight(x, z),
@@ -164,7 +170,7 @@
   function nameTex(txt) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 96;
     const g = cv.getContext("2d"); g.clearRect(0, 0, 512, 96); g.fillStyle = "#16202c";
-    g.font = "800 64px " + (typeof UI === "string" ? UI : "sans-serif"); g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(txt, 256, 50);
+    g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, txt, 256, 50, 480, 64, "800 {}px " + (typeof UI === "string" ? UI : "sans-serif"));
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t;
   }
 
@@ -509,7 +515,7 @@
       for (let y = -0.6; y < DECK_Y; y += 0.3) K.add(cylM(0.016, 0.016, 0.44, 6), steel, sd * (PIER_HW + 0.05), y, s, Math.PI / 2);
     });
     // a sign at the shore end
-    const sg = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshStandardMaterial({ map: signTex(where), roughness: 0.6 }));
+    const sg = new THREE.Mesh(SignShape.geo(1.6, 0.5), new THREE.MeshStandardMaterial({ map: signTex(where), roughness: 0.6 }));
     sg.position.set(-PIER_HW - 0.06, g0 + 1.6, 0.8); sg.rotation.y = -Math.PI / 2; G.add(sg);
     K.add(boxM(0.1, 1.9, 0.1), timber, -PIER_HW - 0.1, g0 + 0.95, 0.2); K.add(boxM(0.1, 1.9, 0.1), timber, -PIER_HW - 0.1, g0 + 0.95, 1.4);
     K.build(G);
@@ -555,10 +561,10 @@
   }
   function signTex(where) {
     const cv = document.createElement("canvas"); cv.width = 512; cv.height = 160; const g = cv.getContext("2d");
-    g.fillStyle = "#14324f"; g.fillRect(0, 0, 512, 160); g.strokeStyle = "#f2efe6"; g.lineWidth = 6; g.strokeRect(8, 8, 496, 144);
+    g.fillStyle = "#14324f"; g.fillRect(0, 0, 512, 160); g.strokeStyle = "#f2efe6"; SignShape.border(g, 0, 0, 512, 160, 9, 6);
     g.fillStyle = "#f2efe6"; g.textAlign = "center"; g.textBaseline = "middle";
     g.font = "800 54px " + (typeof UI === "string" ? UI : "sans-serif"); g.fillText("桟橋", 256, 58);
-    g.font = "700 30px " + (typeof UI === "string" ? UI : "sans-serif"); g.fillText((where || "PIER").toUpperCase() + "  ·  PIER", 256, 116);
+    SignShape.text(g, (where || "PIER").toUpperCase() + "  ·  PIER", 256, 116, 420, 30, "700 {}px " + (typeof UI === "string" ? UI : "sans-serif"));
     const t = new THREE.CanvasTexture(cv); t.encoding = THREE.sRGBEncoding; return t;
   }
 
@@ -608,6 +614,7 @@
         try { buildPier(root, pl, name, seed++, kinds); made++; } catch (e) { console.warn("[Konto] a pier could not be built:", e); }
       }
     });
+    piers.forEach(quiet);
     console.log("[Konto] " + piers.length + " piers, " + fleet.length + " boats moored");
   }
   function buildIslandPiers(site) {
@@ -625,6 +632,7 @@
       const kinds = site.id === "kohana" ? ["jetski", "runabout", "jetski", "rib"] : site.id === "ryujima" ? ["gyosen", "skiff", "rib", "jetski"] : ["runabout", "rib", "jetski"];
       try { site.piers.push(buildPier(site.group, pl, (typeof AIR_DESTS !== "undefined" && AIR_DESTS[site.id] && AIR_DESTS[site.id].name) || site.id, 500 + made, kinds)); made++; } catch (e) { console.warn("[Konto] island pier:", e); }
     }
+    piers.filter(p => p.root === site.group).forEach(quiet);
     console.log("[Konto] " + site.id + ": " + made + " piers");
   }
   const _buildBoats = window.buildBoats;
@@ -703,18 +711,20 @@
     return best;
   }
   function board(o) {
-    const sp = SHIGOTO.BOAT_SPECS[o.kind];
+    const sp = SHIGOTO.BOAT_SPECS[o.kind], lawful = window.LAWFUL && LAWFUL.on;
+    if (lawful && !o.hired) { if (!LAWFUL.hire(o, sp.name.toLowerCase())) return; o.hired = true; o.stolen = true; say("The harbourmaster unlocks the " + sp.name.toLowerCase() + " and pushes you off.", 4); ride.firstTime = true; }
     if (!o.phys) {
       o.phys = new SHIGOTO.Boat(o.kind);
       o.phys.reset({ x: o.pos.x, z: o.pos.z, yaw: o.yaw, y: o.pos.y });
     }
-    o.state = "ride"; ride.boat = o; ride.crank = o.stolen ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
+    o.state = "ride"; o.obj.visible = true; ride.boat = o; ride.crank = o.stolen && !ride.firstTime ? 0.5 : 1.1; ride.leaveTap = -9; ride.t = 0;
     ride.look0 = { yaw: yaw, pitch: pitch }; ride.lookIdle = 0; ride.lastYaw = yaw; ride.lastPitch = pitch;
     if (!o.stolen) {
       o.stolen = true;
       try { commitCrime("boatTheft", player.pos.clone()); } catch (e) { /* no police */ }
       say("You untie the " + sp.name.toLowerCase() + " and climb in. It isn't yours.", 4);
-    } else say("Back aboard.", 2);
+    } else if (!ride.firstTime) say("Back aboard.", 2);
+    ride.firstTime = false;
     player.speed = 0;
     player.forceClip = o.model.sit && player.clips && player.clips.sit ? "sit" : null;
     if (player.obj) player.obj.visible = o.model.seikoVisible;
@@ -837,6 +847,7 @@
   const WAKE_N = 140;
   const wake = { pts: [], mesh: null, t: 0 };
   function wakeMaterial() {
+    if (shared) return SEA.foamMaterial();         // the same broken water the sea itself is drawn with
     const m = new THREE.MeshStandardMaterial({ map: tex("foam", true, 4), alphaMap: tex("foam", false, 4), normalMap: tex("foam_nor", false, 4), roughnessMap: tex("foam_rough", false, 4),
       transparent: true, depthWrite: false, roughness: 0.6, color: 0xffffff, polygonOffset: true, polygonOffsetFactor: -2 });
     m.onBeforeCompile = sh => {
@@ -869,7 +880,7 @@
       wake.t = 0;
       const st = P.toWorld([0, 0, P.hull.zT]);
       const f = P.forward();
-      wake.pts.unshift({ x: st[0], z: st[2], rx: -f[2], rz: f[0], fx: f[0], fz: f[2], v: v, age: 0, on: P.air > 0 ? 0 : clamp01((v - 0.8) / 6) });
+      wake.pts.unshift({ x: st[0], z: st[2], rx: -f[2], rz: f[0], run: (wake.run = (wake.run || 0) + v * 0.07), fx: f[0], fz: f[2], v: v, age: 0, on: P.air > 0 ? 0 : clamp01((v - 0.8) / 6) });
       if (wake.pts.length > WAKE_N) wake.pts.length = WAKE_N;
     }
     const pos = m.geometry.attributes.position.array, uv = m.geometry.attributes.uv.array, fd = m.geometry.attributes.fade.array;
@@ -881,27 +892,28 @@
         if (!p) { for (let k = 0; k < 2; k++) { fd[base + k] = 0; pos[(base + k) * 3 + 1] = -100; } continue; }
         if (r === 0) p.age += dt;
         const spread = r === 0 ? 0 : (r === 1 ? 1 : -1) * (sp.B * 0.45 + p.age * p.v * 0.33);
-        const w = r === 0 ? sp.B * 0.35 + p.age * 0.6 : 0.5 + p.age * 0.35;
+        const w = r === 0 ? (shared ? sp.B * 0.75 + p.age * 0.95 : sp.B * 0.35 + p.age * 0.6) : (shared ? 0.9 : 0.5) + p.age * (shared ? 0.55 : 0.35);
         const cx = p.x + p.rx * spread, cz = p.z + p.rz * spread;
-        const life = clamp01(1 - p.age / (r === 0 ? 7 : 9)) * p.on * (r === 0 ? 0.95 : 0.7);
+        const old = clamp01(1 - p.age / (r === 0 ? 9 : 7)), life = shared ? Math.pow(old, r === 0 ? 1.7 : 1.3) * p.on * (r === 0 ? 0.92 : 0.5) : old * p.on * (r === 0 ? 0.95 : 0.7);
+        let y = 0;
         for (let k = 0; k < 2; k++) {
           const sgn = k ? 1 : -1, x = cx + p.rx * w * 0.5 * sgn, z = cz + p.rz * w * 0.5 * sgn;
-          const y = sea.sample(x, z, S).y + 0.04;
+          if (!k || w > 3) y = sea.sample(k || w > 3 ? x : cx, k || w > 3 ? z : cz, S).y + 0.05;      // (a narrow strip lies flat across: one height does for both edges)
           const j = (base + k) * 3; pos[j] = x; pos[j + 1] = y; pos[j + 2] = z;
-          uv[(base + k) * 2] = (x * p.fx + z * p.fz) / 1; uv[(base + k) * 2 + 1] = sgn * w * 0.5 + r * 7;
+          uv[(base + k) * 2] = shared ? r : p.run; uv[(base + k) * 2 + 1] = shared ? sgn : sgn * w * 0.5 + r * 7;
           fd[base + k] = life * (i < 2 ? i / 2 : 1);
         }
       }
     }
     m.geometry.attributes.position.needsUpdate = true; m.geometry.attributes.uv.needsUpdate = true; m.geometry.attributes.fade.needsUpdate = true;
   }
-  const SPRAY_N = 360;
+  const SPRAY_N = 1100;
   const spr = { pts: null, list: [], i: 0 };
   function sprayPoints() {
     if (spr.pts) return spr.pts;
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(new Float32Array(SPRAY_N * 3).fill(-1000), 3));
-    const mat = new THREE.PointsMaterial({ map: dropTex(), transparent: true, depthWrite: false, size: 0.35, sizeAttenuation: true, opacity: 0.75, color: 0xeef6ff });
+    const mat = new THREE.PointsMaterial({ map: dropTex(), transparent: true, depthWrite: false, size: 0.75, sizeAttenuation: true, opacity: 0.55, color: 0xeef6ff });
     const p = new THREE.Points(g, mat); p.frustumCulled = false; scene.add(p); spr.pts = p;
     for (let i = 0; i < SPRAY_N; i++) spr.list.push({ x: 0, y: -1000, z: 0, vx: 0, vy: 0, vz: 0, life: 0 });
     return p;
@@ -910,13 +922,15 @@
   function dropTex() {
     if (_drop) return _drop;
     const cv = document.createElement("canvas"); cv.width = cv.height = 64; const g = cv.getContext("2d");
-    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(0.5, "rgba(240,248,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); _drop = new THREE.CanvasTexture(cv); return _drop;
+    // a puff of broken water: a haze with dozens of drops in it, not one round ball
+    const gr = g.createRadialGradient(32, 32, 2, 32, 32, 31); gr.addColorStop(0, "rgba(255,255,255,.34)"); gr.addColorStop(0.5, "rgba(240,248,255,.14)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    for (let i = 0; i < 70; i++) { const a = Math.random() * 6.283, r = 29 * Math.pow(Math.random(), 0.8), q = 0.5 + Math.random() * 1.5 * (1 - r / 40); g.fillStyle = "rgba(255,255,255," + (0.35 + Math.random() * 0.5) * (1 - r / 36) + ")"; g.beginPath(); g.arc(32 + Math.cos(a) * r, 32 + Math.sin(a) * r, q, 0, 6.3); g.fill(); } _drop = new THREE.CanvasTexture(cv); return _drop;
   }
   function spray(o, burst) {
     const P = o.phys, sp = SHIGOTO.BOAT_SPECS[o.kind];
     sprayPoints();
-    const n = Math.round(burst * 40);
+    const n = Math.round(burst * 130);
     const f = P.forward(), l = P.left();
     for (let k = 0; k < n; k++) {
       const q = spr.list[spr.i++ % SPRAY_N];
@@ -1012,6 +1026,7 @@
   if (typeof _prompt === "function") window.updatePrompt = function () {
     if (ride.boat) { setPromptText(Math.abs(ride.boat.phys.speed) < 2.5 && exitSpot(ride.boat) ? "Step off" : null); return; }
     const o = boatNear();
+    if (o && window.LAWFUL && LAWFUL.on && !o.hired) { setPromptText("Hire the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase() + " \u00b7 " + yenText(LAWFUL.hirePrice(o))); return; }
     if (o) { setPromptText(o.stolen ? "Take the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase() : "Steal the " + SHIGOTO.BOAT_SPECS[o.kind].name.toLowerCase()); return; }
     return _prompt.apply(this, arguments);
   };

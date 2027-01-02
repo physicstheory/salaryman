@@ -105,6 +105,13 @@
     if (m & 32) this.quad([X1, Y0, Z0], [X0, Y0, Z0], [X0, Y1, Z0], [X1, Y1, Z0]);
     return this;
   };
+  // a sign's board: a box with round corners, its face towards +z or, `side`, +x (art/signshape.js)
+  GB.prototype.plate = function (x, y, z, w, h, d, side) {
+    const P = SignShape.points(w, h, undefined, 3), N = P.length, V = (q, s, n) => side ? this.v(x + s * d / 2, y + q[1], z - q[0], n[2], n[1], -n[0]) : this.v(x + q[0], y + q[1], z + s * d / 2, n[0], n[1], n[2]);
+    for (const s of [1, -1]) { const b = P.map(q => V(q, s, [0, 0, s]))[0]; for (let i = 1; i < N - 1; i++) s > 0 ? this.ix.push(b, b + i, b + i + 1) : this.ix.push(b, b + i + 1, b + i); }
+    const e = P.map(q => [V(q, 1, [q[2], q[3], 0]), V(q, -1, [q[2], q[3], 0])]); for (let i = 0; i < N; i++) { const a = e[i], b = e[(i + 1) % N]; this.ix.push(a[0], a[1], b[1], a[0], b[1], b[0]); }
+    return this;
+  };
   // box resting on y (its foot at y)
   GB.prototype.stand = function (x, y, z, sx, sy, sz, m) { return this.box(x, y + sy / 2, z, sx, sy, sz, m); };
   // a cylinder along an axis ("y": from y up h; "x"/"z": centred on (x, y, z), h long); r2 tapers the far end; caps: 1 near, 2 far
@@ -195,7 +202,7 @@
   // A builder that keeps nothing. The shell and the close-up clutter are built in separate passes (the clutter only when
   // you come near), and each pass runs the same code with the other half writing here, so the random choices line up.
   function NullGB() { this.F = [{ x: 0, y: 0, z: 0, c: 1, s: 0 }]; this.nul = true; this.ix = []; }
-  ["mat", "push", "pop", "v", "quad", "tri", "box", "stand", "cyl", "rod", "path", "ring", "blob"].forEach(k => { NullGB.prototype[k] = function () { return this; }; });
+  ["mat", "push", "pop", "v", "quad", "tri", "box", "plate", "stand", "cyl", "rod", "path", "ring", "blob"].forEach(k => { NullGB.prototype[k] = function () { return this; }; });
   NullGB.prototype.tris = function () { return 0; };
 
   // ---- to a mesh -------------------------------------------------------------------------------------------------------
@@ -302,10 +309,10 @@ vec4 hTex(sampler2D t, vec2 uv) {
       const st = SF.style(d.seed || d.text, { text: d.text, mood: d.mood, stable: true, panel: d.panel });
       SF.panel(g, x, y, w, h, st, d.bg, d.ink);
       g.textAlign = "center"; g.textBaseline = "middle";
-      SF.text(g, d.text, x + w / 2, y + h * 0.54, st, d.ink, d.bg, h * 0.62, w * 0.86);
-      if (d.sub) { g.globalAlpha = 0.85; SF.text(g, d.sub, x + w / 2, y + h * 0.86, Object.assign({}, st, { treatment: "flat" }), d.ink, d.bg, h * 0.16, w * 0.8); }
+      SF.text(g, d.text, x + w / 2, y + h * (d.sub ? 0.43 : 0.53), st, d.ink, d.bg, h * (d.sub ? 0.5 : 0.62), w * 0.82, h * (d.sub ? 0.52 : 0.7));
+      if (d.sub) { g.globalAlpha = 0.85; SF.text(g, d.sub, x + w / 2, y + h * 0.79, Object.assign({}, st, { treatment: "flat" }), d.ink, d.bg, h * 0.16, w * 0.76); }
     } else {
-      g.fillStyle = d.bg; g.fillRect(x, y, w, h); g.fillStyle = d.ink; g.font = "bold " + Math.round(h * 0.55) + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(d.text, x + w / 2, y + h / 2, w * 0.9);
+      g.fillStyle = d.bg; g.fillRect(x, y, w, h); g.fillStyle = d.ink; g.font = "bold " + Math.round(h * 0.55) + "px sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; SignShape.text(g, d.text, x + w / 2, y + h / 2, w * 0.84, h * 0.55, "bold {}px sans-serif");
     }
     // grime: the bottom edge of an outdoor board is always darker
     const gr = g.createLinearGradient(0, y + h * 0.6, 0, y + h); gr.addColorStop(0, "rgba(40,34,26,0)"); gr.addColorStop(1, "rgba(40,34,26,0.22)");
@@ -342,8 +349,9 @@ vec4 hTex(sampler2D t, vec2 uv) {
     const nx0 = sa, nz0 = ca, nx = nx0 * f.c + nz0 * f.s, nz = -nx0 * f.s + nz0 * f.c;
     const u0 = (s.i % 8) * SIGN.sw / SIGN.W, u1 = u0 + SIGN.sw / SIGN.W, v1 = 1 - Math.floor(s.i / 8) * SIGN.sh / SIGN.Hh, v0 = v1 - SIGN.sh / SIGN.Hh;
     const i = this.p.length / 3;
-    [[P(-w / 2, -h / 2), u0 + 0.002, v0 + 0.004], [P(w / 2, -h / 2), u1 - 0.002, v0 + 0.004], [P(w / 2, h / 2), u1 - 0.002, v1 - 0.004], [P(-w / 2, h / 2), u0 + 0.002, v1 - 0.004]].forEach(q => { this.p.push(q[0][0], q[0][1], q[0][2]); this.n.push(nx, 0, nz); this.uv.push(q[1], q[2]); });
-    this.ix.push(i, i + 1, i + 2, i, i + 2, i + 3);
+    const O = SignShape.points(w, h, undefined, 3), du = u1 - u0 - 0.002, dv = v1 - v0 - 0.002;
+    O.forEach(q => { const a = P(q[0], q[1]); this.p.push(a[0], a[1], a[2]); this.n.push(nx, 0, nz); this.uv.push((u0 + u1) / 2 + q[0] / w * du, (v0 + v1) / 2 + q[1] / h * dv); });
+    for (let k = 1; k < O.length - 1; k++) this.ix.push(i, i + k, i + k + 1);
   };
   SB.prototype.mesh = function (hi) {
     if (!this.ix.length) return null;
@@ -844,11 +852,12 @@ vec4 hTex(sampler2D t, vec2 uv) {
     // the fascia and the sign on it
     const sgn = D.signs[0];
     if (sgn) {
-      g.mat(hex(0x2a2826), T.metal).box(0, y + h + 0.6, 0.12, w + 0.3, 0.6, 0.12);
-      sb.board(g, signSlot(Object.assign({ seed: D.seed + sgn.text }, sgn)), 0, y + h + 0.6, 0.185, w + 0.1, Math.min(0.55, (w + 0.1) / 4), 0);
+      const fw = Math.min(w + 0.1, 2.6), fh = Math.min(0.55, fw / 4);      // (the lettering is painted four to one: a longer board would stretch it)
+      g.mat(hex(0x2a2826), T.metal).plate(0, y + h + 0.6, 0.12, fw + 0.06, fh + 0.06, 0.12);
+      sb.board(g, signSlot(Object.assign({ seed: D.seed + sgn.text }, sgn)), 0, y + h + 0.6, 0.185, fw, fh, 0);
       // a little projecting board too, so it reads from up the street
       g.mat(C.alu, T.metal).rod([w / 2 + 0.1, y + h + 0.95, 0.05], [w / 2 + 0.1, y + h + 0.95, 0.75], 0.02, 4);
-      g.box(w / 2 + 0.1, y + h + 0.65, 0.42, 0.06, 0.62, 0.64);
+      g.box(w / 2 + 0.1, y + h + 0.84, 0.42, 0.015, 0.22, 0.03); g.plate(w / 2 + 0.1, y + h + 0.65, 0.42, 0.68, 0.2, 0.06, true);
       sb.board(g, signSlot(Object.assign({ seed: D.seed + sgn.text }, sgn)), w / 2 + 0.135, y + h + 0.65, 0.42, 0.6, 0.15, Math.PI / 2);
       sb.board(g, signSlot(Object.assign({ seed: D.seed + sgn.text }, sgn)), w / 2 + 0.065, y + h + 0.65, 0.42, 0.6, 0.15, -Math.PI / 2);
     }
@@ -1303,8 +1312,8 @@ vec4 hTex(sampler2D t, vec2 uv) {
     // its name on the end wall: コーポ / ハイツ / メゾン + a name
     const nm = D.aptName;
     g.push(...sidePos(D, sx > 0 ? 3 : 2, D.d * 0.3, 0), sideYaw(sx > 0 ? 3 : 2));
-    g.mat(hex(0x2a2a2c), T.metal).box(0, H - 0.8, 0.02, 1.7, 0.42, 0.03, 55);
-    sb.board(g, signSlot(aptSign(D)), 0, H - 0.8, 0.04, 1.6, 0.36, 0);
+    g.mat(hex(0x2a2a2c), T.metal).plate(0, H - 0.8, 0.02, 1.66, 0.46, 0.03);
+    sb.board(g, signSlot(aptSign(D)), 0, H - 0.8, 0.04, 1.6, 0.4, 0);
     g.pop();
   }
 
@@ -1424,7 +1433,7 @@ vec4 hTex(sampler2D t, vec2 uv) {
     // on the right pillar: the nameplate (表札), the postbox, the intercom; the house number plate on the left
     const px = x + gw / 2 + 0.2;
     fine.push(px, 0, z + 0.2, 0);
-    fine.mat(hex(0x3a3836), T.metal).box(0, 1.15, 0.01, 0.34, 0.12, 0.02, 16);
+    fine.mat(hex(0x3a3836), T.metal).plate(0, 1.15, 0.01, 0.33, 0.11, 0.02);
     sb.board(fine, signSlot(nameplate(D)), 0, 1.15, 0.022, 0.3, 0.09, 0);
     fine.mat(hex(pick(r, [0x8a2a24, 0x3a3836, 0xc8c4bc, 0x2a4a3a])), T.metal).box(0, 0.88, 0.04, 0.3, 0.36, 0.1, 55);
     fine.mat(C.black, T.metal).box(0, 0.98, 0.092, 0.22, 0.02, 0.01, 16);
@@ -1444,7 +1453,7 @@ vec4 hTex(sampler2D t, vec2 uv) {
     fine.push(x, 0, z, 0);
     fine.mat(C.steel, T.metal).stand(0, 0, 0, 0.06, 0.95, 0.06, 55);
     fine.mat(hex(pick(r, [0x3a3836, 0xc8c4bc, 0x5a6a5a])), T.metal).box(0, 1.05, 0, 0.32, 0.28, 0.24, 55);
-    fine.mat(hex(0x3a3836), T.metal).box(0, 1.28, 0.0, 0.3, 0.1, 0.02, 16);
+    fine.mat(hex(0x3a3836), T.metal).plate(0, 1.28, 0.0, 0.29, 0.1, 0.02);
     sb.board(fine, signSlot(nameplate(D)), 0, 1.28, 0.012, 0.26, 0.08, 0);
     fine.pop();
   }
@@ -1587,8 +1596,8 @@ vec4 hTex(sampler2D t, vec2 uv) {
     if (D.empty) {
       // a for-sale board on a stake, a rusted bike that never moved again, the bins left out
       const [x, z] = spot(), sg = D.signs[0];
-      f.mat(C.woodDark, T.timber).stand(x, 0, z, 0.05, 1.3, 0.05, 55).box(x, 1.25, z - 0.03, 0.62, 0.42, 0.02, 55);
-      if (sg && D.sb) { f.push(x, 0, z - 0.015, 0); D.sb.board(f, signSlot(Object.assign({ seed: "akiya" + D.seed }, sg)), 0, 1.25, 0.0, 0.58, 0.38, 0); f.pop(); }
+      f.mat(C.woodDark, T.timber).stand(x, 0, z, 0.05, 1.3, 0.05, 55).plate(x, 1.25, z - 0.03, 0.92, 0.27, 0.02);
+      if (sg && D.sb) { f.push(x, 0, z - 0.015, 0); D.sb.board(f, signSlot(Object.assign({ seed: "akiya" + D.seed }, sg)), 0, 1.25, 0.0, 0.88, 0.23, 0); f.pop(); }
       // the bins left out, a rusted bicycle that never moved again
       f.mat(hex(0x5a5a52), T.plastic).stand(x + 0.8, 0, z, 0.45, 0.6, 0.45, 55);
       bicycle(D, f, x - 1.0, z - 0.4, Math.PI / 2 + 0.3, false);

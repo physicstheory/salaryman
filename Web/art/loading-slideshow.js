@@ -21,7 +21,7 @@ var reel=Promise.race([fetch('art/titles/reel.json').then(function(r){return r.o
  return wrap;
 });
 var lines={};
-var ready=Promise.all([manifest,reel]).then(function(a){var j=a[0];state.reelEl=a[1];lines=j.lines&&typeof j.lines==='object'?j.lines:{};return j;}).then(function(j){var files=Array.isArray(j.slides)?j.slides.filter(function(f){return typeof f==='string'&&/^[\w-]+\.(?:jpe?g|png|webp)$/i.test(f);}):[];if(!files.length)files=fallback;return Promise.all(files.map(decode)).then(function(valid){return {files:valid.filter(Boolean),focus:j.focus||{}};});}).then(function(j){
+var ready=Promise.all([manifest,reel]).then(function(a){var j=a[0];state.reelEl=a[1];lines=j.lines&&typeof j.lines==='object'?j.lines:{};return j;}).then(function(j){var files=Array.isArray(j.slides)?j.slides.filter(function(f){return typeof f==='string'&&/^[\w-]+\.(?:jpe?g|png|webp)$/i.test(f);}):[];if(!files.length)files=fallback;if(window.LAWFUL&&LAWFUL.on)files=files.filter(function(f){return !/yakuza|oyabun/.test(f);});return Promise.all(files.map(decode)).then(function(valid){return {files:valid.filter(Boolean),focus:j.focus||{}};});}).then(function(j){
  var files=j.files,n=files.length;if(!n){state.ready=true;return;}var offset=Math.floor(Math.random()*n),gap=state.reelEl?9000:0,step=dwell+gap,period=n*step;
  var style=document.createElement('style');style.id='salary-loading-timeline';style.textContent='@keyframes salary-load-cycle{0%{opacity:0}'+(fade/period*100)+'%{opacity:1}'+(dwell/period*100)+'%{opacity:1}'+((dwell+fade)/period*100)+'%{opacity:0}100%{opacity:0}}';document.head.appendChild(style);
  box.replaceChildren();box.classList.add('compositor');if(state.reelEl)box.appendChild(state.reelEl);

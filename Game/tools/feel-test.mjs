@@ -53,9 +53,17 @@ const foot = await ev(() => {
   put(); FEEL.turn(200, 0); updateWalk(dt); const d = new THREE.Vector3(); camera.getWorldDirection(d); R.turnLag = Math.abs(Math.sin(Math.atan2(-d.x, -d.z) - yaw));
   pitch = 0.9; run(dt, 0.5); camera.getWorldDirection(d); R.lookUp = Math.asin(d.y);
   put(); FEEL.jump(); let top = 0; run(dt, 1, () => { top = Math.max(top, P.obj.position.y - P.pos.y); }); R.jump = top; R.landed = Math.abs(P.obj.position.y - P.pos.y);
-  let wall = null; for (let a = 0; a < 6.28 && !wall; a += 0.2) for (let r = 2; r < 40; r += 0.5) if (insideBuilding(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r, 0.5)) { wall = [a, r]; break; }
+  // a wall long enough to run along for two seconds, so not the pier of a viaduct or a statue's plinth
+  const pier = (x, z) => solids.some(b => b && (b.pier || b.furniture) && Math.hypot(b.c[0] - x, b.c[1] - z) < Math.max(b.size[0], b.size[1]) * 0.75 + 1);
+  let wall = null; for (let a = 0; a < 6.28 && !wall; a += 0.2) for (let r = 2; r < 40; r += 0.5) if (insideBuilding(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r, 0.5)) { if (!pier(x0 + Math.sin(a) * r, z0 + Math.cos(a) * r)) wall = [a, r]; break; }
   R.wall = wall; if (wall) { put(); P.pos.x += Math.sin(wall[0]) * (wall[1] - 3); P.pos.z += Math.cos(wall[0]) * (wall[1] - 3); yaw = wall[0] + Math.PI + 0.9; keys.KeyW = keys.ShiftLeft = true; run(dt, 2); R.along = P.speed; R.inWall = insideBuilding(P.pos.x, P.pos.z, 0.3);
     yaw = wall[0]; up(); run(dt, 1); R.camInWall = insideBuilding(camera.position.x, camera.position.z, 0.1, camera.position.y); }
+  // along a row of shopfronts both ways, and with his back to one: nothing of what the camera leaves out may be in a window
+  const rows = window.ShopLife ? ShopLife.fronts().filter((q, i, l) => i % Math.ceil(l.length / 12) === 0) : []; R.fronts = 0; R.cut = 0; R.near = 9; up();
+  for (const q of rows) for (const t of [1.45, -1.45, 2.4, Math.PI, 0.4]) { const s = Math.sin(q.ry), c = Math.cos(q.ry); let o = 0.5; while ((insideBuilding(q.x + s * o, q.z + c * o, 0.35) || ShopLife.hits(q.x + s * o, q.z + c * o, 0.35, q.y + 1)) && o < 2) o += 0.05;
+    P.pos.set(q.x + s * o, world.surfaceY(q.x + s * o, q.z + c * o), q.z + c * o); P.speed = 0; yaw = q.ry + t; pitch = 0; FEEL.lookIdle = 0; for (let i = 0; i < 60; i++) FEEL.walkCam(dt);
+    R.fronts++; camera.updateMatrixWorld(true); R.near = Math.min(R.near, camera.near); let bad = wallAt(camera.position.x, camera.position.z, 0.02, camera.position.y);
+    for (const a of [-1, 1]) for (const b of [-1, 1]) { const v = new THREE.Vector3(a, b, -1).unproject(camera); bad = bad || wallAt(v.x, v.z, 0, v.y); } if (bad) { R.cut++; (R.cutAt = R.cutAt || []).push([Math.round(q.x), Math.round(q.z), t, +camera.near.toFixed(2)]); } }
   put(); return R;
 });
 ok("a run is reached quickly", foot.toRun > 0.05 && foot.toRun < 0.35, foot.toRun);
@@ -65,6 +73,7 @@ ok("the mouse turns the view in the same frame", foot.turnLag < 1e-3, foot.turnL
 ok("the camera can look up at the towers", foot.lookUp > 0.85, foot.lookUp);
 ok("a jump rises and lands", foot.jump > 0.4 && foot.landed < 0.02, [foot.jump, foot.landed]);
 if (foot.wall) { ok("he runs along a wall and not into it", foot.along > 1.5 && !foot.inWall, foot.along); ok("the camera stays out of the wall", !foot.camInWall, null); }
+if (foot.fronts) ok("beside a shopfront no window is cut open by the camera", foot.cut <= foot.fronts * 0.03, [foot.cut, foot.fronts, foot.cutAt]);
 
 // the mouse: taken by a click, given back to the menu, taken again
 await waitFor(() => document.elementFromPoint(480, 270) === renderer.domElement);      // the title has faded out

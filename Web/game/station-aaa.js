@@ -209,15 +209,15 @@
       if (!rows.length) rows = [{ name: "SOTI Tower-mae" }, { name: "Kanda" }, { name: "Mizuho" }, { name: "Hamaura" }, { name: "Tōkonto Airport" }];
       const kinds = [["快速", "RAPID", "#ff8a1c"], ["各停", "LOCAL", "#33d17a"], ["特急", "LTD. EXP", "#ff4d3d"], ["各停", "LOCAL", "#33d17a"], ["快速", "RAPID", "#ff8a1c"]];
       const font = (wt, px) => wt + " " + px + "px " + (typeof UI !== "undefined" ? UI : "sans-serif");
-      g.font = font(700, 44); g.fillStyle = "#ffd25a"; g.fillText("発車案内", 36, 64); g.fillStyle = "#e8e2c8"; g.fillText("DEPARTURES", 270, 64);
-      g.fillStyle = "#ffd25a"; g.textAlign = "right"; g.fillText(hhmm(mins), w - 36, 64); g.textAlign = "left";
+      g.font = font(700, 44); g.fillStyle = "#ffd25a"; g.fillText("発車案内", 60, 64); g.fillStyle = "#e8e2c8"; g.fillText("DEPARTURES", 290, 64);
+      g.fillStyle = "#ffd25a"; g.textAlign = "right"; g.fillText(hhmm(mins), w - 60, 64); g.textAlign = "left";
       g.fillStyle = "#1b1f24"; g.fillRect(24, 84, w - 48, 3);
       rows.forEach((r, i) => {
         const y = 150 + i * 72, k = kinds[i % kinds.length];
-        g.font = font(700, 46); g.fillStyle = "#ffb43a"; g.fillText(hhmm(Math.ceil(mins) + 3 + i * 6), 36, y);
-        g.fillStyle = k[2]; g.fillRect(230, y - 40, 150, 50); g.fillStyle = "#050607"; g.font = font(800, 30); g.fillText(k[0], 246, y - 6);
-        g.font = font(700, 18); g.fillText(k[1], 312, y - 6);
-        g.font = font(600, 46); g.fillStyle = "#f2f0e2"; g.fillText(String(r.name || "").slice(0, 26), 420, y, 1050);
+        g.font = font(700, 46); g.fillStyle = "#ffb43a"; g.fillText(hhmm(Math.ceil(mins) + 3 + i * 6), 60, y);
+        g.fillStyle = k[2]; SignShape.path(g, 230, y - 42, 160, 54, 12); g.fill(); g.fillStyle = "#050607"; g.font = font(800, 30); g.fillText(k[0], 246, y - 6);
+        SignShape.text(g, k[1], 312, y - 7, 68, 18, font(700, "{}"));
+        g.fillStyle = "#f2f0e2"; SignShape.text(g, String(r.name || ""), 430, y, 1400, 46, font(600, "{}"));
         g.font = font(700, 46); g.fillStyle = "#ffb43a"; g.textAlign = "right"; g.fillText(String(1 + (i % 4)), w - 60, y); g.textAlign = "left";
       });
       t.needsUpdate = true;
@@ -228,9 +228,9 @@
       normalMap: tex("art/pbr/plastic_nor.jpg"), roughnessMap: tex("art/pbr/plastic_rough.jpg") });
     face.userData.stationAAA = "board";
     const bw = 7.2, bh = 1.8;
-    const scr = mine(new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), face)); scr.position.z = 0.131; B.add(scr);
-    const back = mine(new THREE.Mesh(unitBox, material("darksteel"))); back.scale.set(bw + 0.24, bh + 0.24, 0.26); B.add(back);
-    const back2 = mine(new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), face)); back2.rotation.y = Math.PI; back2.position.z = -0.131; B.add(back2);
+    const scr = mine(new THREE.Mesh(SignShape.geo(bw, bh, 0, 0.2), face)); scr.position.z = 0.131; B.add(scr);
+    const back = mine(new THREE.Mesh(SignShape.geo(bw + 0.24, bh + 0.24, 0.26, 0.32), material("darksteel"))); B.add(back);
+    const back2 = mine(new THREE.Mesh(SignShape.geo(bw, bh, 0, 0.2), face)); back2.rotation.y = Math.PI; back2.position.z = -0.131; B.add(back2);
     for (const x of [-bw * 0.36, bw * 0.36]) { const rod = mine(new THREE.Mesh(unitBox, material("steel"))); rod.scale.set(0.03, 2.4, 0.03); rod.position.set(x, bh / 2 + 1.2, 0); B.add(rod); }
     // over the middle of the hall towards the gates, turned to where the commuters (and the title's camera) come from
     const bx = -W * 0.16, bz = -D * 0.12, cx = W * 0.2, cz = D * 0.3;

@@ -148,7 +148,7 @@
     if (!pool.length) pool = lib;
     const e = pool[person.seed % pool.length];
     const h = 0.93 + ((person.seed >>> 8) % 100) / 100 * 0.12 - (person.age > 70 ? 0.03 : 0);
-    return { f: pplFigure(e, h), h };
+    return { f: pplFigure(e, h, { seed: person.seed, age: person.age }), h };      // the same face every time they are met; the clothes follow the day
   }
   function walkSpeed(person) {
     const a = person.age, base = a > 75 ? 0.85 : a > 65 ? 1.0 : a < 30 ? 1.42 : 1.3;
@@ -478,6 +478,7 @@
   const U = { life: { value: new THREE.Vector4(0.5, 0.4, 0.6, 0.3) }, clock: { value: new THREE.Vector2(0, 0) } };
   // nominal window bay and storey per style (metres): one lit cell is about one room
   const WIN = { houses: [3.0, 3.0, 0], flats: [3.6, 3.1, 0], machiya: [3.6, 2.7, 0], coast: [4.0, 2.8, 0], kura: [4.2, 3.3, 4], office: [3.2, 3.6, 1], glass: [3.0, 3.6, 1], shed: [7, 3.5, 1], shop: [3.2, 3.4, 2], civic: [3.5, 4.2, 3] };
+  RL.windowLife = U.life.value;             // the share of rooms lit now, for walls drawn elsewhere (game/exteriors.js)
   const patched = new Set();
   function patchMaterial(m, style) {
     if (!m || patched.has(m) || !WIN[style]) return;

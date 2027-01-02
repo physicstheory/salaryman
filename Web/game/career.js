@@ -103,7 +103,7 @@
   };
   // at SOTI's door, any time the shift has not been done
   C.arrive = function () {
-    const s = S(), m = gameMinutes();
+    const s = S(), m = typeof C.clockedIn === "number" ? C.clockedIn : gameMinutes();      // he may have been up in his own office first (rise.js)
     if (!s.shift) s.shift = { day: s.day, start: null, late: false, done: false, passed: false, pay: 0, rating: 0, calm: 0 };
     if (story.step === "c:toWork") {
       if (m < DOORS_OPEN || m > DOORS_SHUT) { say("SOTI Tower is locked up. The floor opens at 6:00 — be at your desk by 9.", 4); return false; }
@@ -334,6 +334,7 @@
 #cmenu button small{margin-left:auto;color:#9aa4ae;font-weight:600;font-size:12px}
 #cmenu button.on{background:rgba(42,154,214,.28);border-left-color:#2a9ad6}
 #cmenu button.dim{opacity:.45}
+#cmenu button.faint:not(.on) span{opacity:.5}
 #cmenu .ck{margin-top:8px;font-size:12px;color:#8a939c}
 #cfuel{position:fixed;right:28px;bottom:150px;z-index:31;width:150px;font:700 12px 'Konto Sans','Segoe UI',system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #000;display:none}
 #cfuel.on{display:block}
@@ -359,7 +360,7 @@
   function draw() {
     const o = menu.o;
     menu.el.innerHTML = "<div class='ch'><span>" + (o.head || "") + "</span>" + (o.tag ? "<i>" + o.tag + "</i>" : "") + "</div>" + (o.body ? "<div class='cb'>" + o.body + "</div>" : "") +
-      "<div class='co'>" + menu.opts.map((x, i) => "<button data-i='" + i + "' class='" + (i === menu.sel ? "on" : "") + (x.dim ? " dim" : "") + "'><u>" + (i + 1) + "</u><span>" + x.label + "</span>" + (x.note ? "<small>" + x.note + "</small>" : "") + "</button>").join("") + "</div>" +
+      "<div class='co'>" + menu.opts.map((x, i) => "<button data-i='" + i + "' class='" + (i === menu.sel ? "on" : "") + (x.dim ? " dim" : "") + (x.faint ? " faint" : "") + "'><u>" + (i + 1) + "</u><span>" + x.label + "</span>" + (x.note ? "<small>" + x.note + "</small>" : "") + "</button>").join("") + "</div>" +
       "<div class='ck'>" + (pad.index >= 0 ? "D-pad choose · A select" + (menu.cancel ? " · B back" : "") : "▲ ▼ or 1–" + menu.opts.length + " choose · Enter select" + (menu.cancel ? " · Esc back" : "")) + "</div>";
     menu.el.querySelectorAll("button").forEach(b => b.addEventListener("click", () => { menu.sel = +b.dataset.i; pick(); }));
   }
