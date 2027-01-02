@@ -246,7 +246,8 @@
     const n = list.length, w = (z0 - z1) / n, ry = side < 0 ? PI / 2 : -PI / 2;
     list.forEach((k, i) => { const z = z0 - (i + 0.5) * w; if (k[0] === "=") glazedShop(F, side * F.R.W / 2, z, ry, w - 0.02, dp, k.slice(1), fitNo++ + i, top); else if (k[0] === "@") glazedShop(F, side * F.R.W / 2, z, ry, w - 0.02, dp, { ramen: "ramenbar", eleven: "bento", sushi: "soba", pharmacy: "hardware", books: "usedbooks", clothes: "tailor", street: "shoes" }[k.slice(1)], { eleven: 2, ramen: 0, sushi: 11, pharmacy: 9, books: 10, clothes: 8, street: 3 }[k.slice(1)], top, k.slice(1)); else openShop(F, side * F.R.W / 2, z, ry, w - 0.02, dp, k, top); });
   }
-  function rowBack(F, z, x0, x1, dp, top, list) { const w = (x1 - x0) / list.length; list.forEach((k, i) => { const x = x0 + (i + 0.5) * w; if (k[0] === "=") glazedShop(F, x, z, 0, w - 0.02, dp, k.slice(1), fitNo++ + i, top); else openShop(F, x, z, 0, w - 0.02, dp, k, top); }); }
+  const CHAIN = { ramen: ["ramenbar", 0], eleven: ["bento", 2], sushi: ["soba", 11], pharmacy: ["hardware", 9], books: ["usedbooks", 10], clothes: ["tailor", 8], street: ["shoes", 3] };
+  function rowBack(F, z, x0, x1, dp, top, list) { const w = (x1 - x0) / list.length; list.forEach((k, i) => { const x = x0 + (i + 0.5) * w; if (k[0] === "@") glazedShop(F, x, z, 0, w - 0.02, dp, CHAIN[k.slice(1)][0], CHAIN[k.slice(1)][1], top, k.slice(1)); else if (k[0] === "=") glazedShop(F, x, z, 0, w - 0.02, dp, k.slice(1), fitNo++ + i, top); else openShop(F, x, z, 0, w - 0.02, dp, k, top); }); }
   // a food-hall island: glass counters on all four sides, people serving in the middle, a canopy with its name on every side
   function island(F, x, z, w, d, kind) {
     const q0 = KIND[kind], nm = nameOf(kind), ac = q0[3], r = F.rnd, fk = q0[1] === "bread" ? "bread" : q0[1] === "foods" || q0[1] === "bento" ? "foods" : q0[1] === "fruit" ? "fruit" : "sweets", top = 3.0;
@@ -370,7 +371,7 @@
   const CELL = 0.4;
   function nav(R, lv) {
     const L = R.lv[lv], nx = Math.floor(R.W / CELL), nz = Math.floor(R.D / CELL), g = new Uint8Array(nx * nz).fill(1), put = (x0, x1, z0, z1, pad, v) => { const a = Math.max(0, Math.floor((x0 - pad + R.W / 2) / CELL + 0.5)), b = Math.min(nx, Math.floor((x1 + pad + R.W / 2) / CELL + 0.5)), c = Math.max(0, Math.floor((z0 - pad + R.D / 2) / CELL + 0.5)), d = Math.min(nz, Math.floor((z1 + pad + R.D / 2) / CELL + 0.5)); for (let j = c; j < d; j++) for (let i = a; i < b; i++) g[j * nx + i] = v; };
-    L.cols.forEach(c => { if (!c.gate) put(c.x0, c.x1, c.z0, c.z1, 0.2, 0); }); L.holes.forEach(h => put(h.x0, h.x1, h.z0, h.z1, 0.25, 0)); R.ramps.forEach(r => { const lo = Math.min(r.ya, r.yb), hi = Math.max(r.ya, r.yb); if (L.y > lo - 0.1 && L.y < hi + 0.1) put(r.x0, r.x1, Math.min(r.z0, r.z1), Math.max(r.z0, r.z1), 0.3, 0); });
+    L.cols.forEach(c => { if (!c.gate) put(c.x0, c.x1, c.z0, c.z1, 0.2, 0); }); L.holes.concat(L.keep || []).forEach(h => put(h.x0, h.x1, h.z0, h.z1, 0.25, 0)); R.ramps.forEach(r => { const lo = Math.min(r.ya, r.yb), hi = Math.max(r.ya, r.yb); if (L.y > lo - 0.1 && L.y < hi + 0.1) put(r.x0, r.x1, Math.min(r.z0, r.z1), Math.max(r.z0, r.z1), 0.3, 0); });
     return (L.nav = { nx, nz, g, from: new Int32Array(nx * nz), q: new Int32Array(nx * nz) });
   }
   function way(R, lv, x0, z0, x1, z1) {
@@ -396,7 +397,7 @@
   const has = (f, n, e) => f.acts[n] ? n : e || "idle";
   function begin(R) {
     if (typeof pplLib !== "object" || !pplLib.ready || !pplLib.ready.length || typeof pplFigure !== "function") return;
-    const c = COUNT[tier()] || COUNT.high; let n = c[R.central ? 0 : 1]; if (window.GPU_GUARD && GPU_GUARD.on) n = Math.min(n, R.central ? 26 : 12); const r = R.rnd, W = R.folk = []; R.todo = [];
+    const c = COUNT[tier()] || COUNT.high; let n = Math.round(c[R.central || R.busy ? 0 : 1] * (R.busy || 1)); if (window.GPU_GUARD && GPU_GUARD.on) n = Math.min(n, R.central || R.busy ? 26 : 12); const r = R.rnd, W = R.folk = []; R.todo = [];
     const add = (o, biz) => R.todo.push([o, biz]), fl = R.floors;
     // staff, a share on every floor; then people sitting and eating; then those who walk
     fl.forEach((f, lv) => { const l = f.staffAt.slice().sort(() => r() - 0.5), m = Math.ceil(n * (lv === 1 ? 0.1 : 0.11)); l.slice(0, m).forEach(q => { q.taken = true; add({ staff: true, at: q, lv, x: q.x, z: q.z, yaw: q.yaw, t: r() * 6, c: q.c, chef: q.chef }, true); }); const s = f.diners.slice().sort(() => r() - 0.5); s.slice(0, Math.ceil(n * (lv === 2 ? 0.13 : 0.08))).forEach(q => { q.taken = true; add({ sit: true, at: q, lv, x: q.x, z: q.z, yaw: q.yaw, lift: q.y || 0, read: q.read, t: r() * 8 }); }); });
@@ -406,7 +407,7 @@
   function spawn(R, o, biz) {
     const fig = SR.someone(!!biz), w = Object.assign({ f: fig, x: 0, z: 0, y: 0, yaw: 0, path: [] }, o); R.group.add(fig.holder); fig.holder.userData.stationFolk = true;
     if (w.sit) { w.y = R.lv[w.lv].y + w.lift; pedPlay(fig, has(fig, w.read ? "sit" : "dine", "sit"), 0); } else if (w.staff) { w.y = R.lv[w.lv].y; pedPlay(fig, "idle", 0); if (!w.still) SR.uniform(fig, w.c || "#15894f", w.chef); } else { place(R, w); pedPlay(fig, "idle", 0); }
-    fig.holder.position.set(w.x, w.y, w.z); fig.holder.rotation.y = w.yaw; R.folk.push(w); SM.people++;
+    fig.holder.position.set(w.x, w.y, w.z); fig.holder.rotation.y = w.yaw; if (R.dress) R.dress(w, fig); R.folk.push(w); SM.people++;
   }
   // people gather where the player is: most of the stops they pick are on the player's floor, and the nearer of a few
   const hereIs = R => { const on = interior.active && interior.room === R, y = on ? R.curY || 0 : 6; let lv = 0; R.lv.forEach((l, i) => { if (Math.abs(l.y - y) < Math.abs(R.lv[lv].y - y)) lv = i; }); return { lv, x: (on ? player.pos.x : camera.position.x) - R.ox, z: (on ? player.pos.z : camera.position.z) - R.oz }; };
@@ -417,11 +418,14 @@
   const nearTracks = R => R.tracks.filter(t => !t.far);
   function place(R, w) {                                       // where someone starts: anywhere along their way the first time, at a door after that
     const r = R.rnd; if (w.first) { w.first = false; const lv = floorOf(R), p = spotOn(R, lv); if (p) { w.lv = lv; w.x = p.x; w.z = p.z; w.yaw = p.yaw; w.y = R.lv[lv].y; return; } }
-    w.lv = 0; w.x = (r() - 0.5) * (R.doorW - 1.2); w.z = R.D / 2 - 0.6; w.y = 0; w.yaw = PI;
+    // (an airport has more ways in than its front door: game/airport-city.js lists them as R.ins, and its ways out as R.outs)
+    const q = R.ins && R.ins[Math.floor(r() * R.ins.length)]; if (q) { w.lv = q.lv; w.x = q.x + (r() - 0.5) * q.w; w.z = q.z; w.y = R.lv[q.lv].y; w.yaw = q.dz > 0 ? 0 : PI; w.step = q.dz; return; }
+    w.lv = 0; w.x = (r() - 0.5) * (R.doorW - 1.2); w.z = R.D / 2 - 0.6; w.y = 0; w.yaw = PI; w.step = -2.4;
   }
   function goal(R, w) {
     const r = R.rnd, N = nearTracks(R); let to = null; w.then = null;
-    if (w.role === "come" && w.seen > 1) { to = { lv: 0, x: (r() - 0.5) * (R.doorW - 1.4), z: R.D / 2 - 0.6 }; w.then = "out"; }
+    const O = R.outs && R.outs.filter(q => (q.role || w.role) === w.role); if (O && O.length && w.seen > 1) { const q = O[Math.floor(r() * O.length)]; to = { lv: q.lv, x: q.x + (r() - 0.5) * q.w, z: q.z }; w.then = "out"; }
+    else if (w.role === "come" && w.seen > 1) { to = { lv: 0, x: (r() - 0.5) * (R.doorW - 1.4), z: R.D / 2 - 0.6 }; w.then = "out"; }
     else if (w.role === "go" && (w.seen > 0 || r() < 0.55) && N.length) { const t = N[Math.floor(r() * N.length)], q = nearer(R, 4, () => { const k = N[Math.floor(r() * N.length)], a = waitAt(R, k); a.track = k; return a; }), p = r() < 0.7 ? q : waitAt(R, t); const k = p.track || t; to = { lv: k.lv, x: p.x, z: p.z, yaw: k.ax === "x" ? (k.dir > 0 ? 0 : PI) : k.dir * PI / 2 }; w.then = "board"; w.track = k; w.door = p.door; }
     else { const lv = r() < (w.role === "shop" ? 0.72 : 1) ? w.lv : floorOf(R), p = spotOn(R, lv); if (p) to = { lv, x: p.x, z: p.z, yaw: p.yaw }; }
     w.seen = (w.seen || 0) + 1; if (!to) { w.t = 3; return; } const path = journey(R, w.lv, w.x, w.z, to.lv, to.x, to.z); if (!path) { w.then = null; w.t = 1.5; M.lost = (M.lost || 0) + 1; return; } w.path = path; w.end = to.yaw; pedPlay(w.f, "walk", 0.25, w.sp / (typeof WALK_SPEED === "number" ? WALK_SPEED : 1.4));
@@ -444,7 +448,7 @@
       const dist = Math.hypot(w.x - vx, w.z - vz), dy = Math.abs(w.y - vy), seen = !w.gone && (dy < 3 ? dist < 62 : dy < 7.5 && dist < 30); if (w.f.holder.visible !== seen) w.f.holder.visible = seen;
       w.acc = (w.acc || 0) + dt; if (w.acc < (!seen ? 0.25 : dist > 24 ? 0.066 : dist > 11 ? 0.033 : 0)) continue; const st = w.acc; w.acc = 0; w.far = seen && dist < 45 ? 0 : (w.far || 0) + st; if (w.far > 2.5 && moves > 0 && !w.gone && !w.still) { moves--; if (bringNear(R, w)) continue; w.far = 1; } if (seen) w.f.mixer.update(st);
       if (w.sit || w.staff) { w.t -= st; if (w.t <= 0) { w.t = 4 + R.rnd() * 8; const a = w.sit ? (w.read ? ["sit"] : ["dine", "sit", "dine"]) : w.still ? ["idle", "folded", "browse"] : ["idle", "browse", "reach", "bow"]; if (seen) pedPlay(w.f, has(w.f, a[Math.floor(R.rnd() * a.length)], w.sit ? "sit" : "idle"), 0.5); } continue; }
-      if (w.gone) { w.t -= st; if (w.t > 0) continue; if (w.from) { const t = w.from; if (t.phase !== "in" || t.open < 0.9) { w.t = 1; continue; } const d = t.doors[Math.floor(R.rnd() * t.doors.length)], a = t.edge + t.dir * 0.1, b = t.edge - t.dir * 2.2; w.lv = t.lv; w.y = t.y; if (t.ax === "x") { w.x = d; w.z = a; w.path = [{ x: d, z: b }]; } else { w.x = a; w.z = d; w.path = [{ x: b, z: d }]; } w.from = null; w.role = "come"; w.seen = 1; w.then = null; w.end = undefined; } else { place(R, w); w.path = [{ x: w.x, z: R.D / 2 - 3 }]; w.end = undefined; w.role = R.rnd() < 0.6 ? "go" : "shop"; w.seen = 0; w.then = null; } w.gone = false; w.t = 0; pedPlay(w.f, "walk", 0.1, w.sp / 1.4); }
+      if (w.gone) { w.t -= st; if (w.t > 0) continue; if (w.from) { const t = w.from; if (t.phase !== "in" || t.open < 0.9) { w.t = 1; continue; } const d = t.doors[Math.floor(R.rnd() * t.doors.length)], a = t.edge + t.dir * 0.1, b = t.edge - t.dir * 2.2; w.lv = t.lv; w.y = t.y; if (t.ax === "x") { w.x = d; w.z = a; w.path = [{ x: d, z: b }]; } else { w.x = a; w.z = d; w.path = [{ x: b, z: d }]; } w.from = null; w.role = "come"; w.seen = 1; w.then = null; w.end = undefined; } else { place(R, w); w.path = [{ x: w.x, z: w.z + w.step }]; w.end = undefined; w.role = R.rnd() < 0.6 ? "go" : "shop"; w.seen = 0; w.then = null; } w.gone = false; w.t = 0; pedPlay(w.f, "walk", 0.1, w.sp / 1.4); }
       if (w.path.length) {
         const p = w.path[0], ride = w.ride && w.ride.conv, v = ride ? 0.62 : w.ride ? 0.8 : w.sp, dx = p.x - w.x, dz = p.z - w.z, d = Math.hypot(dx, dz), mv = Math.min(d, v * st); let nx = d > 1e-4 ? w.x + dx / d * mv : w.x, nz = d > 1e-4 ? w.z + dz / d * mv : w.z;
         if (inside && dy < 1.5 && !w.ride) { let e = Math.hypot(nx - vx, nz - vz); if (e < 0.75 && e < dist && d > 0.01) { const ux = dx / d, uz = dz / d, sd = (vx - w.x) * uz - (vz - w.z) * ux > 0 ? -1 : 1, sx = w.x + uz * sd * mv, sz = w.z - ux * sd * mv, G = R.lv[w.lv].nav; if (G && G.g[Math.floor((sz + R.D / 2) / CELL) * G.nx + Math.floor((sx + R.W / 2) / CELL)]) { nx = sx; nz = sz; e = 9; } }   // round whoever is in the way
@@ -463,7 +467,7 @@
 
   // ---- what both kinds of station share ------------------------------------------------------------------------------------------------------------
   function room(s, key, W, D, H, central, st) {
-    const R = K.newRoom(s, key, W, D, H, central); R.rnd = rng("station" + key); R.floors = []; R.tracks = []; R.city = true; R.owned = []; R.stationRef = R.stationRef || st || null; R.ownCrowd = (q, dt) => { trainsTick(q, dt); timetable(q); crowd(q, dt); };
+    const R = K.newRoom(s, key, W, D, H, central); R.rnd = rng("station" + key); R.floors = []; R.tracks = []; R.city = true; R.owned = []; R.stationRef = R.stationRef || st || null; R.ownCrowd = (q, dt) => { if (q.tracks.length) { trainsTick(q, dt); timetable(q); } crowd(q, dt); };
     const h = new T.HemisphereLight(0xfff6e8, 0xb99f80, 0.92), k = new T.DirectionalLight(0xffeccf, 0.62), f = new T.DirectionalLight(0xe4edff, 0.24); k.position.set(10, 30, 16); f.position.set(-16, 18, -14); R.group.add(h, k, k.target, f, f.target); return R;
   }
   function gatesRow(F, x0, x1, z, fx0, fx1, c) {
@@ -610,6 +614,10 @@
   }
   M.report = () => Object.keys(interior.rooms).filter(k => interior.rooms[k].city).map(k => { const R = interior.rooms[k]; let tris = 0, draws = 0; R.group.traverse(o => { if (!o.isMesh || o.isSkinnedMesh) return; const g = o.geometry, n = g.index ? g.index.count : g.attributes.position.count; if (o.isInstancedMesh && !o.count) return; draws++; tris += n / 3 * (o.isInstancedMesh ? o.count : 1); }); return { key: k, ms: R.buildMs, tris: Math.round(tris), draws, tracks: R.tracks.length, folk: R.folk ? R.folk.length : 0, atlas: [R.atlas.y + R.atlas.row, R.atlas.hs, R.signs.y + R.signs.row, R.signs.hs] }; });
   // can you get from the street to every shop, every platform door and every floor?
-  M.audit = R => { const bad = [], s = [0, R.D / 2 - 1.6]; const go = (lv, x, z, tag) => { const p = journey(R, 0, s[0], s[1], lv, x, z); if (!p) bad.push(tag + " " + lv + ":" + x.toFixed(1) + "," + z.toFixed(1)); }; R.floors.forEach((f, lv) => f.posts.forEach(p => go(lv, p.x, p.z, "post"))); R.tracks.forEach(t => { if (!t.far) t.doors.forEach(d => { const a = t.edge - t.dir * 1.3; go(t.lv, t.ax === "x" ? d : a, t.ax === "x" ? a : d, "door " + t.num); }); }); R.spots.forEach(q => { if (q.act === "store" || q.act === "platforms" || q.act === "toPlatform") go(R.lv.findIndex(l => Math.abs(l.y - (q.y || 0)) < 0.1), q.x, q.z, q.act); }); return { ok: !bad.length, bad }; };
+  M.audit = R => { const bad = [], s = R.start || [0, R.D / 2 - 1.6]; const go = (lv, x, z, tag) => { const p = journey(R, 0, s[0], s[1], lv, x, z); if (!p) bad.push(tag + " " + lv + ":" + x.toFixed(1) + "," + z.toFixed(1)); }; R.floors.forEach((f, lv) => f.posts.forEach(p => go(lv, p.x, p.z, "post"))); R.tracks.forEach(t => { if (!t.far) t.doors.forEach(d => { const a = t.edge - t.dir * 1.3; go(t.lv, t.ax === "x" ? d : a, t.ax === "x" ? a : d, "door " + t.num); }); }); R.spots.forEach(q => { if (q.act === "store" || q.act === "platforms" || q.act === "toPlatform") go(R.lv.findIndex(l => Math.abs(l.y - (q.y || 0)) < 0.1), q.x, q.z, q.act); }); return { ok: !bad.length, bad }; };
+  // the pieces, for game/airport-city.js: the same shops, signs, platforms and people in a terminal
+  M.kit = { mat, batch, rod, ball, bar, sheet, sheets, arches, P, shopSign, wayUv, hang, adUv, nameUv, Floor, KIND, DESIGN, glassCase, openShop, glazedShop, arcade, rowBack, island, planter, seat, screenColumn, slatCeiling, ringCeiling, coffers, slabEdge, ringG, track, platformEdge, trackBed, room, gatesRow, done, crowd, INK, YEL, HEAD, BODY, tier, rng, mix, dark, hex,
+    fresh: signs => { used = {}; SIGNS = signs; },
+    drop: key => { const R = interior.rooms[key]; if (!R) return; R.dead = true; R.group.traverse(o => { if (o.isMesh && !o.userData.shared && !o.isSkinnedMesh && o.geometry && /station|·|boards|airport/.test(o.name)) o.geometry.dispose(); }); if (R.group.parent) R.group.parent.remove(R.group); R.owned.forEach(m => m.dispose()); SR.forget(R.atlas); SR.forget(R.signs); delete interior.rooms[key]; } };
   console.log("[StationCity] " + M.version + " ready");
 })();

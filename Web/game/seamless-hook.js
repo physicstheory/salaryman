@@ -197,14 +197,14 @@
       uniforms.uCube.value = c.rt.texture; uniforms.uYaw.value = c.p.yaw;
       const W = R.W || 24, D = R.D || 17, H = R.H || 4.2;
       bd.position.set(R.ox, interior.floorY + H / 2, R.oz); bd.scale.set(W + 90, Math.max(H + 70, 80), D + 90);
-      bd.visible = true;
+      bd.visible = true; viewMat.depthWrite = !R.apron;   // (a hall with an apron of its own outside the glass, game/airport-city.js, is drawn over the photograph)
       views(R);
     } else bd.visible = false;
     R.group.traverse(o => { if (o.userData && o.userData.streetCard) o.visible = !bd.visible; if (o.userData && o.userData.seamlessView) o.visible = bd.visible; });
     // night inside: the photo was taken in the light it was taken in; dim the glass a little after dark for the reflections a lit room puts on it
     const n = typeof nightState === "object" ? nightState.lit || 0 : 0;
     uniforms.uDim.value = 1 - 0.25 * n; glassUniforms.uDim.value = 0.9 - 0.3 * n;
-    if (camera && farWas === null) { farWas = camera.far; camera.far = Math.min(camera.far, 260); camera.updateProjectionMatrix(); }
+    if (camera && farWas === null) { farWas = camera.far; camera.far = Math.min(camera.far, R.farView || 260); camera.updateProjectionMatrix(); }
     if (renderer && renderer.shadowMap && !S.inside) { autoWas = renderer.shadowMap.autoUpdate; renderer.shadowMap.autoUpdate = false; }
     S.inside = true; S.cur = { room: R, shop: shop };
   }
@@ -300,7 +300,7 @@
     if (G && !(G.y !== undefined && Math.abs(((R && R.curY) || 0) - G.y) > 1.5)) {
       const z0 = player.pos.z - R.oz, z1 = z0 + dz, x1 = player.pos.x + dx - R.ox;
       if (x1 > G.x0 && x1 < G.x1 && ((z0 >= G.z && z1 < G.z) || (z0 <= G.z && z1 > G.z))) {
-        const inbound = z1 < G.z;
+        const inbound = G.flip ? z1 > G.z : z1 < G.z;   // (at the airport the trains are on the street side of the gates)
         if (inbound && !G.paid && !gateIn(G)) return false;
         if (!inbound && G.paid) gateOut(G);
       }

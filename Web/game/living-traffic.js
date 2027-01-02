@@ -52,6 +52,9 @@
     offs.forEach((off, k) => { (oneway ? [pts] : [pts, rev]).forEach((s, dir) => { traffic.lanes.push(laneAlong(s, off, false, speed, { kind: "express", key: key, dir: dir, k: k })); traffic.byLane.push([]); }); });
   };
 
+  // a one-way loop (the kerbs of the airport), busier than an open road: dens cars a metre
+  LT.addLoop = function (pts, speed, offs, key, dens) { offs.forEach((off, k) => { traffic.lanes.push(laneAlong(pts, off, true, speed, { kind: "loop", key: key, dir: 0, k: k, busy: dens })); traffic.byLane.push([]); }); };
+
   // ---- a place on a lane ------------------------------------------------------------------------------------------------------------------------
   const P0 = { x: 0, y: 0, z: 0, hx: 0, hz: 1 };
   function seg(lane, s) { let lo = 0, hi = lane.arc.length - 1; while (lo + 1 < hi) { const m = (lo + hi) >> 1; if (lane.arc[m] <= s) lo = m; else hi = m; } return lo; }
@@ -95,7 +98,7 @@
   function urbanAt(x, z) { const c = typeof cityAt === "function" ? cityAt(x, z) : null; return c && c.footprint ? clamp01(c.footprint(x, z)) : 0; }
   // how many cars a metre of this lane should carry: nose to tail in the middle of Tōkonto, one now and then between the rice fields
   function density(l) {
-    if (l.kind === "ring") return 1 / 150; if (l.kind === "express") return 1 / 130;
+    if (l.busy) return l.busy; if (l.kind === "ring") return 1 / 150; if (l.kind === "express") return 1 / 130;
     let u = 0; const n = 9, q = {}; for (let i = 0; i < n; i++) { at(l, l.length * (i + 0.5) / n, q); u += Math.pow(urbanAt(q.x, q.z), 0.55); }
     return (0.10 + 0.90 * u / n) / (l.elevated ? 48 : l.wide ? 40 : 46);
   }
@@ -469,11 +472,11 @@
   }
   const shapes = {};
   LT.shape = function (ki, set) {
-    const pool = traffic.pool[ki]; if (!pool || !pool.items.length) return null; const fine = set === "mid" || set === "bayMid", k = ki + (fine ? "m" : "f");
+    const pool = traffic.pool[ki]; if (!pool || !pool.items.length) return null; const fine = set === "mid" || set === "bayMid", tiny = set === "bayTiny", k = ki + (fine ? "m" : tiny ? "t" : "f");
     if (shapes[k] && shapes[k].pool === pool) return shapes[k].geo;
     if (LT.budget <= 0) return shapes[k] ? shapes[k].geo : null;
     const t0 = performance.now(), big = CAR_KINDS[ki].L > 5.5 ? 1.5 : TWO_WHEELERS[CAR_KINDS[ki].body] ? 0.55 : 1;
-    shapes[k] = { pool: pool, geo: boil(pool.items[0], (fine ? 0.12 : 0.30) * big) }; LT.budget -= performance.now() - t0; return shapes[k].geo;
+    shapes[k] = { pool: pool, geo: boil(pool.items[0], (fine ? 0.12 : tiny ? 0.55 : 0.30) * big) }; LT.budget -= performance.now() - t0; return shapes[k].geo;
   };
   LT.budget = 12;
   // all of them while the loading screen or the title is up, one at a time, so none is made in the middle of a drive
@@ -510,15 +513,15 @@
   };
   LT.drawBays = function () {
     if (!LT.ready) return; const c = camera.position, R = LT.parkR(), R2 = R * R, near = lean() ? 70 : 140; LT.budget = 12;
-    ["bayMid", "bayFar"].forEach(s => { count[s] = new Array(CAR_KINDS.length).fill(0); }); let n = 0;
-    for (const b of parking.bays) { if (!b.occ || b.spawned) continue; const d2 = (b.x - c.x) ** 2 + (b.z - c.z) ** 2; if (d2 > R2) continue; const q = LT.bayCar(b); if (!q) continue; LT.draw(q.kind, b.x, q.y, b.z, b.yaw, 0, 0, q.colour, 0, d2 < near * near ? "bayMid" : "bayFar"); n++; }
-    LT.end(["bayMid", "bayFar"]); LT.bays = n;
+    ["bayMid", "bayFar", "bayTiny"].forEach(s => { count[s] = new Array(CAR_KINDS.length).fill(0); }); let n = 0;
+    for (const b of parking.bays) { if (!b.occ || b.spawned) continue; const d2 = (b.x - c.x) ** 2 + (b.z - c.z) ** 2; if (d2 > R2) continue; const q = LT.bayCar(b); if (!q) continue; LT.draw(q.kind, b.x, q.y, b.z, b.yaw, 0, 0, q.colour, 0, d2 < near * near ? "bayMid" : d2 < 32400 ? "bayFar" : "bayTiny"); n++; }      // (the airport's parks alone hold thousands: past 180 m a car is a few dozen triangles)
+    LT.end(["bayMid", "bayFar", "bayTiny"]); LT.bays = n;
   };
   LT.reset = function () { Object.keys(sets).forEach(k => { sets[k].forEach(o => { if (o && o.parent) o.parent.remove(o); }); delete sets[k]; }); Object.keys(shapes).forEach(k => { shapes[k].geo.dispose(); delete shapes[k]; }); mat = null; };
 
   // ---- what there is to know ------------------------------------------------------------------------------------------------------------------------------------------------------------
   LT.report = function () {
-    const live = traffic.cars.filter(c => c.live).length, tris = {}; Object.keys(shapes).forEach(k => { const ki = parseInt(k, 10); tris[CAR_KINDS[ki].name + (k.endsWith("m") ? " mid" : " far")] = shapes[k].geo.index.count / 3; });
+    const live = traffic.cars.filter(c => c.live).length, tris = {}; Object.keys(shapes).forEach(k => { const ki = parseInt(k, 10); tris[CAR_KINDS[ki].name + (k.endsWith("m") ? " mid" : k.endsWith("t") ? " tiny" : " far")] = shapes[k].geo.index.count / 3; });
     return { cars: live, made: LT.stats.made, near: LT.near.length, farDrawn: LT.far.length, bays: LT.bays || 0, turns: LT.stats.turns, uturns: LT.stats.uturns, dead: LT.dead.length, lanes: LT.main, drawn: LT.drawn, tris: tris };
   };
   LT.audit = function () { return LT.dead.map(li => { const l = traffic.lanes[li], e = at(l, l.length); return { lane: li, road: l.road, key: l.key, length: Math.round(l.length), at: [Math.round(e.x), Math.round(e.y), Math.round(e.z)] }; }); };

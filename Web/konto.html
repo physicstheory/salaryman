@@ -4888,7 +4888,7 @@ function planAirports(world) {
   const nearHwy = (x, z) => hwy.has(Math.floor(x / 200) + "," + Math.floor(z / 200));
   AIRPORT_SPECS.forEach(sp => {
     const city = world.cities.find(c => c.name === sp.near) || world.cities[0], cc = city.centre;
-    const big = !!sp.big, sx0 = sp.len + 260, sz0 = big ? 560 : 400;           // the site, in the airport's frame: x from -sx0/2 to sx0/2, z from -90 to 470
+    const big = !!sp.big, sx0 = sp.len + 260, sz0 = big ? 760 : 400, szFind = big ? 560 : 400;   // the site, in the airport's frame: x from -sx0/2 to sx0/2, z from -90 to sz0 - 90. The big one is searched for at its old depth, so no airfield moves; the rest is reclaimed from the bay
     let best = null, fallback = null; const why = { tries: 0, water: 0, city: 0, hwy: 0, other: 0, rough: 0 };
     // look for the flattest site; if the island has none that flat, accept a rougher one in steps (the grading below evens it out)
     for (const limit of (big ? [8, 16, 28, 45] : [16, 28, 50, 80])) {
@@ -4900,7 +4900,7 @@ function planAirports(world) {
           why.tries++;
           const yaw = ang + rng() * 10;
           let lo = 1e9, hi = -1e9, sum = 0, n = 0, bad = "";
-          for (let lx = -sx0 / 2; lx <= sx0 / 2 && !bad; lx += 120) for (let lz = -90; lz <= sz0 - 90; lz += 120) {
+          for (let lx = -sx0 / 2; lx <= sx0 / 2 && !bad; lx += 120) for (let lz = -90; lz <= szFind - 90; lz += 120) {
             const p = fromRectLocal(lx, lz, cx, cz, yaw), h0 = world.sampleHeight(p[0], p[1]), h = big ? Math.max(0, h0) : h0;   // the big one may be built out into the bay, on reclaimed land
             if (!big && h < 1.6) { bad = "water"; break; }
             if (inCity(p[0], p[1], 200)) { bad = "city"; break; }
@@ -4929,6 +4929,9 @@ function planAirports(world) {
       const i = gz * GRID_X + gx, k = dd <= 0 ? 1 : 1 - (dd / feather), s = k * k * (3 - 2 * k);
       H[i] = H[i] * (1 - s) + y * s;
     }
+    // The international airport looks at the mainland: the same rectangle turned round, so that its terminals, its car parks and its road are on
+    // the side of the coastal expressway and the runway is out towards the open sea, as at Haneda.
+    if (big) { const c = fromRectLocal(0, sz0 - 180, best.cx, best.cz, best.yaw); best.cx = c[0]; best.cz = c[1]; best.yaw = (best.yaw + 180) % 360; }
     list.push({ name: sp.name, code: sp.code, len: sp.len, wid: sp.wid, big: big, cx: best.cx, cz: best.cz, yaw: best.yaw, y: y, sx: sx0, sz: sz0, spread: best.spread });
   });
   // An airfield is called after the town it is actually beside. The sites are wherever the island had flat ground, which put "Mizuho Airstrip" at
@@ -5188,6 +5191,8 @@ function buildAirports(root) {
     for (let x = -L / 2; x <= L / 2; x += 60) for (const sd of [-1, 1]) { if (i1 < nL) { m4.makeTranslation(x, 0.3, sd * (W / 2 + 1.2)); rl.setMatrixAt(i1++, m4); } }
     for (let x = -L * 0.47; x <= L * 0.47; x += 60) for (const sd of [-1, 1]) { if (i2 < nT) { m4.makeTranslation(x, 0.3, txz + sd * (tw / 2 + 1)); tl.setMatrixAt(i2++, m4); } }
     rl.count = i1; tl.count = i2; rl.frustumCulled = tl.frustumCulled = false; G.add(rl); G.add(tl);
+    // (the international airport's terminals, forecourt, roads and car parks are game/airport-grounds.js; what follows is the small airfields')
+    if (big && window.AirportCity && AirportCity.grounds) { ap.group = G; root.add(G); AirportCity.erect(ap, G, root, hi); return; }
     // the terminal, with a glazed front toward the apron, a flat roof and a deep canopy
     const solids2 = [];
     const glassTex = apCanvas("tglass", 512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "#3a5878"); gr.addColorStop(1, "#1b2b3c"); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(255,255,255,0.12)"; g.beginPath(); g.moveTo(40, h); g.lineTo(130, 0); g.lineTo(190, 0); g.lineTo(100, h); g.fill(); g.fillStyle = "#d8dcdf"; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 5, h); g.fillRect(0, h * 0.5, w, 4); for (let i = 0; i < 40; i++) { g.fillStyle = "rgba(255,220,150,0.5)"; g.fillRect(rnd(i, 3, 9011) * w, 20 + rnd(i, 4, 9013) * (h - 60), 24, 30); } });
@@ -5282,6 +5287,7 @@ function buildAirports(root) {
 // Airliners at the big airport: one lands, one takes off, a few minutes apart. Only run when you are within sight of it.
 function updateAirports(dt) {
   const aps = (world && world.airports) || [];
+  if (window.AirportCity && AirportCity.tickOutside) AirportCity.tickOutside(dt);
   aps.forEach(ap => {
     const f = ap.flight; if (!f) return;
     const cam = camera.position, near = Math.hypot(cam.x - ap.cx, cam.z - ap.cz) < 9000;
@@ -10938,6 +10944,7 @@ function buildScene(w) {
   shopDoorBuild(root);
   console.log("[Konto] surface guard: " + surfaceGuard.quads + " road and footway pieces checked against the ground, " + surfaceGuard.lifted + " cross-sections lifted clear of it (most " + surfaceGuard.maxLift.toFixed(2) + " m)");
   try { buildCarparks(root, w); } catch (e) { console.warn("[Konto] the car parks could not be built:", e); }
+  try { if (window.AirportCity && AirportCity.parked) AirportCity.parked(root); } catch (e) { console.warn("[Konto] the airport's parking:", e); }
   try { reservedBays(root); } catch (e) { console.warn("[Konto] the reserved bays could not be laid out:", e); }
   try { buildBoats(root, w); } catch (e) { console.warn("[Konto] the boats could not be built:", e); }
   try { buildBeaches(root, w); } catch (e) { console.warn("[Konto] the beaches could not be dressed:", e); }
@@ -12694,7 +12701,7 @@ function buildCarparks(root, w) {
   w.cities.forEach(city => (city.carparks || []).forEach(site => {
     // the long side runs along local x; a ramp lane runs down each long side, outside the decks
     const swap = site.size[1] > site.size[0];
-    const W = Math.min(64, Math.max(site.size[0], site.size[1]) - 2.5), S = Math.min(site.size[0], site.size[1]) - 2.5;
+    const W = Math.min(site.max || 64, Math.max(site.size[0], site.size[1]) - 2.5), S = Math.min(site.size[0], site.size[1]) - 2.5;
     const D = Math.min(32, S - 2 * (LANE + 0.3));
     const BAY = 2.5, ROW = 5.2;
     // the stair core stands outside the decks at one corner: whichever corner is clear of the streets, and a shorter car park if none is
@@ -12718,7 +12725,7 @@ function buildCarparks(root, w) {
     }
     if (bad) return;
     const a0 = fromRectLocal(0, 0, 0, 0, yawDeg), a1 = fromRectLocal(1, 0, 0, 0, yawDeg);
-    const cp = { c: site.c, w: 2 * X + 1.2, d: D + 2 * LANE, yaw: yawDeg, gy: gy, levels: 2 + Math.floor(rnd(Math.round(site.c[0]), Math.round(site.c[1]), 6157) * 2.99),
+    const cp = { c: site.c, w: 2 * X + 1.2, d: D + 2 * LANE, yaw: yawDeg, gy: gy, site: site, levels: site.levels || 2 + Math.floor(rnd(Math.round(site.c[0]), Math.round(site.c[1]), 6157) * 2.99),
                  city: site.city, theta: Math.atan2(-(a1[1] - a0[1]), a1[0] - a0[0]),
                  L: (u, v) => fromRectLocal(u, v, site.c[0], site.c[1], yawDeg) };
     const top = cp.levels;                                  // decks above the ground: 2 to 4, the top one open to the sky
@@ -13513,7 +13520,7 @@ function updateParking(dt) {
   for (let i = 0; i < parking.bays.length; i++) {
     const b = parking.bays[i];
     if (!b.occ || b.spawned) continue;
-    const R = b.garage ? 110 : 130;
+    const R = b.airport || (b.garage && b.garage.site && b.garage.site.airportCity) ? 48 : b.garage ? 110 : 130;      // (the airport's parks hold thousands)
     if (Math.abs(b.x - px) > R || Math.abs(b.z - pz) > R) continue;
     const d = Math.hypot(b.x - px, b.z - pz); if (d <= R) want.push([d, b]);
   }
@@ -21385,7 +21392,7 @@ function shopDoorBuild(root) {
   for(const s of shops.list){
     if(!s.door||!interiorSupports(s)||s.parent||s.vend||s.soti)continue;
     const built=window.SHOP_LIFE_ON&&window.ShopLife&&ShopLife.hasFront(s),d=built?shopDoorSlide():shopDoorCreate(),group=d.group;group.name='Opening glass door · '+s.name;
-    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.footY(...s.door):s.groundY||world.footY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;
+    group.position.set(s.door[0]-(built?Math.sin(s.yaw||0)*.37:0),built?world.footY(...s.door):s.groundY||world.footY(...s.door),s.door[1]-(built?Math.cos(s.yaw||0)*.37:0));group.rotation.y=s.yaw||0;if(s.airport&&s.ap&&s.ap.big&&window.AirportCity&&AirportCity.grounds)group.scale.set(3.4,1.42,1);      // (a terminal's front door, not a shop's)
     root.add(group);shopDoors.list.push(Object.assign(d,{shop:s}));
     streamAdd(group,{x0:s.door[0]-2,x1:s.door[0]+2,z0:s.door[1]-2,z1:s.door[1]+2,y0:group.position.y,y1:group.position.y+3},gfx.tier==='low'?130:220);
     if(built)continue;          // the front shows its own room through the doorway
@@ -40393,7 +40400,7 @@ function airSecurity(room) {
   if (!airTicketOk()) { say("Security: “Boarding pass, please.” You need a ticket for a flight from here. Buy one at the office or on Expedio.", 5); return; }
   if (room.letter && air.ticket.gate && air.ticket.gate[0] !== room.letter) { const tn = "ABC".indexOf(air.ticket.gate[0]) + 1; say("Security: “Your gate is " + air.ticket.gate + ", in Terminal " + tn + ". This is Terminal " + (room.term || 1) + ".”", 6); return; }
   if (baton) { try { if (bag.gear) bag.gear.baton = 0; if (bag.counts) bag.counts.baton = 0; } catch (e) { /* none */ } }
-  airGoto(airAirside(room), { x: -24, z: 4 }, Math.PI / 2, baton ? "The X-ray finds a baton in your bag. It is kept, and noted. Airside: your gate is " + air.ticket.gate + "." : "Through security. Airside: your gate is " + air.ticket.gate + ".");
+  const airS = airAirside(room); airGoto(airS, airS.entryAt || { x: -24, z: 4 }, airS.entryAt ? Math.PI : Math.PI / 2, baton ? "The X-ray finds a baton in your bag. It is kept, and noted. Airside: your gate is " + air.ticket.gate + "." : "Through security. Airside: your gate is " + air.ticket.gate + ".");
 }
 function airGate(room, gate) {
   if (!airTicketOk()) { say("You need a boarding pass for a flight from here.", 3.5); return; }
@@ -40594,7 +40601,7 @@ function airLand(to) {
     if (to === "konto") {
       const ap = (world.airports || []).find(a => a.big) || world.airports[0], sh = ap && ap.shop;
       if (interior.active) { if (sh) interior.shop = sh; interiorLeave(true); }
-      if (sh) { const p = fromRectLocal(0, ap.tzDoor + 26, ap.cx, ap.cz, ap.yaw); cheatGo(p, ap.yaw * Math.PI / 180); }
+      if (sh) { const p = fromRectLocal(0, ap.tzDoor + (window.AirportCity && AirportCity.grounds && ap.big ? 9 : 26), ap.cx, ap.cz, ap.yaw); cheatGo(p, ap.yaw * Math.PI / 180); }
       say("Welcome to Tōkonto. Local time " + phoneTime().h + ":" + two(phoneTime().m) + ".", 6);
     } else destArrive(to);
     saveGame("", true);
@@ -43807,7 +43814,7 @@ function interiorSpotAct(sp) {
   if (sp.act === "kiosk") { player.speed = 0; interior.prompt.classList.remove("on"); expedioOpen("app", air.at); return; }
   if (sp.act === "security") { sp.cool = clock + 4; player.speed = 0; interior.prompt.classList.remove("on"); airSecurity(interior.room); return; }
   if (sp.act === "gate") { sp.cool = clock + 4; player.speed = 0; interior.prompt.classList.remove("on"); airGate(interior.room, sp.gate); return; }
-  if (sp.act === "landside") { sp.cool = clock + 4; airGoto(interior.room.land, { x: 19, z: 4 }, -Math.PI / 2, "Back in the hall. The security lanes are behind you."); return; }
+  if (sp.act === "landside") { sp.cool = clock + 4; const back = interior.room.land.backAt; airGoto(interior.room.land, back || { x: 19, z: 4 }, back ? 0 : -Math.PI / 2, "Back in the hall. The security lanes are behind you."); return; }
   if (sp.act === "plane_seat") { sp.cool = clock + 4; if (!air.ticket) { say("This is not your flight.", 3); return; } player.speed = 0; interior.prompt.classList.remove("on"); ifeStart(air.ticket.from, air.ticket.to); return; }
   if (sp.act === "sit") { interiorSit(sp); return; }
   if (sp.act === "police") { interior.modal = { kind: "desk", sel: 0 }; player.speed = 0; interior.prompt.classList.remove("on"); interiorModalDraw(); return; }
@@ -46894,7 +46901,11 @@ radioLoadMusic();
 <script src="game/station-city.js"></script>
 <script src="game/rise-rooms.js"></script>
 <script src="game/rise.js"></script>
+<script src="game/airport-city.js"></script>
+<script src="game/airport-grounds.js"></script>
+<script src="game/airport-line.js"></script>
 <script src="game/seamless-hook.js"></script>
+<script>if (window.AirportCity && AirportCity.line && AirportCity.line.hook) AirportCity.line.hook();</script>
 <script src="game/station-aaa.js"></script>
 <script src="game/talk-data.js"></script>
 <script src="game/talk.js"></script>
