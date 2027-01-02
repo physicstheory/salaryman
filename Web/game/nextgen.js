@@ -227,7 +227,7 @@ void main() {
       float lim = w * 5.0, ka = step(length(a0), lim) * step(length(a1), lim), kb = step(length(b0), lim) * step(length(b1), lim);
       float bend = (dot(N, a0 + a1) * ka + dot(N, b0 + b1) * kb) / w;   // under 0: an outer edge; over 0: an inner corner
       bend = sign(bend) * smoothstep(0.10, 0.9, abs(bend));
-      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(14.0, 34.0, dist));
+      c *= 1.0 - bend * uEdge * (bend > 0.0 ? 1.0 : 0.8) * (1.0 - smoothstep(14.0, 34.0, dist)) * smoothstep(2.5, 7.0, dist);   // (not on a face held close: it drew the facets of the cheek and jaw as lines)
     }
     // ----- reflections on what faces up
     float up = smoothstep(0.86, 0.97, Nw.y);
