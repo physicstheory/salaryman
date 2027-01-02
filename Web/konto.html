@@ -5663,6 +5663,23 @@ function planCity(world, F, seed, report, progressBase) {
   // palace meets a road there); a radial that would have started inside starts at the moat. The expressway goes round too, on its viaduct.
   const palW = site.palace ? L.wards.find(w => w.kind === "Palace") : null;
   const PAL = palW ? { c: palW.centre, yaw: palW.yaw, H: site.palaceRadius + site.moatWidth + 36 } : null;
+  // A closed line with every joint sharper than `turn` radians drawn as a curve that starts and ends `T` metres either side of it.
+  function roundBends(pts, T, turn) {
+    let P = pts.slice();
+    const sharp = i => { const n = P.length, a = P[(i + n - 1) % n], b = P[i], c = P[(i + 1) % n], h = Math.atan2(c[2] - b[2], c[0] - b[0]) - Math.atan2(b[2] - a[2], b[0] - a[0]); return Math.abs(Math.atan2(Math.sin(h), Math.cos(h))); };
+    for (let guard = 0; guard < 12; guard++) {
+      const n = P.length; let at = -1, most = turn;
+      for (let i = 0; i < n; i++) if (!P[i].bent && sharp(i) > most) { most = sharp(i); at = i; }
+      if (at < 0) break;
+      const Q = P.slice(at).concat(P.slice(0, at)), V = Q[0];                 // the joint first, the rest in order after it
+      // the point T metres along from the joint, and how many points lie before it
+      const walk = (step) => { let left = T, k = 0, p = V; for (;;) { const q = Q[(((k + 1) * step) % n + n) % n], d = Math.hypot(q[0] - p[0], q[2] - p[2]); if (d > left || k > n / 3) { const t = Math.min(1, left / (d || 1)); return { k: k, p: [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t] }; } left -= d; p = q; k++; } };
+      const A = walk(-1), B = walk(1), arc = [];
+      for (let j = 0; j <= 12; j++) { const t = j / 12, u = 1 - t, q = [0, 1, 2].map(m => A.p[m] * u * u + 2 * V[m] * u * t + B.p[m] * t * t); q.bent = true; arc.push(q); }
+      P = arc.concat(Q.slice(B.k + 1, n - A.k));
+    }
+    return P;
+  }
   function avoidPalace(pts, loop, extra, yOf) {
     if (!PAL || !pts || pts.length < 2) return pts;
     const H = PAL.H + (extra || 0), P8 = 8 * H;
@@ -5809,6 +5826,11 @@ function planCity(world, F, seed, report, progressBase) {
                      rampOf: road, rampAt: i, rampSide: [nx, nz] };
       L.roads.push(ramp); claimPath(rp, RHW + 2, false);
     }
+    // Where the ring turns to go round the palace it used to turn on the spot, a hundred degrees in one joint: the deck had a hole on the
+    // outside of the corner, and cars rounded it in the air. Each such joint is now a bend. The plots were claimed along the old line, so
+    // the city stays as it was, and what the bend runs over is cut back by clearRoadCorridors.
+    const old = road.pts; road.pts = roundBends(old, 90, 0.45);
+    L.roads.forEach(r => { if (r.rampOf === road) { const q = old[r.rampAt]; let bi = 0, bd = Infinity; road.pts.forEach((p, i) => { const d = Math.hypot(p[0] - q[0], p[2] - q[2]); if (d < bd) { bd = d; bi = i; } }); r.rampAt = bi; } });
   }
 
   // ---- the scramble crossing -------------------------------------------
